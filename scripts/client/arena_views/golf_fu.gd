@@ -16,6 +16,7 @@ const PALETTES := {
 	"cloud_stair": [Color("44664f"), Color("6f9a6c"), Color("d9cfa8"), Color("7d7f86"), Color("a8e0ff")],
 	"dragon_spine": [Color("3f5a3a"), Color("7a9a4c"), Color("e0c27a"), Color("a8302a"), Color("ffd24a")],
 	"waterfall_run": [Color("35584a"), Color("5d8f6a"), Color("d4c08e"), Color("5b6b73"), Color("7fe6ff")],
+	"bell_temple": [Color("3d4a45"), Color("6b7d62"), Color("cbb98f"), Color("8a3b2e"), Color("ffc46a")],
 	"serpent_switchback": [Color("33574a"), Color("5f9566"), Color("d6be88"), Color("b03a2e"), Color("ffcf5a")],
 	"pagoda_spiral": [Color("3b5d45"), Color("6b9b5c"), Color("dccb9c"), Color("6e4a30"), Color("ffc46a")],
 	"new_bamboo_bend": [Color("365e3e"), Color("568152"), Color("cdb98a"), Color("58823e"), Color("c8f27a")],
@@ -27,7 +28,7 @@ const PALETTES := {
 ## Which kit of props (bumpers, Risers, Sliders, rail posts) each course uses.
 const STYLES := {
 	"bamboo_bend": "bamboo", "lantern_banks": "lantern", "ember_links": "ember",
-	"cloud_stair": "lantern", "dragon_spine": "ember", "waterfall_run": "bamboo",
+	"cloud_stair": "lantern", "dragon_spine": "ember", "waterfall_run": "bamboo", "bell_temple": "lantern",
 	"serpent_switchback": "bamboo", "pagoda_spiral": "lantern", "new_bamboo_bend": "bamboo",
 	"jade_pavilion": "lantern", "thunder_drums": "lantern",
 }
@@ -39,6 +40,7 @@ const RAVINES := {
 	"cloud_stair": [Color("c9d6e2"), 0.25],
 	"dragon_spine": [Color("2a2f4a"), 0.0],
 	"waterfall_run": [Color("2b6a74"), 0.0],
+	"bell_temple": [Color("3a3550"), 0.0],
 	"serpent_switchback": [Color("1f4c55"), 0.0],
 	"pagoda_spiral": [Color("2a5866"), 0.0],
 	"new_bamboo_bend": [Color("2c5a52"), 0.0],

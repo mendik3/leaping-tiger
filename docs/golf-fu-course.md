@@ -307,6 +307,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
   - Take the gate if it is open and they can reach the gate line in time (a pure function of the gate tick and the distance).
   - Never strike the gong for others at first.
   - Before each putt across a lantern's wire, predict and wait (see Trap lanterns, Bots). Fall back on the clear lanes: the stream lane past gold. On the bridge there is no clear lane, so a bot that can't find a window within the gate's time walks the ball round.
+- **As built (holes-2 branch):** the tee is 16 m wide, the return Leg narrows to 7 m at s 126-134, and the green's koi pond fills the corner by the end wall (s 177.8, across -5.2), so no ball rests in a pocket where every shot is Dunked. It is no longer flat: the tee Leg runs down 1.1 m to the hairpin's pond, the return Leg climbs 2.1 m after the bridge's level landing, and the dog-leg drops 1.8 m to the green.
 
 ### 3. Jade Pavilion: 161 m (short hole)
 - **Mood:** a moonlit winter palace. Red-lacquer halls with jade roofs under snow, braziers glowing, frost on the balustrades, lantern light on polished floors.
@@ -364,7 +365,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - In this **carry zone**, walking over your own ball (resting, or slower than 2 m/s) picks it up.
     - Carrying, you walk at `GOLF_FU_CARRY_WALK` 0.75x and can't sprint. Swing sets the ball down in front of you, Dodge and Parry keep it.
     - Any hit knocks it loose and it bounces back down the stair. Leaving the zone sets it down at the edge.
-  - **The monks' chute:** a 1.6 m stone ramp beside the stair (balls only). A hard, straight putt (10 m/s or more, set by the chute's slope) climbs it; short, it rolls back down. It saves carrying and walking slowly, at the risk of a stroke.
+  - **The monks' chute:** a polished stone ramp beside the stair, climbing the full 3.2 m. Balls only: fighters are held back at its foot and slide down it if knocked on. Only a full Swing (by its launch speed for the animal, 0.95 of a charge) on its true line (a lane 0.5 m wide, about 1 degree either way from a few metres below the foot) climbs it, the same for every animal; anything softer slips back, and stone lips scrub the pace off a ball off the line. A miss rolls all the way back past the stair's foot.
   - **The turning courtyard** at the top (radius 11 m):
     - A fixed round floor with a ring wall that turns once per `GOLF_FU_COURT_TURN` 20 s.
     - The wall has two 3 m doors: a **gold door** and a plain one. The path's entry and exit gates are fixed in the outer frame, about 156° apart round the ring.
@@ -382,6 +383,10 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
   - Carry up the stair at first; never the chute.
   - In the courtyard, wait by the exit gate and go when the next door lines up (pure clock).
   - Knock rivals toward the bell when it is between them.
+- **As built (holes-2 branch):**
+  - The tee is 16 m wide, and the high Leg narrows to 6.4 m at s 146-152.
+  - The stair (and the chute, which climbs the full 3.2 m) runs s 85-107 on the straight past the bend, because a ramp inside a bend breaks the ball's slope.
+  - The bell hangs 3.5 m off the courtyard's centre, off the line between the gates.
 
 ### 6. River Festival: 219 m
 - **Mood:** lantern-festival night on the river. Dragon boats with drummers, paper lanterns floating, fireworks over a market quay, reflections everywhere.
@@ -449,6 +454,13 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
   - Walk the dry lanes.
   - Aim down the board's middle at a set pace from a set spot (the result is deterministic; tune the spot so it lands in the rocket strip).
   - Strike out of a stream before its pool.
+- **As built (holes-2 branch):**
+  - The tee is 16 m wide; 9 m most of the way, pinched to 5.5 m at s 194-199 and opened to 13 m from s 240 to the green.
+  - The fish slot is water all along (three koi-pond circles), so no ball rests in it.
+  - Stream 1 runs on the outside of the first bend, where walkers don't cut through its pool.
+  - The board's slots are mirrored (stream 2 runs along the inside of the next bend), with the floor signs to match.
+  - Wheel 2 bats balls on, with stream 3's flow.
+  - Bots try another slant down the board after each Dunk (`GOLF_FU_PEGS_BOT_TURNS`) rather than one set spot.
 
 ### 9. Cloud Stair: 291 m (finale)
 - **Mood:** golden sunset above a sea of clouds. Cranes passing, bronze bells, a red pagoda at the summit, pink peaks far off.

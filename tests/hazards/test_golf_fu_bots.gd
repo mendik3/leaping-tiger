@@ -18,6 +18,10 @@ const COURSE_BUDGET := 900.0
 ## From a random rest spot the bot first walks there from the tee: a
 ## generous limit (a check that it finishes, not of how fast).
 const SPOT_BUDGET := 600.0
+## Holes built for skilled players' hard charged Swings, not tuned for bots
+## (the user's rule): their bots only play them, as a crash check; how long
+## they take is printed, not checked.
+const UNTIMED := ["lantern_banks", "bell_temple", "waterfall_run"]
 
 
 ## Every hole a bot may play: the course's and the test holes.
@@ -57,11 +61,12 @@ func test_every_animal_alone_holes_out_on_every_hole() -> void:
 	var slowest := 0.0
 	var where := ""
 	for hole: String in _holes():
+		var budget := SOLO_BUDGET
 		for animal: String in Rules.ANIMALS:
-			var took := _solo(hole, animal, SOLO_BUDGET)
+			var took := _solo(hole, animal, budget)
 			if PLAY_ONLY.has(hole):
 				continue  # a crash check only (its own suite: Gate.lone_bots_play)
-			t.check(took < SOLO_BUDGET, "a lone %s bot holes out on %s within %.0f s (took %.0f s)" % [animal, hole, SOLO_BUDGET, took])
+			t.check(took < budget or UNTIMED.has(hole), "a lone %s bot holes out on %s within %.0f s (took %.0f s)" % [animal, hole, budget, took])
 			if took > slowest:
 				slowest = took
 				where = "%s on %s" % [animal, hole]
@@ -197,7 +202,7 @@ func test_every_animal_holes_out_from_a_random_spot() -> void:
 			var took := _solo(hole, animal, SPOT_BUDGET, false, spot, rng.randi_range(1, 9999))
 			if PLAY_ONLY.has(hole):
 				continue
-			t.check(took < SPOT_BUDGET, "a lone %s bot holes out on %s from %s (took %.0f s)" % [animal, hole, spot, took])
+			t.check(took < SPOT_BUDGET or UNTIMED.has(hole), "a lone %s bot holes out on %s from %s (took %.0f s)" % [animal, hole, spot, took])
 			if took > slowest:
 				slowest = took
 				where = "%s on %s from %s" % [animal, hole, spot]
@@ -236,10 +241,10 @@ func test_the_benched_stalls_hole_out() -> void:
 ## plays the ball out from a spot it can reach.
 func test_a_ball_against_a_bumper_is_played_out() -> void:
 	var s := RoundSim.new()
-	s.setup([{"id": 1, "animal": "elephant"}], "lantern_banks")
+	s.setup([{"id": 1, "animal": "elephant"}], "ember_links")
 	s.phase = RoundSim.Phase.FIGHT
 	var course := s.hazard as GolfFu
-	var bumper: Vector3 = Rules.GOLF_FU_COURSES["lantern_banks"]["bumpers"][3]
+	var bumper: Vector3 = Rules.GOLF_FU_COURSES["ember_links"]["bumpers"][3]
 	var ball := course.ball_for(1)
 	# Just past the Bumper's cup side, the cup's line straight across it.
 	ball.pos = Vector3(bumper.x + bumper.z + Rules.GONG_BALL_RADIUS + 0.05, 0, bumper.y + 0.6)

@@ -225,6 +225,8 @@ const GOLF_FU_PONDS_BOT_LOOK := 2.0
 ## charge steps, at most GOLF_FU_PONDS_BOT_EASE_MAX.
 const GOLF_FU_PONDS_BOT_STEP_TIME := 0.05
 const GOLF_FU_PONDS_BOT_MARGIN := 0.3
+const GOLF_FU_PONDS_BOT_BANK := 0.9  ## m past a stream's bank a bot standing in it steps out to
+const GOLF_FU_PONDS_BOT_SAMPLES := 8  ## points along a bot's walk checked for a stream it would cut across
 const GOLF_FU_PONDS_BOT_TAP := 3.2
 const GOLF_FU_PONDS_BOT_EASE := 0.05
 const GOLF_FU_PONDS_BOT_EASE_MAX := 0.4
@@ -327,6 +329,9 @@ const GOLF_FU_TRAP_BOT_PAST := 2.0
 ## Builder A's bots: how far (m, at most) bot_shot plans a putt along its aim,
 ## and the highest charge a family's say may ask for (a full one is held for ever).
 const GOLF_FU_BOT_REACH := 30.0
+## A gimmick family's bot_shot turns a bot's lined-up shot by at most this
+## (rad, GolfFuZones.bot_aim), so the ball stays inside the Swing's arc.
+const GOLF_FU_BOT_AIM_TURN := 0.3
 const GOLF_FU_BOT_CHARGE_MAX := 0.98
 ## A Golf-Fu bot whose shot a gimmick family timed (bot_shot's "timed") lets
 ## the ball go golf_fu_bot_lead(charge) s after the family said go: this many
@@ -448,6 +453,9 @@ const GOLF_FU_PEGS_PING_SPEED := 0.5
 ## GOLF_FU_PEGS_BOT_SKEW m across from the ball's line at its foot.
 const GOLF_FU_PEGS_BOT_REACH := 25.0
 const GOLF_FU_PEGS_BOT_SKEW := 1.3
+## After each relocation of its ball (a Dunk back above the board) a bot
+## plays the next slant in turn: GOLF_FU_PEGS_BOT_SKEW times these.
+const GOLF_FU_PEGS_BOT_TURNS: Array[float] = [1.0, -1.0, 2.0, 0.0]
 const GOLF_FU_BLOCK_A_END := 0  ## (marks the end of builder A's block)
 # Builder B (strikers): GOLF_FU_<FAMILY>_... below.
 ## Hazard strikes (GolfFuStrike: the dummy's arms, the wheel's paddles, the
@@ -745,6 +753,30 @@ const GOLF_FU_CARRY_WALK := 0.75
 const GOLF_FU_CARRY_KNOCK := 3.0
 const GOLF_FU_CARRY_HEIGHT := 1.1  ## m above the floor a carried ball rides
 const GOLF_FU_CARRY_SET_GAP := 0.1  ## m between a fighter and the ball it sets down in front
+## Stairs (gimmicks/stairs.gd, Bell Temple): on a "steps" zone a grounded
+## ball moving uphill is stopped dead at the next step edge (it can't be
+## putted up), and where the stair is steeper than GOLF_FU_STAIRS_TUMBLE_GRADE
+## a ball tumbles down at GOLF_FU_STAIRS_TUMBLE m/s^2 more (at most
+## GOLF_FU_STAIRS_TUMBLE_MAX m/s). The monks' chute ("chute" zone) is polished
+## stone, balls only (fighters are held off its foot and slide down it): a
+## ball rolls there at GOLF_FU_STAIRS_CHUTE_DRAG of the felt's drag and is
+## pulled back down; only a full Swing (by its launch speed for the animal)
+## on the true line climbs it, the same line for every animal; a miss rolls
+## all the way back past the foot.
+const GOLF_FU_STAIRS_STOP_EVENT := 1.0  ## m/s of uphill speed a step edge must stop to clack
+const GOLF_FU_STAIRS_TUMBLE_GRADE := 0.12
+const GOLF_FU_STAIRS_TUMBLE := 3.0
+const GOLF_FU_STAIRS_TUMBLE_MAX := 6.0
+const GOLF_FU_STAIRS_CHUTE_DRAG := 0.2
+const GOLF_FU_STAIRS_CHUTE_PULL := 1.0  ## m/s^2 more down the chute (nothing rests on it)
+const GOLF_FU_STAIRS_CHUTE_FULL := 0.95  ## charge a stroke must have (by its launch speed) to climb the chute
+const GOLF_FU_STAIRS_CHUTE_FULL_SLACK := 0.15  ## m/s under that speed still counted full
+const GOLF_FU_STAIRS_CHUTE_SLIP := 4.0  ## m/s^2 more down the chute for a ball not from a full Swing
+const GOLF_FU_STAIRS_CHUTE_LINE := -0.1  ## m across from the chute zone's middle to its true line (the divider's face is inside the zone)
+const GOLF_FU_STAIRS_CHUTE_LANE := 0.25  ## m either side of the true line a ball rolls clean
+const GOLF_FU_STAIRS_CHUTE_SCRUB := 30.0  ## m/s^2 of uphill speed the lips scrub off a ball off the line
+const GOLF_FU_STAIRS_CHUTE_MOUTH := 1.4  ## m into the chute's foot a fighter is held back from
+const GOLF_FU_STAIRS_CHUTE_SLIDE := 12.0  ## m/s a fighter on the chute slides down it
 ## The tide (gimmicks/tide.gd): every GOLF_FU_TIDE_CYCLE s the shallows lie
 ## drained GOLF_FU_TIDE_DRAINED s, flood over GOLF_FU_TIDE_TURN s, stay
 ## flooded GOLF_FU_TIDE_FLOODED s and drain over GOLF_FU_TIDE_TURN s; they
@@ -861,12 +893,33 @@ const GOLF_FU_COURSES := {
 			[132.0, 2.25, 2.1, 1, 1], [132.0, -2.25, 2.1, -1, 1]],
 		"mook_jongs_beats": [[GOLF_FU_GAUNTLET_CYCLE - 1.0, GOLF_FU_GAUNTLET_LAG, GOLF_FU_GAUNTLET_OPEN],
 			[GOLF_FU_PINCER_LIFT, 0.0, GOLF_FU_PINCER_OPEN]]},
-	"lantern_banks": {"title": "Lantern Banks", "tee": Vector2(-30, -1.3), "cup": Vector2(30.5, 4.3),
-		"bumpers": [Vector3(-14, 1.4, 2.8), Vector3(-6, -1.2, 2.0), Vector3(6, -0.5, 2.4), Vector3(18, -2.5, 2.4)],
-		"risers": [Vector4(-21, -4.5, 1.0, 0.0), Vector4(-9, 4.2, 1.0, 2.5), Vector4(12, -5.2, 1.0, 1.2), Vector4(27.5, -2.0, 1.0, 3.6)],
-		"sliders": [[Vector2(0, 5.5), Vector2(0, -5.5), 0.9, 4.6, 0.0], [Vector2(24, -5.5), Vector2(24, 5.5), 0.9, 5.4, 2.0]],
-		"sand": [Rect2(-22, 3.3, 9.5, 3.8), Rect2(-7, -6.9, 8, 3.0), Rect2(18, 1, 6, 3.0)],
-		"route": [Vector2(-11, -5.4), Vector2(1.7, -5.5), Vector2(11.5, 3.0)]},
+	# Lantern Banks (docs/golf-fu-course.md, hole 2; tools/golf_fu_sketch.py's
+	# numbers): a hairpin round a koi pond, the return Leg 20 m beside the tee
+	# Leg, then a dog-leg to the green. The gong gate bridge (gong at s 50)
+	# jumps the hairpin; the gold trap lantern sweeps the tee Leg at s 31 (only
+	# the stream lane is never under it) and the violet one swings across the
+	# bridge's middle; the stream pours into the hairpin's koi pond. The tee
+	# Leg runs down 1.1 m to the pond, the return Leg climbs 2.1 m past the
+	# bridge's landing (flat, so the bridge meets it level) and the
+	# dog-leg drops 1.8 m to the green.
+	"lantern_banks": {"title": "Lantern Banks",
+		"path": [Vector2(-40, -10), Vector2(-32, -10), Vector2(-10, -10), Vector2(14, -10), Vector2(38, -10),
+			Vector2(38, 10), Vector2(18, 10), Vector2(-14, 10), Vector2(-28, 24), Vector2(-46, 24)],
+		"width": 6.5, "bend": 10.0,
+		"stations": [Vector2(0, 8.0), Vector2(18, 8.0), Vector2(36, 4.5), Vector2(52, 4.5), Vector2(66, 6.5),
+			Vector2(100, 6.5), Vector2(114, 4.5), Vector2(120, 4.5), Vector2(126, 3.5), Vector2(134, 3.5),
+			Vector2(140, 4.5), Vector2(165, 4.5), Vector2(176, 6.0)],
+		"heights": [1.4, 1.4, 1.0, 0.6, 0.3, 0.3, 0.3, 2.4, 0.6, 0.6],
+		"gong_gates": [[60.0, 107.5, 1.3, 50.0, 3.4]],
+		"traps": [[31.0, [-1.0, 3.6], 4.5, 3.15, 11.0, 3.6, "gold", [[-4.2, -1.9]]],
+			[["gong_gates", 0, 0.5], [-1.8, 1.8], 3.0, 0.0, 55.0, 1.0, "violet", []]],
+		"streams": [[10.0, 69.0, -4.2, -2.0]],
+		"ponds": [Vector3(70.5, -3.9, 2.4), Vector3(177.8, -5.2, 1.0)],
+		"along": {"tee": Vector2(4, 0), "cup": Vector2(172, 0),
+			"bumpers": [Vector3(20, 2.6, 1.1), Vector3(40, 1.8, 1.1)],
+			"risers": [Vector4(86, -3.0, 1.0, 0.0)],
+			"sliders": [[Vector2(145, -1.6), Vector2(145, 1.6), 0.9, 4.6, 0.0]],
+			"sand": [Rect2(116, -3.6, 6, 2.4)]}},
 	# 3. Jade Pavilion: a U of lacquered halls on a 0.6 m terrace. A 17 m
 	# tee court with sticky rice spilled on it, the halls (lacquer from s 62
 	# over the green, which drops away again), the giant abacus across the
@@ -916,12 +969,27 @@ const GOLF_FU_COURSES := {
 		# onto the top terrace, clear of the Hedges.
 		"taiko_drums": [[13.0, -4.2, 1.2, 92.0, 0.0, false, GOLF_FU_DRUM_TAUT],
 			[95.0, 1.8, 1.2, 119.5, 0.0, true]]},
-	"ember_links": {"title": "Ember Links", "tee": Vector2(-30, 1.3), "cup": Vector2(31, -3.9),
-		"bumpers": [Vector3(-16, 2.2, 2.7), Vector3(-6, 0.2, 2.2), Vector3(6, -2.5, 2.0), Vector3(16, 0.3, 2.8), Vector3(25, 2.2, 2.4)],
-		"risers": [Vector4(-22, 5.0, 1.0, 0.0), Vector4(0.5, -4.6, 1.1, 1.7), Vector4(8.5, -6.3, 1.0, 3.3), Vector4(28, 6.0, 1.0, 0.8)],
-		"sliders": [[Vector2(-11, -5.5), Vector2(-11, 5.5), 0.9, 5.5, 0.0], [Vector2(11, 5.5), Vector2(11, -5.5), 0.9, 4.5, 1.5]],
-		"sand": [Rect2(-23, -6.9, 6.0, 3.4), Rect2(-4.1, 3.5, 9, 4.0), Rect2(20, -4.1, 6.0, 3.1)],
-		"route": [Vector2(-11, -4.9), Vector2(9.8, 2.8), Vector2(21, 6.45)]},
+	# Bell Temple (docs/golf-fu-course.md, hole 5): a tee court and a long
+	# first Leg (the quiet lane outside a row of stone lanterns ends at a
+	# Slider), a 3.2 m stair (carry zone; step edges stop a putted ball) with
+	# the monks' chute beside it, the turning courtyard with the temple bell at
+	# its centre, and a high Leg to the green.
+	"bell_temple": {"title": "Bell Temple",
+		"path": [Vector2(-62, 22), Vector2(-54, 22), Vector2(-30, 22), Vector2(14, 22), Vector2(14, 10),
+			Vector2(14, -12), Vector2(14, -30), Vector2(-22, -30), Vector2(-40, -12)],
+		"width": 6.5, "bend": 6.0,
+		"stations": [Vector2(0, 8.0), Vector2(18, 8.0), Vector2(36, 4.5), Vector2(140, 4.5), Vector2(146, 3.2),
+			Vector2(152, 3.2), Vector2(158, 4.5), Vector2(166, 4.5), Vector2(180, 6.0)],
+		"heights": [0.0, 0.0, 0.0, 0.0, 0.0, 3.2, 3.2, 3.2, 3.2],
+		"carry": [[76.0, 108.0, -4.5, 4.5]],
+		"stairs": [[85.5, 108.0, -4.5, 1.6, "steps"], [85.5, 108.0, 2.2, 4.5, "chute"]],
+		"courts": [[124.0, -6.0, 11.0, 0.0, -1.0]],
+		"temple_bells": [[121.0, -3.0]],
+		"along": {"tee": Vector2(4, 0), "cup": Vector2(180, 0),
+			"bumpers": [Vector3(12, 2.5, 1.0), Vector3(18, 2.5, 1.0), Vector3(24, 2.5, 1.0), Vector3(165, 1.8, 1.0)],
+			"sliders": [[Vector2(50, -1.5), Vector2(50, 1.5), 0.9, 4.6, 0.0]],
+			"sand": [Rect2(158, -3.6, 6, 2.4)],
+			"segments": [[Vector2(86.5, 1.9), Vector2(108.0, 1.9), 0.3, "balustrade"]]}},
 	# Hole 6: lantern-festival night on the river. The market quay, 1.2 m up
 	# (its stalls are Bumpers, round them the way out of the scrum), over a
 	# narrow humped canal bridge, three steps down to the 12 m river Leg under
@@ -974,15 +1042,42 @@ const GOLF_FU_COURSES := {
 			"mounds": [Vector4(128, 1.2, 1.4, 0.5), Vector4(150, 1.2, 1.4, 0.5), Vector4(239, 0, 3.0, -0.4)],
 			"risers": [Vector4(226, -2.0, 1.0, 0.0)],
 			"sand": [Rect2(228, 1.2, 6, 2.6)]}},
-	"waterfall_run": {"title": "Waterfall Run", "tee": Vector2(-30, 0), "cup": Vector2(29, 0.5),
-		"base": 4.3,
-		"slopes": [Vector3(-24, -12, -1.8), Vector3(-2, 8, -1.5), Vector3(14, 18, -1.0)],
-		"mounds": [Vector4(29, 0.5, 4.0, -0.9), Vector4(4, -3.5, 2.4, 0.8)],
-		"bumpers": [Vector3(-18, 4.2, 1.8), Vector3(-6, -4.2, 2.0), Vector3(10, 4.4, 2.0), Vector3(19, -5.6, 1.4)],
-		"risers": [Vector4(-27, -5.2, 1.0, 0.0), Vector4(0, 4.0, 1.0, 2.0), Vector4(16, -1.6, 1.0, 3.5)],
-		"sliders": [[Vector2(-12, 5.5), Vector2(-12, -5.5), 0.9, 4.6, 0.0], [Vector2(22, -5.5), Vector2(22, 5.5), 0.9, 5.0, 2.5]],
-		"sand": [Rect2(-24, -7.2, 6, 3.0), Rect2(6, -0.8, 5, 3.4)],
-		"route": [Vector2(-14, 0), Vector2(2, 0), Vector2(14, 1)]},
+	# Waterfall Run (docs/golf-fu-course.md, hole 8): a long meander down the
+	# mountain from 6.5 m to 0. Stream 1 (off the start line, on the outside
+	# of the first bend, clear of walkers cutting its corner) ends in its
+	# plunge pool; the mill wheel bats balls back in its gate beside the dry
+	# lane; the pachinko board (s 124-139, 2.6 m down) sorts balls into a koi
+	# pond (the fish slot is water all along, so no ball rests in it), sand, a
+	# rocket strip and stream 2 (right to left going down, so
+	# stream 2 runs along the inside of the next bend); the second wheel hangs over
+	# stream 3 by the punchbowl green, batting balls on with the flow (one batting
+	# back over a stream would bounce a ball between paddle and flow forever).
+	# 9 m wide most of the way, pinched to 5.5 m on the straight past the
+	# plunge pool (s 194-199) and opened to 13 m on the run to the green.
+	"waterfall_run": {"title": "Waterfall Run",
+		"path": [Vector2(-46, -44), Vector2(-38, -44), Vector2(-10, -44), Vector2(24, -44), Vector2(40, -28),
+			Vector2(18, -12), Vector2(8, -12), Vector2(-8, -12), Vector2(-34, -12), Vector2(-46, 4), Vector2(-26, 20),
+			Vector2(44, 20)],
+		"width": 6.5, "bend": 12.0,
+		"stations": [Vector2(0, 8.0), Vector2(20, 8.0), Vector2(40, 4.5), Vector2(191, 4.5), Vector2(194, 2.75),
+			Vector2(199, 2.75), Vector2(202, 4.5), Vector2(222, 4.5), Vector2(232, 6.0), Vector2(240, 6.5)],
+		"heights": [6.5, 6.5, 6.3, 6.0, 4.8, 4.4, 4.4, 1.8, 1.5, 1.1, 0.6, 0.0],
+		"streams": [[14.0, 68.0, -4.0, -1.6], [144.5, 187.5, -4.3, -2.4], [212.0, 263.5, 1.4, 4.0]],
+		"ponds": [Vector3(69, -2.8, 1.7), Vector3(140.0, 3.35, 1.2), Vector3(141.6, 3.35, 1.2), Vector3(143.2, 3.35, 1.2),
+			Vector3(188, -2.9, 1.5), Vector3(264, 2.7, 1.7)],
+		"pegs": [[124.0, 139.0, 2.4, [-2.25, 0.0, 2.25], 5.0, ["wave", "firework", "sand", "fish"]]],
+		"rocket_strips": [[144.5, 149.0, -2.1, -0.3], [244.0, 248.0, -4.0, -0.8]],
+		"water_wheels": [[103.0, 0.6, 4.4, -1, 0.0], [236.0, 0.6, 4.4, 1, 0.5]],
+		"along": {"tee": Vector2(4, 0), "cup": Vector2(271, -0.5),
+			"bumpers": [Vector3(40, 2.0, 1.1)],
+			"sand": [Rect2(144.5, 0.3, 4.5, 1.8), Rect2(220, -4.0, 8, 2.5)],
+			"mounds": [Vector4(271, -0.5, 3.2, -0.5)]}},
+	"ember_links": {"title": "Ember Links", "tee": Vector2(-30, 1.3), "cup": Vector2(31, -3.9),
+		"bumpers": [Vector3(-16, 2.2, 2.7), Vector3(-6, 0.2, 2.2), Vector3(6, -2.5, 2.0), Vector3(16, 0.3, 2.8), Vector3(25, 2.2, 2.4)],
+		"risers": [Vector4(-22, 5.0, 1.0, 0.0), Vector4(0.5, -4.6, 1.1, 1.7), Vector4(8.5, -6.3, 1.0, 3.3), Vector4(28, 6.0, 1.0, 0.8)],
+		"sliders": [[Vector2(-11, -5.5), Vector2(-11, 5.5), 0.9, 5.5, 0.0], [Vector2(11, 5.5), Vector2(11, -5.5), 0.9, 4.5, 1.5]],
+		"sand": [Rect2(-23, -6.9, 6.0, 3.4), Rect2(-4.1, 3.5, 9, 4.0), Rect2(20, -4.1, 6.0, 3.1)],
+		"route": [Vector2(-11, -4.9), Vector2(9.8, 2.8), Vector2(21, 6.45)]},
 	# A hairpin: out along the near side, up a ramp onto a high U-turn, back
 	# along the far side, down a drop and through a dogleg to a bowl green.
 	"serpent_switchback": {"title": "Serpent Switchback", "tee": Vector2(-26, 8), "cup": Vector2(-25.5, -15),

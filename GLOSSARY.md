@@ -193,6 +193,52 @@ _Avoid_: beam, chord (in UI)
 In Golf-Fu, a tall wall along a Leg's edge where a far Leg comes close, so no knock, glide or dash skips the Hole. Like the gauntlet's bamboo walls and balustrades, it stops fighters at any height and keeps balls in like a rail.
 _Avoid_: fence
 
+**Koi pond**:
+In Golf-Fu, water in the fairway (a plunge pool where a stream ends is one too). A ball that rolls in is Dunked; a fighter who falls in is rung out and comes back on the bank.
+_Avoid_: water hazard, lake
+
+**Stream channel**:
+In Golf-Fu, running water along part of a Leg that carries balls at no less than its flow and pushes fighters downstream, usually into a Koi pond.
+_Avoid_: conveyor, river (for the rule)
+
+**Trap lantern**:
+In Golf-Fu, a paper lantern gliding on a wire across or along the fairway. A ball rolling under it is caught and thrown back up the Hole to its **exit** lantern. Balls only.
+_Avoid_: portal, teleporter, lantern pair
+
+**Gong gate**:
+In Golf-Fu, a gate that opens for a fixed time when its gong is struck (by a ball or a Swing), for everyone, then slams shut.
+_Avoid_: switch door
+
+**Pachinko board**:
+In Golf-Fu, a slope of pegs that scatters a ball into one of the slots at its foot, each leading somewhere different (a pond, sand, a Rocket strip, a stream).
+_Avoid_: plinko
+
+**Rocket strip**:
+In Golf-Fu, rockets laid across a lane that boost a ball rolling onto them and shove fighters along, then re-arm after a while.
+_Avoid_: firecracker strip (Firecracker is a Boss Hazard term), boost pad
+
+**Water wheel**:
+In Golf-Fu, a turning wheel at a stream's edge whose paddles bat balls (and fighters) on.
+
+**Carry zone**:
+In Golf-Fu, where walking over your own slow ball picks it up. Carrying it, you walk slower and can't sprint; any hit knocks it loose.
+_Avoid_: dribble zone
+
+**Carry stair**:
+In Golf-Fu, Bell Temple's stone stair: its step edges stop a ball rolling up, so it must be carried up in the Carry zone over it.
+
+**Monks' chute**:
+In Golf-Fu, the polished stone ramp beside the Carry stair. Only a full Swing on its true line climbs it; a miss rolls back past the stair's foot.
+_Avoid_: ramp, kicker
+
+**Turning courtyard**:
+In Golf-Fu, a round court whose ring wall turns, lining its doors up with the way in and the way out only now and then.
+_Avoid_: rotating platform
+
+**Temple bell**:
+In Golf-Fu, a great bell rung by knocking a fighter into it; its boom shakes resting balls nearby loose.
+_Avoid_: alarm
+
 **Kickoff**:
 In Gongball, the moment after a goal when everyone is set back on their starting spots and held still, with the ball on the centre spot and the team that conceded lined up beside it.
 

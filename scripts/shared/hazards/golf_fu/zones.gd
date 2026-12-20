@@ -80,9 +80,14 @@ static func bot_target(course: GolfFu, ball: Vector2, aim: Vector2) -> Vector2:
 	return ball + aim.normalized() * minf(ball.distance_to(course.cup()), Rules.GOLF_FU_BOT_REACH)
 
 
-## Bots: a bot_shot answer turning `aim` toward `to` ({} when it is the same).
+## Bots: a bot_shot answer turning `aim` toward `to` ({} when it is the same),
+## by at most Rules.GOLF_FU_BOT_AIM_TURN: the bot lined up for `aim`, and a
+## bigger turn could leave its ball outside the Swing's arc (a miss, every
+## time, where the bot could not stand straight behind it).
 static func bot_aim(ball: Vector2, aim: Vector2, to: Vector2) -> Dictionary:
-	if ball.distance_to(to) < 0.01:
+	if ball.distance_to(to) < 0.01 or aim.is_zero_approx():
 		return {}
 	var way := ball.direction_to(to)
+	var turn := clampf(aim.angle_to(way), -Rules.GOLF_FU_BOT_AIM_TURN, Rules.GOLF_FU_BOT_AIM_TURN)
+	way = aim.normalized().rotated(turn)
 	return {} if way.is_equal_approx(aim.normalized()) else {"aim": way}

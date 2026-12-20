@@ -2542,7 +2542,8 @@ static func pachinko_pegs(length := 15.0, half := 4.5, spacing := 1.6, margin :=
 ## (stream). Origin at the board's top centre on the fairway. A peg's chime
 ## flash belongs to the effect.
 static func pachinko_board(pegs: Array[Vector2], length := 15.0, half := 4.5, drop := 2.6, peg_r := 0.15,
-		slots: Array[float] = [-2.25, 0.0, 2.25], slot_len := 5.0) -> Node3D:
+		slots: Array[float] = [-2.25, 0.0, 2.25], slot_len := 5.0,
+		kinds: Array[String] = ["fish", "sand", "firework", "wave"]) -> Node3D:
 	var root := Node3D.new()
 	root.name = "PachinkoBoard"
 	root.set_meta("height", 1.0)
@@ -2578,10 +2579,9 @@ static func pachinko_board(pegs: Array[Vector2], length := 15.0, half := 4.5, dr
 	var edges: Array[float] = [-half]
 	edges.append_array(slots)
 	edges.append(half)
-	var kinds: Array[String] = ["fish", "sand", "firework", "wave"]
 	for i in edges.size() - 1:
 		var cx := (edges[i] + edges[i + 1]) * 0.5
-		_slot_sign(root, kinds[mini(i, 3)], Vector3(cx, -drop + 0.012, foot - 1.2), m)
+		_slot_sign(root, kinds[mini(i, kinds.size() - 1)], Vector3(cx, -drop + 0.012, foot - 1.2), m)
 	return root
 
 
