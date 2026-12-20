@@ -756,7 +756,7 @@ const GOLF_FU_COURSES := {
 			[["gong_gates", 0, 0.5], [-1.8, 1.8], 3.0, 0.0, 55.0, 1.0, "violet", []]],
 		"streams": [[10.0, 69.0, -4.2, -2.0]],
 		"ponds": [Vector3(70.5, -3.9, 2.4), Vector3(177.2, -4.2, 1.0)],
-		"along": {"tee": Vector2(4, 0), "cup": Vector2(172, 0),
+		"along": {"tee": Vector2(4, 0), "cup": Vector2(175, 0),
 			"bumpers": [Vector3(20, 2.6, 1.1), Vector3(40, 1.8, 1.1)],
 			"risers": [Vector4(86, -3.0, 1.0, 0.0)],
 			"sliders": [[Vector2(145, -1.6), Vector2(145, 1.6), 0.9, 4.6, 0.0]],
