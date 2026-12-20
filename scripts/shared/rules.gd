@@ -231,6 +231,8 @@ const GOLF_FU_PONDS_BOT_MARGIN := 0.3
 const GOLF_FU_PONDS_BOT_TAP := 3.2
 const GOLF_FU_PONDS_BOT_EASE := 0.05
 const GOLF_FU_PONDS_BOT_EASE_MAX := 0.4
+const GOLF_FU_PONDS_BOT_TAP_SAFE := 1.5  ## a tap's pace is reckoned this many times over (its roll varies by animal)
+const GOLF_FU_PONDS_BOT_TAP_LINE := 0.97  ## a bot taps a putt that a Swing would wet only lined up this well (cos)
 ## Stream channels (GolfFuStreams): a ball on the ground in one never runs
 ## slower than GOLF_FU_STREAMS_SPEED m/s along the flow (the flow is a floor,
 ## not a brake; it keeps any extra pace), eased in at GOLF_FU_STREAMS_GRIP

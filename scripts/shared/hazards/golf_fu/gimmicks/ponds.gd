@@ -39,18 +39,25 @@ static func pond_at(spec: Dictionary, at: Vector2) -> int:
 ## Fighter id -> animal (GolfFuStrike.note_animals): a bot's putt is judged
 ## at the pace its own Swing really gives the ball.
 var animals: Dictionary = {}
+## Fighter id -> where it stood last tick (Vector2), for the bot hook's tap.
+var spots: Dictionary = {}
 
 
 func setup(_course: GolfFu, _sim: RoundSim) -> void:
 	animals.clear()
+	spots.clear()
 
 
 func leave(id: int) -> void:
 	animals.erase(id)
+	spots.erase(id)
 
 
 func round_step(course: GolfFu, sim: RoundSim) -> void:
 	GolfFuStrike.note_animals(sim, animals)
+	for id: int in sim.fighters:
+		var at: Vector3 = (sim.fighters[id] as Fighter).pos
+		spots[id] = Vector2(at.x, at.z)
 	var spec := course.layout()
 	for id: int in sim.fighters:
 		var f: Fighter = sim.fighters[id]
@@ -91,8 +98,9 @@ func bot_goal(course: GolfFu, _id: int, at: Vector2, to: Vector2) -> Vector2:
 
 ## Bots (GolfFuGimmick.bot_shot): a putt whose roll would run into the
 ## water is played softer, down to GOLF_FU_PONDS_BOT_EASE_MAX less charge, to
-## stop short of it; failing that, a tap if a tap stays dry; else it is played
-## anyway. Each charge is judged as the bot's Swing really lets it go
+## stop short of it; failing that, a tap if the bot stands within its
+## Combo's first hit of the ball and a tap (its pace taken
+## GOLF_FU_PONDS_BOT_TAP_SAFE times over) stays dry; else it is played anyway. Each charge is judged as the bot's Swing really lets it go
 ## (GolfFuStrike.legal_charge: a light's softest Swing is far from soft) at
 ## its own power (a power of 1 for a golfer not yet seen). (Turning the aim off
 ## the bot's own line can leave the ball outside its Swing, so it does not.)
@@ -108,9 +116,22 @@ func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, charge: floa
 		if not wets(course, ball, way, _pace(animal, softer)):
 			return {"charge": softer}
 		softer -= Rules.GOLF_FU_PONDS_BOT_EASE
-	if charge > 0.0 and not wets(course, ball, way, _pace(animal, 0.0)):
+	if charge > 0.0 and _can_tap(id, animal, ball, way) \
+			and not wets(course, ball, way, _pace(animal, 0.0) * Rules.GOLF_FU_PONDS_BOT_TAP_SAFE):
 		return {"charge": 0.0}
 	return {}
+
+
+## Whether bot `id` stands within its Combo's first hit of the ball and
+## behind it along `way` (a tap sends the ball straight away from the bot),
+## within GOLF_FU_PONDS_BOT_TAP_LINE.
+func _can_tap(id: int, animal: String, ball: Vector2, way: Vector2) -> bool:
+	var first: Dictionary = Rules.combo_hit(animal, 1) if not animal.is_empty() else {}
+	if first.is_empty() or not spots.has(id):
+		return false
+	var spot: Vector2 = spots[id]
+	return spot.distance_to(ball) < float(first["range"]) + Rules.GONG_BALL_RADIUS - 0.05 \
+		and spot.direction_to(ball).dot(way) > Rules.GOLF_FU_PONDS_BOT_TAP_LINE
 
 
 ## The pace (m/s) a bot's shot at `charge` gives its ball (0: a tap).
