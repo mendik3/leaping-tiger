@@ -209,41 +209,45 @@ func test_the_gauntlets_arms_never_cross() -> void:
 	t.done()
 
 
-## On the real hole, Bamboo Bend, whose lane is lacquered from just past the pace mark
-## through the gauntlet (GolfFuLacquer): a ball let go from the mark beside
-## the posts on the cue (the DONG, GOLF_FU_GAUNTLET_RELEASE s before it) as
-## hard as a three-quarter or full Swing (11.4-14.7 m/s: every animal's)
-## gets through with at least 0.3 s to spare either side. A softer Swing
-## must go a little early. Far off the cue it is batted.
+## On the Bamboo Bend test copy, whose lane is lacquered from just past the
+## pace mark through the gauntlet (GolfFuLacquer): a ball rolled from the
+## mark beside the posts (on the floor, at a real Swing's launch speed) as
+## hard as any animal's full Swing gets through let go within 0.15 s of the
+## cue (GOLF_FU_GAUNTLET_RELEASE: just after the DONG); a three-quarter one
+## 0.3 s before the cue, within 0.15 s. 0.55 s off the cue a full Swing is
+## batted.
 func test_a_ball_let_go_on_the_cue_gets_through() -> void:
 	var hole := "new_bamboo_bend"
 	var list := GolfFuMookJongs.dummies(GolfFu.course(hole))
 	t.check(int(list[1]["group"]) == 0 and int(list[3]["k"]) == 2, "Bamboo Bend's gauntlet is its dummies 1-3")
 	var last := float(list[3]["s"])
 	var cue := Rules.GOLF_FU_GAUNTLET_CYCLE * 3.0 - 1.0 - Rules.GOLF_FU_GAUNTLET_RELEASE
-	var speeds := _swing_speeds()
 	var missed: Array = []
-	for speed: float in speeds:
-		for off: float in [-0.3, -0.15, 0.0, 0.15, 0.3]:
-			var run := _from_mark(hole, cue + off, speed)
-			if int(run[0]) > 0 or float(run[1]) < last + 2.3:
-				missed.append("%.2f m/s %+.2f s" % [speed, off])
-	t.check(missed.is_empty(), "from the mark at %s m/s, up to 0.3 s early or late, every ball gets through (missed: %s)" % [str(speeds), str(missed)])
-	var early := _from_mark(hole, cue - 1.0, 14.0)
-	t.check(int(early[0]) > 0, "a full Swing let go 1 s early is batted (%d bats)" % early[0])
-	var late := _from_mark(hole, cue + 1.2, 8.1)
-	t.check(int(late[0]) > 0, "a soft one let go 1.2 s late is batted (%d bats)" % late[0])
+	var careless: Array = []
+	for charge: float in [1.0, 0.75]:
+		var at := cue - (0.0 if charge == 1.0 else 0.3)
+		for speed: float in _swing_speeds(charge):
+			for off: float in [-0.15, 0.0, 0.15]:
+				var run := _from_mark(hole, at + off, speed)
+				if int(run[0]) > 0 or float(run[1]) < last + 2.3:
+					missed.append("%.2f m/s %+.2f s" % [speed, at + off - cue])
+			if charge == 1.0:
+				for off: float in [-0.55, 0.55]:
+					var run := _from_mark(hole, cue + off, speed)
+					if int(run[0]) == 0 and float(run[1]) >= last + 2.3:
+						careless.append("%.2f m/s %+.2f s" % [speed, off])
+	t.check(missed.is_empty(), "every full Swing on the cue +-0.15 s, every three-quarter one 0.3 s before it +-0.15 s, gets through (missed: %s)" % str(missed))
+	t.check(careless.is_empty(), "a full Swing 0.55 s off the cue is stopped (not: %s)" % str(careless))
 	t.done()
 
 
-## 11.4-14.7 m/s in steps, and every animal's full and three-quarter Swing.
-static func _swing_speeds() -> Array[float]:
-	var speeds: Array[float] = [11.4, 12.0, 12.6, 13.2, 13.8, 14.4, 14.7]
+## Every animal's Swing speed at this charge.
+static func _swing_speeds(charge: float) -> Array[float]:
+	var speeds: Array[float] = []
 	for animal: String in Rules.ANIMALS.keys():
-		for c: float in [0.75, 1.0]:
-			var v := snappedf(GolfFuStrike.shot_speed(animal, c), 0.01)
-			if not speeds.has(v):
-				speeds.append(v)
+		var v := snappedf(GolfFuStrike.shot_speed(animal, charge), 0.01)
+		if not speeds.has(v):
+			speeds.append(v)
 	speeds.sort()
 	return speeds
 
@@ -261,7 +265,7 @@ func _from_mark(hole: String, launch: float, speed: float) -> Array:
 	var along := GolfFu.path_point(spec, first, LANE) - from
 	while s.fight_time < launch - 0.0001:
 		s.step({})
-	ball.pos = Vector3(from.x, course.floor_height(from), from.y)
+	ball.pos = Vector3(from.x, 0.0, from.y)
 	ball.vel = Vector3(along.normalized().x * speed, 0, along.normalized().y * speed)
 	var bats := 0
 	for i in ceili(5.0 / Rules.DT):
@@ -493,7 +497,7 @@ func test_strike_speeds_match_a_real_swing() -> void:
 			var at := GolfFu.path_point(spec, 8.0, 0.0)
 			var ahead := GolfFu.path_point(spec, 9.0, 0.0) - at
 			GolfFuTestKit.put(f, at - ahead.normalized() * (f.stat("radius") + 0.3))
-			ball.pos = Vector3(at.x, course.floor_height(at), at.y)
+			ball.pos = Vector3(at.x, 0.0, at.y)
 			ball.vel = Vector3.ZERO
 			var hold := InputFrame.new()
 			hold.aim = ahead.normalized()

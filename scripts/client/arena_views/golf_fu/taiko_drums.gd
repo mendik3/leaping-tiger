@@ -25,7 +25,7 @@ func build() -> void:
 		add_child(fx)
 		fx.attach(prop, r)
 		_fx.append(fx)
-		_sticks.append(_drummer(prop, r) if bool(d["beat"]) else null)
+		_sticks.append(_drummer(prop, r) if bool(d["beat"]) or float(d.get("taut", 0.0)) > 0.0 else null)
 
 
 ## A drummer's post beside the drum (on its +X side), with two sticks on a

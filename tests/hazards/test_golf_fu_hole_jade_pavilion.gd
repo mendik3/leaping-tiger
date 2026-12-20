@@ -12,9 +12,14 @@ const Gate := preload("res://tests/hazards/golf_fu/hole_gate.gd")
 func test_jade_pavilion_has_the_sketch_shape() -> void:
 	Gate.shape(t, HOLE, 161.12, 4.0, 153.0)
 	var spec := GolfFu.course(HOLE)
-	t.check(is_equal_approx(GolfFu.path_height(spec, 10.0).x, 0.0) and is_equal_approx(GolfFu.path_height(spec, 75.0).x, 0.6)
-		and is_equal_approx(GolfFu.path_height(spec, 150.0).x, 0.6),
-		"the tee court climbs 0.6 m to the level lacquered halls")
+	var h := func(at: float) -> float: return GolfFu.path_height(spec, at).x
+	t.check(is_equal_approx(h.call(10.0), 0.0) and is_equal_approx(h.call(75.0), 0.6) and is_equal_approx(h.call(115.0), 0.6)
+		and h.call(145.0) > h.call(153.0) and h.call(153.0) > h.call(160.0) + 0.05,
+		"the tee court climbs 0.6 m to the lacquered halls; the green drops away past the cup (%.2f, %.2f, %.2f m)" % [
+			h.call(145.0), h.call(153.0), h.call(160.0)])
+	var narrow := GolfFu.course(HOLE)
+	t.check(is_equal_approx(GolfFu.width_at(narrow, 70.0), 3.5) and is_equal_approx(GolfFu.width_at(narrow, 35.0), 6.5),
+		"wide felt (13 m at s 35), a 7 m lacquered corridor round the first corner (s 70)")
 	t.check(GolfFuWalls.hedges_needed(spec).is_empty(), "no Hedge is needed")
 	t.done()
 

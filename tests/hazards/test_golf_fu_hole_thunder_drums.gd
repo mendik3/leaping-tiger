@@ -19,7 +19,8 @@ func test_thunder_drums_has_the_sketch_shape() -> void:
 	t.done()
 
 
-## A knock from the tee lawn toward the middle terrace stops at the Hedge.
+## A hard knock (a full Swing, not a Smash: the fighter still has Balance)
+## from the tee lawn toward the middle terrace stops at the Hedge.
 func test_the_tee_lawn_hedge_holds_a_knocked_fighter() -> void:
 	var s := RoundSim.new()
 	s.setup([{"id": 1, "animal": "mouse"}], HOLE)
@@ -28,12 +29,14 @@ func test_the_tee_lawn_hedge_holds_a_knocked_fighter() -> void:
 	var f: Fighter = s.fighters[1]
 	var at := GolfFu.path_point(spec, 15.0, -4.5)
 	f.pos = Vector3(at.x, 0, at.y)
-	f.balance = 0.0
 	var left := (GolfFu.path_at(spec, 15.0)[1] as Vector2).orthogonal()
 	f.apply_hit(left, 1.0, 1.0)
+	t.check(not f.smashed and f.balance > 0.0, "a knock, not a Smash")
 	for i in ceili(3.0 / Rules.DT):
 		s.step({})
 	var course := s.hazard as GolfFu
+	var across := (Vector2(f.pos.x, f.pos.z) - GolfFu.path_point(spec, 15.0, 0.0)).dot(left)
+	t.check(across > 7.0, "the knock carries it to the Hedge at the lawn's edge (%.1f m out of 8.5)" % across)
 	t.check(not s.ringout_times.has(1) and course.progress_at(Vector2(f.pos.x, f.pos.z)) < 30.0,
 		"the fighter stays on the tee lawn (progress %.1f)" % course.progress_at(Vector2(f.pos.x, f.pos.z)))
 	t.done()
@@ -58,6 +61,74 @@ func test_the_dais_kicker() -> void:
 	var soft: Array = Gate.roll(HOLE, Vector2(122.0, 0.0), 8.0, 1.5)
 	t.check(int((soft[1] as Dictionary).get("golf_fu_kickers_back", 0)) == 1, "8 m/s rolls back off the ramp")
 	t.done()
+
+
+## Drum A is no free skip: a full Swing from the tee onto its skin is thrown
+## to the middle terrace only on the beat (GOLF_FU_DRUM_TAUT around a BOOM);
+## off it the ball rolls over the slack skin and plays on down the tee lawn.
+## Every animal's full Swing has a moment in the cycle that lands it; most
+## moments do not.
+func test_drum_a_throws_only_on_the_beat() -> void:
+	var speeds: Array[float] = []
+	for animal: String in Rules.ANIMALS.keys():
+		var v := snappedf(GolfFuStrike.shot_speed(animal, 1.0), 0.01)
+		if not speeds.has(v):
+			speeds.append(v)
+	var lands := {}
+	var popped_off_beat := 0
+	var dunked_off_beat := 0
+	var tries := 0
+	for speed: float in speeds:
+		lands[speed] = 0
+		for i in 25:
+			var run := _at_drum_a(Rules.GOLF_FU_DRUM_BEAT + i * 0.2, speed)
+			tries += 1
+			if bool(run[0]):
+				if float(run[2]) > 85.0:
+					lands[speed] = int(lands[speed]) + 1
+			elif bool(run[1]):
+				dunked_off_beat += 1
+			if bool(run[0]) and not bool(run[3]):
+				popped_off_beat += 1
+	var landed := 0
+	var each := true
+	for speed: float in speeds:
+		landed += int(lands[speed])
+		each = each and int(lands[speed]) > 0
+	t.check(each, "every animal's full Swing lands on the middle terrace at some moment (%s)" % str(lands))
+	t.check(landed * 4 < tries, "only on the beat: %d of %d launch moments land it" % [landed, tries])
+	t.check(popped_off_beat == 0 and dunked_off_beat == 0,
+		"off the beat it is never thrown (%d) and never Dunked (%d): it rolls over" % [popped_off_beat, dunked_off_beat])
+	t.done()
+
+
+## [thrown, Dunked, where it ended (s), thrown on the beat] for a ball
+## rolled from the tee at drum A's skin at `speed`, let go at `launch`.
+func _at_drum_a(launch: float, speed: float) -> Array:
+	var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
+	var course := s.hazard as GolfFu
+	var spec := course.layout()
+	GolfFuTestKit.put(s.fighters[1], GolfFu.path_point(spec, 2.0, 3.0))
+	while s.fight_time < launch - 0.0001:
+		s.step({})
+	var ball := course.ball_for(1)
+	var from := GolfFu.path_point(spec, 4.0, 0.0)
+	var along := from.direction_to(GolfFu.path_point(spec, 13.0, -4.2))
+	course.stroke(1)
+	ball.pos = Vector3(from.x, 0.0, from.y)
+	ball.vel = Vector3(along.x * speed, 0, along.y * speed)
+	var thrown := false
+	var on_beat := false
+	var dunked := false
+	for i in ceili(6.0 / Rules.DT):
+		s.step({})
+		for ev: Dictionary in s.events:
+			if String(ev["t"]) == "golf_fu_taiko_drums_pop":
+				thrown = true
+				var next := GolfFuTaikoDrums.to_beat(s.fight_time)
+				on_beat = minf(next, Rules.GOLF_FU_DRUM_BEAT - next) <= Rules.GOLF_FU_DRUM_TAUT * 0.5 + Rules.DT * 1.5
+			dunked = dunked or String(ev["t"]) == "golf_fu_dunk"
+	return [thrown, dunked, course.progress_at(Vector2(ball.pos.x, ball.pos.z)), on_beat]
 
 
 func test_lone_bots_hole_out_on_thunder_drums() -> void:

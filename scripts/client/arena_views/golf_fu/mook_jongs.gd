@@ -101,10 +101,10 @@ func update(family: GolfFuGimmick, course: GolfFu, fight_time: float, _delta: fl
 static func _lift(d: Dictionary, t: float) -> float:
 	if int(d["group"]) < 0:
 		return 0.0
-	var from := Rules.GOLF_FU_GAUNTLET_CYCLE - 1.0 + int(d["k"]) * Rules.GOLF_FU_GAUNTLET_LAG - LIFT_TIME
+	var from := float(d["lift"]) + int(d["k"]) * float(d["lag"]) - LIFT_TIME
 	var u := fposmod(t - from, Rules.GOLF_FU_GAUNTLET_CYCLE)
 	var up := clampf(u / LIFT_TIME, 0.0, 1.0)
-	var down := clampf((Rules.GOLF_FU_GAUNTLET_OPEN - u) / LIFT_TIME, 0.0, 1.0)
+	var down := clampf((float(d["open"]) - u) / LIFT_TIME, 0.0, 1.0)
 	return smoothstep(0.0, 1.0, minf(up, down))
 
 

@@ -19,7 +19,11 @@ extends GolfFuGimmick
 ##   without drag over the simulation's flat floor.
 ##   (Walls still hold a thrown fighter: a beat drum's line must not cross a
 ##   Hedge.)
-## Hole data "taiko_drums": [[s, across, radius, to s, to across, beat], ...].
+## - A drum with a taut window (s, the entry's 7th value) throws balls only
+##   on the beat: within half that window of a BOOM. Off it the skin is
+##   slack and a ball rolls straight over. Its drummer shows the BOOM coming.
+## Hole data "taiko_drums": [[s, across, radius, to s, to across, beat,
+## taut window (optional, 0: always taut)], ...].
 ## State: the balls flying from a drum, and which plain drum each fighter
 ## stands on (so it bounces only on stepping on).
 ## Look: arena_views/golf_fu/taiko_drums.gd.
@@ -47,14 +51,16 @@ static func test_holes() -> Dictionary:
 		"taiko_drums": [[22.0, -2.4, 1.2, 111.0, 0.0, false], [40.0, -2.4, 1.2, 93.0, 0.0, true]]}}
 
 
-## The resolved drums: {at, radius, to, line (unit), beat} (spec["taiko_drums_at"]).
+## The resolved drums: {at, radius, to, line (unit), beat, taut}
+## (spec["taiko_drums_at"]).
 func resolve(spec: Dictionary) -> void:
 	var out: Array = []
 	for entry: Array in spec.get("taiko_drums", []):
 		var at := GolfFuPath.path_point(spec, float(entry[0]), float(entry[1]))
 		var to := GolfFuPath.path_point(spec, float(entry[3]), float(entry[4]))
 		out.append({"at": at, "radius": float(entry[2]), "to": to, "line": at.direction_to(to),
-			"beat": bool(entry[5]) if entry.size() > 5 else false})
+			"beat": bool(entry[5]) if entry.size() > 5 else false,
+			"taut": float(entry[6]) if entry.size() > 6 else 0.0})
 	spec["taiko_drums_at"] = out
 	if not out.is_empty():
 		spec["void_edges"] = true  # a ball thrown short falls into the void
@@ -82,6 +88,16 @@ static func to_beat(t: float) -> float:
 	var tick := roundi(t / Rules.DT)
 	var every := roundi(Rules.GOLF_FU_DRUM_BEAT / Rules.DT)
 	return float((every - tick % every) % every) * Rules.DT
+
+
+## Whether drum d's skin throws a ball at time t: always, unless it has a
+## taut window; then only within half of it of a BOOM.
+static func taut(d: Dictionary, t: float) -> bool:
+	var window := float(d.get("taut", 0.0))
+	if window <= 0.0:
+		return true
+	var next := to_beat(t)
+	return minf(next, Rules.GOLF_FU_DRUM_BEAT - next) <= window * 0.5 + 0.0001
 
 
 ## The drum (index) whose skin this spot is on, or -1.
@@ -174,6 +190,8 @@ func after_roll(course: GolfFu, sim: RoundSim, id: int, shot: GongBall) -> void:
 	if speed <= Rules.GOLF_FU_DRUM_MIN:
 		return
 	var d: Dictionary = drums(spec)[i]
+	if not taut(d, sim.fight_time):
+		return  # slack between beats: it rolls over
 	var line: Vector2 = d["line"]
 	var pace := minf(speed, Rules.GOLF_FU_BALL_CAP)
 	shot.vel = Vector3(line.x * pace, Rules.GOLF_FU_DRUM_POP, line.y * pace)

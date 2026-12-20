@@ -14,7 +14,11 @@ extends GolfFuGimmick
 ## interleave, measured from the path's heading at each dummy, never cross.
 ## Hole data "mook_jongs": [[s, across, sweep, spin], ...] for a lone dummy
 ## (spin +1 or -1, its first way round), [s, across, sweep, spin, group] for
-## one in group `group` (0, 1, ...). Look: arena_views/golf_fu/mook_jongs.gd.
+## one in group `group` (0, 1, ...). A group's rhythm is the gauntlet's
+## (its first dummy lifts its arms on the DONG, each next one
+## GOLF_FU_GAUNTLET_LAG s later) unless "mook_jongs_beats" gives it its own:
+## [[lift at (s into the cycle), lag (s), open (s)], ...] by group.
+## Look: arena_views/golf_fu/mook_jongs.gd.
 ## State: each lone dummy's angle when it last turned round, when, and which
 ## way it turns now; each dummy's last strike on each fighter; each fighter's
 ## animal (for the bot hooks, which have only an id).
@@ -46,8 +50,9 @@ static func test_holes() -> Dictionary:
 			[94.0, -1.8, 2.3, 1]]}}
 
 
-## The resolved dummies: {at, s, sweep, spin, group, k} each, k its place in
-## its group along the path (spec["mook_jongs_at"]).
+## The resolved dummies: {at, s, sweep, spin, group, k, lift, lag, open}
+## each, k its place in its group along the path, the rest its group's rhythm
+## (spec["mook_jongs_at"]).
 func resolve(spec: Dictionary) -> void:
 	var out: Array = []
 	for entry: Array in spec.get("mook_jongs", []):
@@ -56,7 +61,16 @@ func resolve(spec: Dictionary) -> void:
 		out.append({"at": GolfFuPath.path_point(spec, s, float(entry[1])), "s": s, "sweep": float(entry[2]),
 			"heading": ahead.angle(),
 			"spin": signf(float(entry[3])) if float(entry[3]) != 0.0 else 1.0,
-			"group": int(entry[4]) if entry.size() > 4 else -1, "k": 0})
+			"group": int(entry[4]) if entry.size() > 4 else -1, "k": 0,
+			"lift": Rules.GOLF_FU_GAUNTLET_CYCLE - 1.0, "lag": Rules.GOLF_FU_GAUNTLET_LAG,
+			"open": Rules.GOLF_FU_GAUNTLET_OPEN})
+	var beats: Array = spec.get("mook_jongs_beats", [])
+	for d: Dictionary in out:
+		var g := int(d["group"])
+		if g >= 0 and g < beats.size():
+			d["lift"] = float((beats[g] as Array)[0])
+			d["lag"] = float((beats[g] as Array)[1])
+			d["open"] = float((beats[g] as Array)[2])
 	for d: Dictionary in out:
 		if int(d["group"]) >= 0:
 			for other: Dictionary in out:
@@ -123,8 +137,8 @@ static func beat_time(t: float) -> float:
 static func is_open(d: Dictionary, t: float) -> bool:
 	if int(d["group"]) < 0:
 		return false
-	var from := Rules.GOLF_FU_GAUNTLET_CYCLE - 1.0 + int(d["k"]) * Rules.GOLF_FU_GAUNTLET_LAG
-	return fposmod(t - from, Rules.GOLF_FU_GAUNTLET_CYCLE) < Rules.GOLF_FU_GAUNTLET_OPEN
+	var from := float(d["lift"]) + int(d["k"]) * float(d["lag"])
+	return fposmod(t - from, Rules.GOLF_FU_GAUNTLET_CYCLE) < float(d["open"])
 
 
 ## How far out an arm's solid reaches: its discs' centres run from

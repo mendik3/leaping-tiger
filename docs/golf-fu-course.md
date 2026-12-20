@@ -80,7 +80,7 @@ Times corrected throughout:
 
 | # | Hole | Path | Built round | Fighter's choice | Difficulty |
 |---|------|-----:|-------------|------------------|:---:|
-| 1 | Bamboo Bend | 151 m | the dummy gauntlet; a bamboo ski-jump (kicker) | ride the gauntlet's wave | 1 |
+| 1 | Bamboo Bend | 151 m | the dummy gauntlet; the pincer before the green; a bamboo ski-jump (kicker) into the gauntlet | ride the gauntlet's wave | 1 |
 | 2 | Lantern Banks | 178 m | the gong gate bridge; trap lanterns on wires; a stream and koi ponds | strike the gong and race the gate, or walk round; time your putts past the lanterns | 2 |
 | 3 | Jade Pavilion | 161 m | lacquer ice and sticky rice; the giant abacus; the magnet jade | shove the abacus open (or shut on a rival); keep your feet on the lacquer | 2 |
 | 4 | Thunder Drums | 144 m | taiko drums (drum B throws fighters); gong walls; a dais kicker | ride drum B's beat across the gap, or walk the gong hairpin | 3 |
@@ -228,7 +228,7 @@ From the bench: everyone walks 5.5 m/s and sprints 7.4 m/s, a full Swing rolls a
 
 ### Ball flourishes (about one stroke each)
 - **Trap lanterns** (Lantern Banks) are the opposite of a flourish: a ball rolling under one is thrown back up the hole. The flourish is putting through a gap the lantern has just left.
-- **Kickers:** Bamboo Bend's ski-jump over the gauntlet (10.9 m/s or more at the lip), Thunder Drums' dais kicker (9.5 m/s or more) and Dragon Spine's dragon tongue (10.4 m/s or more, short is Dunked).
+- **Kickers:** Bamboo Bend's ski-jump into the gauntlet (10.9 m/s or more at the lip), Thunder Drums' dais kicker (9.5 m/s or more) and Dragon Spine's dragon tongue (10.4 m/s or more, short is Dunked).
 - **The dragon mouth** (Dragon Spine): 4-7 m/s into open jaws, out at the tail 76 m on. With a stroke worth 1.6-2.3 s, it is a showpiece, not a gamble.
 - **Drums A and B and the war drum** throw balls.
 - **Streams** (Lantern Banks, Waterfall Run): the flow is a floor, not a brake. A ball in the stream never drops below the flow (6 m/s). The gamble is overshooting into the pool at its end.
@@ -252,26 +252,28 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - The lane floor is polished lacquer, so a ball barely slows through it.
   - **The rhythm**, in a 4 s cycle:
     - Clack, clack, clack on the beats, then a temple-drum DONG.
-    - Dummy 1 lifts its arms for 2 s, dummy 2 opens 0.7 s later, dummy 3 0.7 s after that, so the open stretch travels down the line at about 5.7 m/s.
-    - **Fighters** walking in beside the posts at 5.5 m/s get through if they reach dummy 1's sweep from 0.05-0.35 s before the DONG (by side) to 0.9-1.35 s after it (heavy, radius 0.7, to light), measured with the 2 s opening. So walking in on the DONG is safe, with most of the slack on the late side. The Front-runner can walk it.
-    - **A ball:** the polished lacquer starts at s 78, 2 m past the pace mark (s 76), so the approach barely slows a ball, though the 0.6 m rise to the gauntlet does. (Lacquer right from the mark timed the same, but a bot's ball resting just before it got batted back to the same spot every time.)
-      - The mark (s 76, `GOLF_FU_GAUNTLET_MARK` 15 m before dummy 1) lights with a soft tick on the DONG (`GOLF_FU_GAUNTLET_RELEASE` 0): the ball's cue.
-      - The gauntlet rewards a well-timed full Swing. A ball at 11.4-14.7 m/s, as hard as any animal's three-quarter or full Swing, gets through when let go on the cue with at least 0.3 s to spare either side: from 0.4 s early and 0.6 s late at 14.7 m/s, and 0.6 s either side at 13.3 m/s. Tested on Bamboo Bend.
-      - Soft Swings are harder. The light animals' softest (10.7-11.2 m/s) gets through on the cue with 0.2-0.3 s late and about 1 s early. A heavy or medium animal's softest (8 m/s) must be let go about 1 s early.
-      - Retimed after the strikers' review: players and bots now favour full charged Swings. The mark moved from 11 m to 15 m, and the cue from 0.1 s before the DONG to on it.
-      - Before, the approach was normal floor, and lights could never make it.
-      - At 6.5 m/s or slower the ball never makes it: the rise slows it into dummy 3's arms.
+    - Dummy 1 lifts its arms for 1.6 s (`GOLF_FU_GAUNTLET_OPEN`), dummy 2 opens 0.7 s later, dummy 3 0.7 s after that, so the open stretch travels down the line at about 5.7 m/s.
+    - **Fighters** walking in beside the posts on the DONG ride the wave through unstruck (tested); 2 s early they are struck.
+    - **A ball:** the polished lacquer starts at s 78, 2 m past the pace mark (s 76), so the approach barely slows a ball, though the 0.6 m rise to the gauntlet does. (Lacquer right from the mark timed the same, but a ball resting just before it got batted back to the same spot every time.)
+      - The mark (s 76, `GOLF_FU_GAUNTLET_MARK` 15 m before dummy 1) lights with a soft tick 0.1 s after the DONG (`GOLF_FU_GAUNTLET_RELEASE` -0.1): the ball's cue.
+      - **A real timing challenge, set for a skilled player's full Swing.** After the user's first play the gauntlet was "super easy", so its opening went from 2 s to 1.6 s. Each speed's own window is now 0.45-0.7 s (it was about 1.2 s).
+      - Every animal's full Swing (13.3-14.7 m/s) gets through let go within 0.15 s of the cue; heavies' (14.7) a hair late, lights' (13.3) a hair early.
+      - A three-quarter Swing (11.4-12.6 m/s) goes 0.3 s before the cue, within 0.15 s.
+      - 0.55 s off the cue a full Swing is stopped. Softer Swings have a window too, earlier still.
+      - All measured with a ball rolled from the floor at the mark at a real Swing's launch speed, on the hole (tests). The first tests threw it from 0.4 m up, so it lost pace on landing and the numbers were too kind.
     - Early or late, an arm bats it back.
-  - **The bamboo ski-jump** (a kicker, lip at s 87.5, across -1.6, lift 20): a ball at 10.9 m/s or more at the lip flies 1.3 s, apex about 6.7 m, and lands 14.5-18.8 m on, past dummy 3. Short, it lands among the arms. A fighter standing past the gauntlet blocks it.
+  - **The bamboo ski-jump** (a kicker, lip at s 87.5, across -1.6, lift 2.5): no longer a way round. A ball at 10.9 m/s or more at the lip only hops into dummy 1's mouth (landing about s 91) and is still on the gauntlet's timing, with a gamble on the bounce: over a cycle about a third of full Swings get through. (At lift 20 every full Swing from the mark flew the whole gauntlet with no timing: the user found the gauntlet "completely skippable".)
   - Wooden dummy A mid-fairway (s 60), the lesson before the gauntlet. It sits off centre, and bots walk round its sweep.
-  - Wooden dummy B by the cup, its arms sweeping over it. A Parry reverses it against a rival's putt.
+  - **The pincer** (s 132, dummy group 1): two dummies side by side across the 9 m approach (across ±2.25, sweep 2.1), shut across its whole width, both lifting their arms together on the second clack (`GOLF_FU_PINCER_LIFT` 1 s into the cycle) for `GOLF_FU_PINCER_OPEN` 1 s. A gate that opens all at once, off the gauntlet's beat, rather than a wave. An approach shot at 11 m/s gets past for about 1 s in each 4 s.
+  - **The cup is calm.** There was a dummy B over the cup; the user found the putt under it too tight ("it has to slow down enough to get into the hole ... with the dummy pushing it away"), so it went, and the pincer came instead. The nearest sweep stops 11 m short of the cup.
 - **Way out of the scrum:** the quiet lane behind the bamboo row ends in sand.
-- **Fighting:** the opening scrum, dummy A (drain a rival, then shove them into the arms), the gauntlet (a fighter waiting for the wave is a target, and the walls mean no Ring-out, only being sent back), and the green.
+- **Fighting:** the opening scrum, dummy A (drain a rival, then shove them into the arms), the gauntlet (a fighter waiting for the wave is a target; its walls stop a knock, but a Smash is still a Ring-out), the pincer and the green.
 - **Bots:**
   - Walk round dummy A.
   - Enter the gauntlet on the DONG (the open windows are a pure function of the clock).
   - Shoot from the pace mark when the families' timing check (`clear_shot`) says the ball's whole run is clear.
-  - Putt when dummy B's gap will be over the cup. Never try the ski-jump at first.
+  - Through the pincer the same way (the families' timing check). Never try the ski-jump at first.
+  - Bots do not yet time the gauntlet well: several lone bots don't hole out. Their test is only a crash check; the hole is set for players.
 
 ### 2. Lantern Banks: 178 m
 - **Mood:** warm lantern-lit evening in a palace garden. Red paper lanterns doubled in still koi water, willows, fireflies, a moon gate at the green.
@@ -309,8 +311,9 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
 ### 3. Jade Pavilion: 161 m (short hole)
 - **Mood:** a moonlit winter palace. Red-lacquer halls with jade roofs under snow, braziers glowing, frost on the balustrades, lantern light on polished floors.
 - **Shape:** a U of halls climbing a 0.6 m terrace. A 17 m tee court (s 0-16, 13 m to s 40) with sticky rice spilled from festival carts, then a lacquered hall up, across and down to a 13 m jade green.
-  - The halls are 9 m wide, pinched to 7 m between the first two bends (s 83-86.5): a slick corridor with open sides.
+  - Widths: 17 m tee court, 13 m felt to s 46, then 9 m, a 7 m lacquered corridor round the first corner (s 62-86.5), 9 m halls through the abacus, and a 13 m green.
   - The 0.6 m terrace climbs on the felt (s 30-70), not in the halls: on lacquer a slope rolled resting balls back.
+  - The last hall drops the 0.6 m again down the green (from the last corner to the end), so a putt past the cup runs on toward the rice line. A ball at rest stays put, and putts of 1.5-4 m/s from 4-10 m drop.
 - **Gimmicks:**
   - **Lacquer ice:** the halls (s 62-146) are polished red lacquer.
     - Balls roll at a quarter of normal friction.
@@ -332,11 +335,12 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
 ### 4. Thunder Drums: 144 m (short hole)
 - **Mood:** festival afternoon at a drum temple. Red-lacquer drum towers, banners, paper streamers, an orange haze, fireworks puffing far off.
 - **Shape:** a tight Z of three terraces at 0, 1.2 and 2.4 m, joined by two **gong-wall hairpins**, up to a raised **drum dais** (a 0.5 m tier step).
-  - A 17 m tee lawn (s 0-14) tapers to 9 m; the middle terrace pinches to 7 m round its Bumper (s 72-84), a choke on the way to drum B; the dais widens to 12 m.
+  - A 17 m tee lawn (s 0-14) tapers to 9 m; the middle terrace pinches to 7 m round its Bumper and on past drum B (s 72-100), then 9 m; the dais widens to 12 m.
 - **Gimmicks:**
   - **Taiko drums:**
-    - **Drum A** (s 13, beside the scrum) throws a ball onto the middle terrace. It throws balls only; a fighter on it just bounces in place.
-    - **Drum B** (s 95) throws balls onto the top terrace, and **fighters too**, on a beat. A drummer on a tower beats it every `GOLF_FU_DRUM_BEAT` 5 s, raising the sticks 0.8 s before as the Telegraph.
+    - **Drum A** (s 13, beside the scrum) throws a ball onto the middle terrace, skipping the first hairpin, but **only on the beat**: its skin is taut within `GOLF_FU_DRUM_TAUT` 0.4 s around each BOOM (its own drummer raises the sticks 0.8 s before) and slack the rest of the time, when a ball rolls straight over it and plays on down the tee lawn. A full Swing from the tee reaches it in about 0.65 s, so you let go as the sticks rise. About one launch moment in eight lands it. It throws balls only; a fighter on it just bounces in place.
+      - Before, every animal's full Swing from the tee landed on the middle terrace at any moment and any aim within 6 degrees: a free 79 m skip (review).
+    - **Drum B** (s 95, across 1.8) throws balls onto the top terrace, and **fighters too**, on a beat. A drummer on a tower beats it every `GOLF_FU_DRUM_BEAT` 5 s, raising the sticks 0.8 s before as the Telegraph.
     - Any fighter on the skin at the BOOM is thrown along the throw line in a fixed 1 s arc onto the top terrace, saving 25 m of walking.
     - In the air a fighter can be struck, and a struck fighter falls into the gap: a Ring-out, back on the middle terrace.
   - **Gong walls:**

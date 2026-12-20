@@ -197,7 +197,7 @@ func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, charge: floa
 	for mult: float in [1.1, 0.9, 1.25, 0.8, 1.4]:
 		var c := GolfFuStrike.legal_charge(animal, GolfFuStrike.shot_charge(animal, speed * mult))
 		if clear_shot(course, ball, aim, GolfFuStrike.shot_speed(animal, c), GolfFuStrike.shot_delay(animal, c)):
-			return {"charge": c}
+			return {"charge": c, "timed": true}
 	var later := 0.1
 	while later < Rules.GOLF_FU_WHEEL_CYCLE:
 		if clear_shot(course, ball, aim, speed, delay + later):
