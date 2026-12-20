@@ -759,7 +759,8 @@ const GOLF_FU_COURSES := {
 	# down 2 m to the last Leg and a bowl green. The dragon mouth swallows a
 	# ball at s 84 and drops it from the tail on the spine; the dragon-tongue
 	# kicker throws a hard ball across the last corner; the crumbling dragon's
-	# back is the fighters' shortcut over the same corner. The quiet lane
+	# back is the fighters' shortcut over the same corner; the war drum at the
+	# foot of the spine throws a ball on up it. The quiet lane
 	# outside the basalt row ends at a Slider.
 	"dragon_spine": {"title": "Dragon Spine",
 		"path": [Vector2(-44, 22), Vector2(-36, 22), Vector2(-14, 22), Vector2(26, 22), Vector2(36, 10), Vector2(36, -22),
@@ -771,6 +772,9 @@ const GOLF_FU_COURSES := {
 		"crumbling_tiles": [[174.5, 214.0, 1.5]],
 		"mouths": [[84.0, -2.2, 160.0, -2.0]],
 		"kickers": [[166.0, -1.5, 1.4, 19.0, GOLF_FU_KICKER_MIN_SPEED, "tongue", Vector2(222, 0)]],
+		# The war drum at the corner of Legs 2 and 3 throws a ball about 18 m
+		# on along the spine (balls; fighters bounce).
+		"taiko_drums": [[114.0, 0.0, 1.2, 132.0, 0.0, false]],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(239, 0),
 			"bumpers": [Vector3(13, 2.5, 1.0), Vector3(20, 2.5, 1.0), Vector3(27, 2.5, 1.0)],
 			"sliders": [[Vector2(50, -1.5), Vector2(50, 1.5), 0.9, 4.5, 0.0]],

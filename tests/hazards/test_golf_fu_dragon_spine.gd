@@ -110,6 +110,35 @@ func test_the_mouth_drops_a_ball_from_its_tail_on_the_spine() -> void:
 	t.done()
 
 
+## (How far is the ball's pace times its flight, about 1 s: a firm putt's
+## 12 m/s at the skin carries it about 13 m on.)
+func test_the_war_drum_throws_a_ball_up_the_spine() -> void:
+	var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
+	var course := s.hazard as GolfFu
+	var spec := course.layout()
+	GolfFuTestKit.put(s.fighters[1], spec["tee"])
+	var drum: Dictionary = (spec["taiko_drums_at"] as Array)[0]
+	var c: Vector2 = drum["at"]
+	var way: Vector2 = GolfFuPath.path_at(spec, 114.0)[1]
+	var from := c - way * 2.0
+	var ball := course.ball_for(1)
+	ball.pos = Vector3(from.x, 0, from.y)
+	ball.vel = Vector3(way.x, 0, way.y) * 12.0
+	var popped := false
+	var dunked := false
+	var landed := -1.0
+	for i in roundi(4.0 / Rules.DT):
+		s.step({})
+		for ev: Dictionary in s.events:
+			popped = popped or String(ev["t"]) == "golf_fu_taiko_drums_pop"
+			dunked = dunked or String(ev["t"]) == "golf_fu_dunk"
+			if String(ev["t"]) == "golf_fu_land" and landed < 0.0:
+				landed = course.progress_at(Vector2(float(ev["x"]), float(ev["z"])))
+	t.check(popped and not dunked and landed > 122.0 and landed < 140.0,
+		"a firm putt over the war drum at s 114 is thrown on up the spine (lands at s %.0f)" % landed)
+	t.done()
+
+
 ## (Where it comes back, the end it stepped on from, is
 ## test_golf_fu_bridge_returns's for every Bridge kind.)
 func test_stopping_on_the_back_is_a_fall() -> void:

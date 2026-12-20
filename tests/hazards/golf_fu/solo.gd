@@ -45,12 +45,14 @@ static func gate_budget(hole: String) -> float:
 	return 2.0 * 1.5 * (length / Rules.GOLF_FU_WALK + 2.0 * strokes)
 
 
-## Every archetype's lone bot holes out on `hole` within its gate budget, on
+## Every animal's lone bot holes out on `hole` within its gate budget, on
 ## each of `seeds` seeds (the spec asks 20; the bench runs those).
 static func gate(t: RuleTests, hole: String, seeds := 1) -> void:
 	var budget := gate_budget(hole)
 	var slowest := 0.0
-	for animal: String in ["mouse", "tiger", "panda", "elephant", "duck"]:
+	var every: Array = Rules.ANIMALS.keys()
+	every.sort()
+	for animal: String in every:
 		for k in seeds:
 			var took := solo(hole, animal, budget, k + 1)
 			slowest = maxf(slowest, took)
