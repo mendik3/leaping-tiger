@@ -56,12 +56,12 @@ const PANIC_TINT_HOT := Color(1.0, 0.45, 0.40)  ## the top of the panic pulse
 const WARM_TINT := Color(1.0, 0.93, 0.88)       ## the dough just before the panic
 const STEAM_COL := Color(1.0, 1.0, 1.0, 0.8)
 const STEAM_PANIC_COL := Color(1.0, 0.76, 0.80, 0.85)
-const FLOUR_COL := Color(1.0, 0.97, 0.9, 0.95)
+const FLOUR_COL := Color(1.0, 0.97, 0.9, 0.85)
 const RING_COL := Color("f39a2b")
 const RING_PANIC_COL := Color("e5432c")
 const PUFF_MAX := 240            ## live billboard puffs, flashes and stars at most
 const STICKER_MAX := 24          ## per-frame billboards (dizzy dumplings and stars)
-const DIZZY_ORBIT := 0.55        ## m round the head the dizzy ring turns
+const DIZZY_ORBIT := 0.75        ## m round the head the dizzy ring turns
 const DIZZY_SPIN := 4.2          ## radians a second it turns
 const SWAY_ANGLE := 0.13         ## radians a Stunned Fighter's body sways
 const STALE_AFTER := 0.25        ## s without update() before everything hides (the client left the Match)
@@ -277,8 +277,8 @@ func _ready() -> void:
 	_build_bun()
 	_build_floor()
 	_build_billboards()
-	_tag = _word(64, Color("ffe7a3"))
-	_pomf = _word(150, Color("fffaf0"))
+	_tag = _word("TAG!", 64, Color("ffe7a3"))
+	_pomf = _word("POMF!", 100, Color("fffaf0"))
 	_build_sound()
 
 
@@ -371,8 +371,9 @@ func _build_billboards() -> void:
 	_p_g.resize(PUFF_MAX * 3)
 
 
-func _word(size: int, col: Color) -> Label3D:
+func _word(text: String, size: int, col: Color) -> Label3D:
 	var l := Label3D.new()
+	l.text = text
 	l.font = UiStyle.brush_font()
 	l.font_size = size
 	l.pixel_size = 0.01
@@ -468,14 +469,14 @@ func _pomf_fx(at: Vector3) -> void:
 	var n := _count(28)
 	for k in n:
 		var d := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-0.35, 1.0), _rng.randf_range(-1, 1)).normalized()
-		_puff(at + d * 0.25, d * _rng.randf_range(2.5, 6.0), _rng.randf_range(0.5, 0.8), _rng.randf_range(1.2, 2.0),
-			_rng.randf_range(0.9, 1.4), FLOUR_COL, 0.6, Glyph.PUFF, 3.2, -0.6)
+		_puff(at + d * 0.3, d * _rng.randf_range(2.0, 4.5), _rng.randf_range(0.7, 1.0), _rng.randf_range(1.5, 2.3),
+			_rng.randf_range(0.9, 1.3), FLOUR_COL, 0.75, Glyph.PUFF, 2.6, -0.5)  # gone well inside the Stun: it must not hide the free hit
 	var floor_at := Vector3(at.x, maxf(0.0, at.y - 2.2) + 0.25, at.z)
 	for k in _count(12):
 		var d := Vector2.from_angle(TAU * (float(k) + _rng.randf_range(-0.3, 0.3)) / 12.0)
 		_puff(floor_at, Vector3(d.x, 0.15, d.y) * _rng.randf_range(4.0, 5.5), 0.4, 1.1, 1.0, FLOUR_COL, 0.5,
 			Glyph.PUFF, 3.5, 0.0)
-	_pomf.global_position = at + Vector3(0, 1.1, 0)
+	_pomf.global_position = at + Vector3(0, 2.1, 0)  # over the cloud, not on the Stunned Fighter
 	_pomf_t = 0.0
 
 
@@ -685,7 +686,7 @@ func _draw_fuse(tw: Twists, holder: Node3D, delta: float, cam_at: Vector3, panic
 		var rise := lerpf(1.6, 2.6, burn) + (0.8 if panic else 0.0)
 		_puff(top + Vector3(_rng.randf_range(-0.12, 0.12), 0.0, _rng.randf_range(-0.12, 0.12)),
 			Vector3(_rng.randf_range(-0.25, 0.25), rise, _rng.randf_range(-0.25, 0.25)),
-			lerpf(0.22, 0.34, burn), lerpf(0.75, 1.15, burn), _rng.randf_range(1.1, 1.5), col, 0.4, Glyph.PUFF, 0.6, -0.15)
+			lerpf(0.26, 0.4, burn), lerpf(0.85, 1.3, burn), _rng.randf_range(1.1, 1.5), col, 0.65, Glyph.PUFF, 0.6, -0.15)
 
 
 ## The bun lands from a pass: a squash, a paper-cut flash, a few puffs, "TAG!".
@@ -695,7 +696,7 @@ func _land_pass(at: Vector3) -> void:
 	for k in _count(5):
 		var d := Vector2.from_angle(TAU * (float(k) + _rng.randf()) / 5.0)
 		_puff(at + Vector3(0, 0.3, 0), Vector3(d.x * 1.8, 0.6, d.y * 1.8), 0.25, 0.6, 0.45, STEAM_COL, 0.4)
-	_tag.global_position = at + Vector3(0, 1.0, 0)
+	_tag.global_position = at + Vector3(0, _bun_top(0.0) + 0.55, 0)
 	_tag_t = 0.0
 
 
@@ -778,7 +779,7 @@ func _draw_dizzy(stunned: Array) -> void:
 			var ang := _clock * DIZZY_SPIN + TAU * float(i) / 5.0
 			var p := head + Vector3(cos(ang) * DIZZY_ORBIT, 0.12 * sin(ang * 2.0 + 0.5), sin(ang) * DIZZY_ORBIT * 0.7)
 			var dumpling := i % 2 == 0
-			_stickers.append([p, (0.34 if dumpling else 0.3) * grow,
+			_stickers.append([p, (0.55 if dumpling else 0.5) * grow,
 				Color(1.0, 0.98, 0.93) if dumpling else Color("ffd24a"),
 				Glyph.DUMPLING if dumpling else Glyph.STAR, sin(_clock * 4.0 + float(i)) * 0.3, 1.0])
 
