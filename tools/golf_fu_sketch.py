@@ -683,11 +683,11 @@ HOLES = [
          mood="lantern-festival night on the river; dragon boats, fireworks, a market quay",
          main="the tide and dragon boats, a moving cup",
          path=[(-56, -24), (-48, -24), (-16, -24), (24, -24), (24, 8), (-40, 8), (-40, 36), (-4, 36)],
-         bend=12, heights=[0.6, 0.6, 0.6, 0.6, 0.2, 0.0, 0.2, 0.2],
-         stations=[(0, 6.5), (16, 6.5), (36, 4.5), (87, 4.5), (94.5, 6.0), (196, 6.0), (206, 5.0)],
+         bend=12, heights=[1.2, 1.2, 1.2, 1.2, 0.0, 0.0, 0.8, 0.5],  # (rules.gd adds the steps as "rises")
+         stations=[(0, 6.5), (16, 6.5), (30, 4.5), (38, 3.0), (50, 3.0), (58, 4.5), (87, 4.5), (94.5, 6.0), (196, 6.0), (206, 5.0)],
          tee=4, cup=214,
          items=[
-             dict(k="bumper", s=22, off=2.8, r=1.2), dict(k="bumper", s=42, off=-2.4, r=1.2),
+             dict(k="bumper", s=22, off=2.8, r=1.2), dict(k="bumper", s=62, off=-2.4, r=1.2),
              dict(k="bumper", s=58, off=1.8, r=1.0),
              dict(k="tide", s=(100, 170), off=(-6.0, 6.0)),
              dict(k="boat", s=118, off=-2.2), dict(k="boat", s=140, off=1.8),

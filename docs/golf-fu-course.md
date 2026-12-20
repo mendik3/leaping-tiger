@@ -390,6 +390,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - A ball that rolls slowly (3 m/s or less) onto a boat's low open stern, or comes to rest on its deck, rides it. **Fighters may step aboard too** and ride. (Open question 3.)
   - **Floating lanterns:** five lanterns drift in the flood as soft Bumpers for balls. They are scenery for fighters.
   - **The moving cup:** on the moored barge the cup slides across a 6 m groove, `GOLF_FU_CUP_SWING` 6 s each way and back (a smooth sine), so you lead your putt. Two stone lions narrow the approach.
+- **Climbs and narrows (added after the holes-3 review):** the quay stands 1.2 m up and crosses a 6 m canal bridge with a 0.6 m hump (s 38-50); three 0.4 m steps lead down to the river (s 86-95), two up onto the dock (s 175-179), and one 0.3 m down onto the barge. The kickoff stays 13 m wide.
 - **Fighter's choice:** arrive drained and walk; arrive flooded and wade at 3.3 m/s, ride a boat at 4 m/s, or wait for the ebb. Knocking rivals off boats is the hole's brawl.
 - **Way out of the scrum:** the wide quay round the market stalls.
 - **Bots:**
@@ -411,6 +412,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - At walking pace a tile is crossed in about 0.4 s, so you're fine while you keep moving. Struck, Parrying or stopping, you fall: a Ring-out, back at the spine end.
     - A follower closer than about 3 m falls too, and the next crosser must wait up to 8 s. First across wins it.
     - A tile is touched by a fighter's centre (and a ball's centre), so brushing an edge doesn't break the next tile.
+    - **The back sways** (added after the holes-3 review, so it is not riskless alone): the stone dragon breathes, and the back rolls on a 7 s cycle (`GOLF_FU_DRAGON_SWAY`): 3 s calm, then a 4 s roll that pushes a fighter on it across at up to 2 m/s, the side alternating. Step on as the calm starts (the void span takes about 2.1 s) or steer against it; walk on blind mid-roll and you are pushed off.
   - **The dragon-tongue kicker** (balls only, lip at s 166, lift 19): at 10.4 m/s at the lip, or anything up to a full Swing's 14.6 m/s, the ball jumps the corner and lands across the last Leg, about 14-20 m on. Slower, it falls into the void and is Dunked.
     - It lands square to the Leg, so it can't run on to the cup (17 m away).
   - The war drum at the corner of Legs 2 and 3 (balls).
@@ -455,6 +457,8 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - Fighters weigh their archetype weight and balls 0.2. The end heights swing ±1.2 m.
     - Balls roll downhill.
     - Fighters are drifted downhill at up to 2 m/s, so you walk uphill at first, then down. A rival stepping onto the far end holds it down against you.
+    - **It rocks** (added after the holes-3 review): a bronze bell hung under its pivot rocks the deck side to side on a 6 s cycle (`GOLF_FU_SEESAW_SWAY`): 3.4 s calm, then a roll pushing fighters across at up to 1.6 m/s. Time your step on with the calm.
+  - **Cloud steps:** each hairpin climbs a 0.5 m step over 1.6 m in its middle (`rises` in the hole data).
 - **Way out of the scrum:** a quiet lane behind a row of stone posts.
 - **Fighting:** the scrum, both bridges (sumo on a plank), the summit.
 - **Bots:**

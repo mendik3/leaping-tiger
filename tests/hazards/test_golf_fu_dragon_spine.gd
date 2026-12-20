@@ -47,8 +47,9 @@ func test_its_shape_follows_the_spec() -> void:
 	t.done()
 
 
-## A ball sent along the tongue at `speed`: [launched, rolled back, Dunked,
-## where it came to rest (s)].
+## A ball sent along the tongue at `speed` (1.5 m before its lip): [launched,
+## rolled back, Dunked, where it came to rest (s), its speed at the lip, how
+## far from the cup it rests].
 func _tongue(speed: float) -> Array:
 	var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
 	var course := s.hazard as GolfFu
@@ -60,14 +61,18 @@ func _tongue(speed: float) -> Array:
 	var ball := course.ball_for(1)
 	ball.pos = Vector3(from.x, 0, from.y)
 	ball.vel = Vector3(d.x, 0, d.y) * speed
-	var out := [false, false, false, 0.0]
-	for i in roundi(4.0 / Rules.DT):
+	var out := [false, false, false, 0.0, 0.0, 0.0]
+	for i in roundi(6.0 / Rules.DT):
 		s.step({})
 		for ev: Dictionary in s.events:
-			out[0] = bool(out[0]) or String(ev["t"]) == "golf_fu_kickers_launch"
+			if String(ev["t"]) == "golf_fu_kickers_launch" and not bool(out[0]):
+				out[0] = true
+				out[4] = float(ev["speed"])
 			out[1] = bool(out[1]) or String(ev["t"]) == "golf_fu_kickers_back"
 			out[2] = bool(out[2]) or String(ev["t"]) == "golf_fu_dunk"
-	out[3] = course.progress_at(Vector2(ball.pos.x, ball.pos.z))
+	var rest := Vector2(ball.pos.x, ball.pos.z)
+	out[3] = course.progress_at(rest)
+	out[5] = rest.distance_to(course.cup())
 	return out
 
 
@@ -80,6 +85,55 @@ func test_the_tongue_jumps_the_corner_or_dunks_a_short_ball() -> void:
 	t.check(bool(short[0]) and bool(short[2]), "at 9 m/s it flies short into the void: Dunked")
 	var slow := _tongue(6.0)
 	t.check(not bool(slow[0]) and bool(slow[1]), "at 6 m/s it rolls back off the ramp")
+	t.done()
+
+
+## The spec's gate: 10.4 m/s or more at the lip jumps the corner (anything up
+## to a full Swing's 14.6), slower is Dunked; it lands square to the Leg and
+## stops well short of the cup (at least 15 m: no ball flourish ends by it).
+func test_the_tongue_gate_is_about_10_4_and_never_runs_on_to_the_cup() -> void:
+	var lowest_lip := INF
+	var highest_dunk := 0.0
+	var speed := 9.0
+	while speed <= 16.0:
+		var r := _tongue(speed)
+		if bool(r[0]) and not bool(r[2]):
+			lowest_lip = minf(lowest_lip, float(r[4]))
+			t.check(float(r[5]) >= 15.0, "launched at %.1f m/s at the lip, it rests %.1f m from the cup" % [float(r[4]), float(r[5])])
+		elif bool(r[0]):
+			highest_dunk = maxf(highest_dunk, float(r[4]))
+		speed += 0.5
+	t.check(lowest_lip >= 10.0 and lowest_lip <= 10.9 and highest_dunk < lowest_lip,
+		"the slowest that clears the corner is %.1f m/s at the lip (Dunked up to %.1f)" % [lowest_lip, highest_dunk])
+	t.done()
+
+
+func test_a_wide_kickoff_a_narrow_spine() -> void:
+	var spec := _spec()
+	for s_at: float in [0.0, 8.0, 16.0, 20.0]:
+		t.check(GolfFu.width_at(spec, s_at) >= 6.49, "13 m wide at the kickoff (s %.0f)" % s_at)
+	t.check(GolfFu.width_at(spec, 150.0) <= 3.51 and GolfFu.width_at(spec, 60.0) >= 4.49,
+		"9 m on the plaza run, 7 m on the spine")
+	t.done()
+
+
+## The stone dragon breathes: its back rolls on the clock. A lone walker who
+## steps on as the calm starts gets over; one who walks on blind as it starts
+## to roll is pushed off (without steering).
+func test_the_back_sways_a_blind_walker_off_and_a_timed_one_crosses() -> void:
+	var sway: Vector4 = Rules.GOLF_FU_DRAGON_SWAY
+	var calm := 20.0 * sway.x - sway.w  # a calm begins
+	for animal: String in ["mouse", "tiger", "elephant"]:
+		var timed := GolfFuSolo.cross(HOLE, "crumbling_tiles", animal, calm)
+		var blind := GolfFuSolo.cross(HOLE, "crumbling_tiles", animal, calm + sway.y - 0.3)
+		t.check(timed < sway.y and blind == INF,
+			"a lone %s crosses in %.1f s stepping on with the calm, and falls stepping on as it rolls" % [animal, timed])
+	var falls := 0
+	var at := 0.0
+	while at < sway.x:
+		falls += 1 if GolfFuSolo.cross(HOLE, "crumbling_tiles", "tiger", 20.0 * sway.x + at) == INF else 0
+		at += 0.5
+	t.check(falls >= 6, "walking on blind at any moment of the cycle, it falls %d times in 14" % falls)
 	t.done()
 
 

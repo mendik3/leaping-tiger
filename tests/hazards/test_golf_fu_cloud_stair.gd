@@ -49,6 +49,52 @@ func test_its_shape_follows_the_spec() -> void:
 	t.done()
 
 
+## The full course plays the spec's last four in order, Cloud Stair the
+## finale.
+func test_the_course_ends_river_dragon_waterfall_cloud() -> void:
+	var holes: Array = Rules.GOLF_FU_COURSES.keys()
+	var at := func(id: String) -> int: return holes.find(id)
+	t.check(at.call("river_festival") < at.call("dragon_spine") and at.call("dragon_spine") < at.call("waterfall_run")
+		and at.call("waterfall_run") < at.call("cloud_stair") and holes.back() == "cloud_stair",
+		"the full course goes River Festival, Dragon Spine, Waterfall Run, then Cloud Stair last (%s)" % [holes])
+	t.done()
+
+
+func test_wide_and_narrow_stretches_and_the_cloud_steps() -> void:
+	var spec := _spec()
+	var course := Hazard.make(HOLE) as GolfFu
+	for s_at: float in [0.0, 9.0, 18.0]:
+		t.check(GolfFu.width_at(spec, s_at) >= 6.49, "13 m wide at the kickoff (s %.0f)" % s_at)
+	t.check(GolfFu.width_at(spec, 100.0) >= 5.49, "an 11 m terrace where the Plank lands")
+	t.check(GolfFu.width_at(spec, 258.0) <= 3.51, "a 7 m summit stair")
+	# Each hairpin climbs a 0.5 m cloud step within 2 m.
+	for rise: Vector3 in spec["rises"]:
+		var below := course.floor_height(GolfFuPath.path_point(spec, rise.x - 1.0, 0.0))
+		var above := course.floor_height(GolfFuPath.path_point(spec, rise.x + 1.0, 0.0))
+		t.check(absf(above - below - 0.5) < 0.05, "a 0.5 m cloud step at s %.0f (%.2f)" % [rise.x, above - below])
+	t.done()
+
+
+## The bell under the see-saw's pivot rocks it on the clock: a lone walker
+## who steps on as the calm starts gets over, one who walks on blind as it
+## starts to rock is pushed off (without steering).
+func test_the_see_saw_rocks_a_blind_walker_off_and_a_timed_one_crosses() -> void:
+	var sway: Vector4 = Rules.GOLF_FU_SEESAW_SWAY
+	var calm := 20.0 * sway.x - sway.w
+	for animal: String in ["mouse", "tiger", "elephant"]:
+		var timed := GolfFuSolo.cross(HOLE, "see_saws", animal, calm)
+		var blind := GolfFuSolo.cross(HOLE, "see_saws", animal, calm + sway.y - 0.3)
+		t.check(timed < sway.y and blind == INF,
+			"a lone %s crosses in %.1f s stepping on with the calm, and falls stepping on as it rocks" % [animal, timed])
+	var falls := 0
+	var at := 0.0
+	while at < sway.x:
+		falls += 1 if GolfFuSolo.cross(HOLE, "see_saws", "tiger", 20.0 * sway.x - sway.w + at) == INF else 0
+		at += 0.5
+	t.check(falls >= 5, "walking on blind at any moment of the cycle, it falls %d times in 12" % falls)
+	t.done()
+
+
 func test_a_gust_blows_a_fighter_off_the_plank_and_the_calm_lets_it_cross() -> void:
 	var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
 	var course := s.hazard as GolfFu

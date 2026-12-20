@@ -2,10 +2,14 @@ extends GolfFuGimmickView
 ## The dragon's back's look (GolfFuCrumblingTiles): GolfFuProps.dragon_back()
 ## over each piece's void span (its start at the a side, running along -Z to
 ## b), its tiles cracking, falling and rising back by CrumblingTilesFx from
-## the sim's tile phases; crack, crumble and regrow sounds on its events.
+## the sim's tile phases; crack, crumble and regrow sounds on its events. A
+## swaying back (GolfFuSway) rolls up to SWAY_LOOK_DEG toward the side it
+## pushes.
+
+const SWAY_LOOK_DEG := 7.0
 
 ## Per piece: [its effect, its first tile in the family's state, its tiles,
-## its prop, width, tile length].
+## its prop, width, tile length, its resting basis, its sway].
 var _backs: Array = []
 ## Whether the effects are attached (they read global transforms: only once
 ## the view is in the tree).
@@ -28,7 +32,8 @@ func build() -> void:
 		add_child(back)
 		var fx := CrumblingTilesFx.new()
 		add_child(fx)
-		_backs.append([fx, int(piece["first"]), tiles, back, float(piece["half"]) * 2.0, length / tiles])
+		_backs.append([fx, int(piece["first"]), tiles, back, float(piece["half"]) * 2.0, length / tiles, back.basis,
+			piece.get("sway", Vector4.ZERO)])
 
 
 const _PHASES := {GolfFuCrumblingTiles.Phase.WHOLE: CrumblingTilesFx.WHOLE,
@@ -47,6 +52,11 @@ func update(family: GolfFuGimmick, _course: GolfFu, fight_time: float, _delta: f
 		_attached = true
 	for entry: Array in _backs:
 		var fx: CrumblingTilesFx = entry[0]
+		var sway: Vector4 = entry[7]
+		if sway.x > 0.0:
+			# (Its -Z runs along the deck, +X is the side the sway pushes.)
+			var roll := -GolfFuSway.lean(sway, fight_time) * deg_to_rad(SWAY_LOOK_DEG)
+			(entry[3] as Node3D).basis = (entry[6] as Basis) * Basis(Vector3.BACK, roll)
 		for k in int(entry[2]):
 			var ph: Array = tiles.phase(int(entry[1]) + k, fight_time) if tiles != null else [0, 0.0]
 			fx.tile(k, int(_PHASES[int(ph[0])]), float(ph[1]))

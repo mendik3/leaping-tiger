@@ -135,3 +135,29 @@ static func prediction(t: RuleTests, hole: String, spots: Array, clock: float) -
 			client_course.clock += Rules.DT
 		t.check(client.pos.is_equal_approx(server.pos) and client.state == server.state,
 			"%s at s %.0f from %.1f s: the replayed fighter equals the server's" % [hole, server_course.progress_at(at), clock])
+
+
+## A lone `animal` stepping onto `hole`'s `family` piece at fight time
+## `start`, its stick held straight along it (no steering): the seconds it
+## takes to get over its void span, or INF if it falls (or never gets over).
+static func cross(hole: String, family: String, animal: String, start: float, sprint := false) -> float:
+	var s := GolfFuTestKit.round_on(hole, [animal])
+	var course := s.hazard as GolfFu
+	s.fight_time = start
+	course.clock = start
+	var piece: Dictionary = {}
+	for p: Dictionary in course.layout()["floors"]:
+		if String(p["family"]) == family:
+			piece = p
+	var f: Fighter = s.fighters[1]
+	GolfFuTestKit.put(f, (piece["a"] as Vector2).lerp(piece["b"], float(piece["t0"]) - 0.03))
+	for i in roundi(8.0 / Rules.DT):
+		var frame := InputFrame.new()
+		frame.move = piece["dir"]
+		frame.sprint = sprint
+		s.step({1: frame})
+		if not f.is_in() or f.pos.y < -1.0:
+			return INF
+		if GolfFuFloor.along(piece, Vector2(f.pos.x, f.pos.z)) > float(piece["t1"]) + 0.02:
+			return (i + 1) * Rules.DT
+	return INF

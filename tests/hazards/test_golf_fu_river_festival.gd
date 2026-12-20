@@ -55,6 +55,24 @@ func test_its_shape_follows_the_spec() -> void:
 	t.done()
 
 
+## Climbs and drops: the quay 1.2 m up, the canal bridge's hump, steps down
+## to the river and up onto the dock; a wide kickoff and narrow stretches.
+func test_its_heights_and_widths() -> void:
+	var spec := _spec()
+	var course := Hazard.make(HOLE) as GolfFu
+	var h := func(s_at: float) -> float: return course.floor_height(GolfFuPath.path_point(spec, s_at, 0.0))
+	t.check(absf(float(h.call(10.0)) - 1.2) < 0.05, "the quay stands 1.2 m up (%.2f)" % float(h.call(10.0)))
+	t.check(float(h.call(44.0)) - float(h.call(30.0)) > 0.55, "the canal bridge humps 0.6 m")
+	t.check(absf(float(h.call(130.0))) < 0.05, "the river is at 0 m, three steps down")
+	t.check(float(h.call(185.0)) - float(h.call(170.0)) > 0.75, "two steps up onto the dock")
+	t.check(float(h.call(196.0)) - float(h.call(210.0)) > 0.25, "a step down onto the barge")
+	for s_at: float in [0.0, 8.0, 16.0]:
+		t.check(GolfFu.width_at(spec, s_at) >= 6.49, "13 m wide at the kickoff (s %.0f)" % s_at)
+	t.check(GolfFu.width_at(spec, 44.0) <= 3.01, "the canal bridge is 6 m wide")
+	t.check(GolfFu.width_at(spec, 70.0) <= 4.51, "9 m round the market stalls")
+	t.done()
+
+
 func test_a_boat_carries_a_ball_through_the_bend_to_the_dock() -> void:
 	# (Boat 1 starts down the river as it floods; boat 0 meets the flood at
 	# about s 136.)
@@ -151,8 +169,11 @@ func test_prediction_replay_matches_server_in_the_flood() -> void:
 	while not GolfFuTide.flooded(spec, wet + 3.0):
 		wet += Rules.DT
 	var spots: Array = [GolfFuPath.path_point(spec, 30.0, 2.0), GolfFuPath.path_point(spec, 125.0, -3.0),
-		GolfFuPath.path_point(spec, 155.0, 4.0)]
+		GolfFuPath.path_point(spec, 155.0, 4.0), GolfFuPath.path_point(spec, 90.0, 1.0)]
 	GolfFuSolo.prediction(t, HOLE, spots, wet)
+	# Standing on a boat's deck as it rides the flood.
+	var ride := _flooded_boat(1, 0.0, 130.0)
+	GolfFuSolo.prediction(t, HOLE, [GolfFuTide.boat(spec, 1, ride)[1]], ride)
 	GolfFuSolo.prediction(t, HOLE, [spots[1]], wet + Rules.GOLF_FU_TIDE_CYCLE * 0.5)
 	t.done()
 

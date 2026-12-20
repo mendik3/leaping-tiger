@@ -301,7 +301,14 @@ static func path_length(spec: Dictionary) -> float:
 ## The path's own height at distance s (spec "heights" at each waypoint,
 ## eased in and out between them) and its rise per metre along: [h, rise].
 static func path_height(spec: Dictionary, s: float) -> Vector2:
-	return _eased(spec, spec["heights"], s)
+	var h := _eased(spec, spec["heights"], s)
+	# Rises (steps up a hole): Vector3(s middle, height, over m), each eased in
+	# and out over its length, on top of the waypoints' heights.
+	for rise: Vector3 in spec.get("rises", []):
+		var u := clampf((s - rise.x) / rise.z + 0.5, 0.0, 1.0)
+		h.x += rise.y * u * u * (3.0 - 2.0 * u)
+		h.y += rise.y * 6.0 * u * (1.0 - u) / rise.z
+	return h
 
 
 ## One value per waypoint (heights, widths) at distance s, eased in and out

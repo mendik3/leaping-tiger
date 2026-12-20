@@ -13,7 +13,7 @@ const TEST_PREFIX := "test_"
 ## Hole data keys the engine itself reads: no family may be named after one
 ## (it would attach to nearly every hole).
 const RESERVED := ["along", "base", "bend", "bumpers", "cup", "floors", "heights", "id", "lost", "mounds",
-	"open", "path", "risers", "route", "sand", "segments", "slopes", "sliders", "stations", "tee", "title",
+	"open", "path", "rises", "risers", "route", "sand", "segments", "slopes", "sliders", "stations", "tee", "title",
 	"void_edges", "walls", "width", "widths"]
 
 ## Data key -> its family's script, or null: none (looked up once).
