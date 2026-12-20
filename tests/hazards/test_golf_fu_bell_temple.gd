@@ -27,6 +27,49 @@ func test_bot_gate() -> void:
 	t.done()
 
 
+## A ball struck on the ground at path spot (s0, a0), `turn` degrees off the
+## path's line, at a real Swing's launch speed (GolfFuStrike.shot_speed):
+## [the furthest s it reached, where it ends (s, across)].
+func _chute_shot(animal: String, charge: float, turn_deg: float, s0 := 81.0, a0 := 3.35) -> Array:
+	var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
+	var course := s.hazard as GolfFu
+	var spec := course.layout()
+	GolfFuTestKit.put(s.fighters[1], GolfFuPath.path_point(spec, 40.0, 0.0))
+	var b := course.ball_for(1)
+	var p := GolfFuPath.path_point(spec, s0, a0)
+	var way: Vector2 = (GolfFuPath.path_at(spec, s0)[1] as Vector2).rotated(deg_to_rad(turn_deg))
+	b.pos = Vector3(p.x, 0.0, p.y)
+	b.vel = Vector3(way.x, 0.0, way.y) * GolfFuStrike.shot_speed(animal, charge)
+	course.strokes[1] = 1
+	var top := -INF
+	for i in ceili(10.0 / Rules.DT):
+		s.step({1: InputFrame.new()})
+		top = maxf(top, GolfFuPath.path_coords(spec, Vector2(b.pos.x, b.pos.z)).x)
+	return [top, GolfFuPath.path_coords(spec, Vector2(b.pos.x, b.pos.z))]
+
+
+## The monks' chute is a risk, never a free skip of the carry stair: only a
+## full Swing on its true line (from 4.5 m below its foot, s 85.5) climbs it,
+## for a light, a medium and a heavy alike. A Swing at three quarters' charge,
+## or a full one 2 degrees off the line (scrubbing the chute's lip), rolls all
+## the way back down past the stair's foot.
+func test_the_chute_takes_only_a_full_swing_on_the_line() -> void:
+	for animal: String in ["mouse", "tiger", "elephant"]:
+		var full := _chute_shot(animal, 1.0, 0.0)
+		t.check(float(full[0]) > 108.0 and (full[1] as Vector2).x > 108.0,
+			"the %s's full Swing (%.1f m/s) up the chute's middle climbs it (rests at s %.1f)" % [
+				animal, GolfFuStrike.shot_speed(animal, 1.0), (full[1] as Vector2).x])
+		var soft := _chute_shot(animal, 0.75, 0.0)
+		t.check(float(soft[0]) < 108.0 and (soft[1] as Vector2).x < 85.5,
+			"the %s's Swing at 0.75 charge (%.1f m/s) gets to s %.1f and rolls back below the foot (s %.1f)" % [
+				animal, GolfFuStrike.shot_speed(animal, 0.75), soft[0], (soft[1] as Vector2).x])
+		var wide := _chute_shot(animal, 1.0, -2.0)
+		t.check(float(wide[0]) < 108.0 and (wide[1] as Vector2).x < 85.5,
+			"the %s's full Swing 2 degrees off the line scrubs the lip, gets to s %.1f and rolls back (s %.1f)" % [
+				animal, wide[0], (wide[1] as Vector2).x])
+	t.done()
+
+
 func test_bots_from_the_stair_chute_and_courtyard() -> void:
 	var limit := GolfFuHoleChecks.budget(HOLE, STROKES)
 	GolfFuHoleChecks.from_spot(t, HOLE, "panda", 96.0, -2.0, limit)  # half way up the stair

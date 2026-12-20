@@ -358,7 +358,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - In this **carry zone**, walking over your own ball (resting, or slower than 2 m/s) picks it up.
     - Carrying, you walk at `GOLF_FU_CARRY_WALK` 0.75x and can't sprint. Swing sets the ball down in front of you, Dodge and Parry keep it.
     - Any hit knocks it loose and it bounces back down the stair. Leaving the zone sets it down at the edge.
-  - **The monks' chute:** a 1.6 m stone ramp beside the stair (balls only). A hard, straight putt (10 m/s or more, set by the chute's slope) climbs it; short, it rolls back down. It saves carrying and walking slowly, at the risk of a stroke.
+  - **The monks' chute:** a polished stone ramp beside the stair, climbing the full 3.2 m (balls only). Only a full Swing on its true line climbs it: about 13 m/s at the foot, so a light needs a full charge and a heavy at least about 0.8. Its stone lips scrub the pace off a ball about 2 degrees off the line, and the stone pulls a ball back down, so a miss rolls all the way back past the stair's foot. It saves carrying and walking slowly, at the risk of a stroke and a worse spot.
   - **The turning courtyard** at the top (radius 11 m):
     - A fixed round floor with a ring wall that turns once per `GOLF_FU_COURT_TURN` 20 s.
     - The wall has two 3 m doors: a **gold door** and a plain one. The path's entry and exit gates are fixed in the outer frame, about 156° apart round the ring.

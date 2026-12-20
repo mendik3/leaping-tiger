@@ -9,9 +9,11 @@ extends GolfFuGimmick
 ##   down (Rules.GOLF_FU_STAIRS_TUMBLE). Carry it up instead (the carry
 ##   family's zone should cover the stair and the flat just below it, so a
 ##   ball stopped or tumbled there can always be picked up).
-## - A "chute" zone: smooth stone, rolled at Rules.GOLF_FU_STAIRS_CHUTE_DRAG of the
-##   felt's drag, so a hard, straight putt climbs it and a short one rolls
-##   back down. The divider between stair and chute is a wall segment
+## - A "chute" zone: polished stone that pulls a ball back down, rolled at
+##   Rules.GOLF_FU_STAIRS_CHUTE_DRAG of the felt's drag, with stone lips along
+##   its sides that scrub the pace off a ball off the true line. Only a
+##   near-full Swing on that line climbs it; a miss rolls all the way back
+##   down past the stair's foot. The divider between stair and chute is a wall segment
 ##   ("along": {"segments"}).
 ## Hole data "stairs": [[s from, s to, across from, across to, "steps" or
 ## "chute"], ...] (GolfFuZones). Resolved: spec["stair_zones"], [Vector4,
@@ -55,7 +57,11 @@ func after_roll(course: GolfFu, sim: RoundSim, _id: int, shot: GongBall) -> void
 	if not GolfFuZones.grounded(shot):
 		return
 	var at := Vector2(shot.pos.x, shot.pos.z)
-	if kind_at(course.layout(), at) != "steps":
+	var kind := kind_at(course.layout(), at)
+	if kind == "chute":
+		_chute(course, at, shot)
+		return
+	if kind != "steps":
 		return
 	var grad := course.floor_slope(at)
 	if grad.length() < 0.001:
@@ -75,3 +81,30 @@ func after_roll(course: GolfFu, sim: RoundSim, _id: int, shot: GongBall) -> void
 
 func ball_drag_mult(course: GolfFu, at: Vector2) -> float:
 	return Rules.GOLF_FU_STAIRS_CHUTE_DRAG if kind_at(course.layout(), at) == "chute" else 1.0
+
+
+## The chute: polished stone pulls a ball back down (GOLF_FU_STAIRS_CHUTE_PULL
+## m/s^2 more, so nothing rests on it), and a ball off the true line scrubs
+## the chute's stone lips (within GOLF_FU_STAIRS_CHUTE_LIP m of its sides:
+## GOLF_FU_STAIRS_CHUTE_SCRUB m/s^2 off its uphill speed).
+func _chute(course: GolfFu, at: Vector2, shot: GongBall) -> void:
+	var spec := course.layout()
+	var grad := course.floor_slope(at)
+	var v := Vector2(shot.vel.x, shot.vel.z)
+	if grad.length() < 0.001:
+		return
+	var up := grad.normalized()
+	if -v.dot(up) < Rules.GOLF_FU_STAIRS_TUMBLE_MAX:
+		v -= up * Rules.GOLF_FU_STAIRS_CHUTE_PULL * Rules.DT
+	var pc := GolfFuPath.path_coords(spec, at)
+	for z: Array in spec.get("stair_zones", []):
+		var zone: Vector4 = z[0]
+		if String(z[1]) != "chute" or not GolfFuZones.has(zone, pc):
+			continue
+		if pc.y < zone.z + Rules.GOLF_FU_STAIRS_CHUTE_LIP or pc.y > zone.w - Rules.GOLF_FU_STAIRS_CHUTE_LIP:
+			var climbing := v.dot(up)  # (only the way up: a ball rolling back down is let go)
+			if climbing > 0.0:
+				v -= up * minf(climbing, Rules.GOLF_FU_STAIRS_CHUTE_SCRUB * Rules.DT)
+		break
+	shot.vel.x = v.x
+	shot.vel.z = v.y

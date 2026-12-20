@@ -652,14 +652,19 @@ const GOLF_FU_CARRY_SET_GAP := 0.1  ## m between a fighter and the ball it sets 
 ## ball moving uphill is stopped dead at the next step edge (it can't be
 ## putted up), and where the stair is steeper than GOLF_FU_STAIRS_TUMBLE_GRADE
 ## a ball tumbles down at GOLF_FU_STAIRS_TUMBLE m/s^2 more (at most
-## GOLF_FU_STAIRS_TUMBLE_MAX m/s). The monks' chute ("chute" zone) is smooth
-## stone: a ball rolls there at GOLF_FU_STAIRS_CHUTE_DRAG of the felt's drag, so a
-## putt of about 10 m/s at its foot climbs it and a slower one rolls back.
+## GOLF_FU_STAIRS_TUMBLE_MAX m/s). The monks' chute ("chute" zone) is polished
+## stone: a ball rolls there at GOLF_FU_STAIRS_CHUTE_DRAG of the felt's drag and
+## is pulled back down; off the true line it scrubs the lips. Only a full Swing
+## on the line (about 13 m/s at the foot) climbs it; a miss rolls all the way
+## back past the foot.
 const GOLF_FU_STAIRS_STOP_EVENT := 1.0  ## m/s of uphill speed a step edge must stop to clack
 const GOLF_FU_STAIRS_TUMBLE_GRADE := 0.12
 const GOLF_FU_STAIRS_TUMBLE := 3.0
 const GOLF_FU_STAIRS_TUMBLE_MAX := 6.0
-const GOLF_FU_STAIRS_CHUTE_DRAG := 0.25
+const GOLF_FU_STAIRS_CHUTE_DRAG := 0.3
+const GOLF_FU_STAIRS_CHUTE_PULL := 1.0  ## m/s^2 more down the chute (nothing rests on it)
+const GOLF_FU_STAIRS_CHUTE_LIP := 0.7  ## m from a chute side within which a ball's centre scrubs the lip
+const GOLF_FU_STAIRS_CHUTE_SCRUB := 6.0  ## m/s^2 a scrubbing ball loses
 ## The tide (gimmicks/tide.gd): every GOLF_FU_TIDE_CYCLE s the shallows lie
 ## drained GOLF_FU_TIDE_DRAINED s, flood over GOLF_FU_TIDE_TURN s, stay
 ## flooded GOLF_FU_TIDE_FLOODED s and drain over GOLF_FU_TIDE_TURN s; they

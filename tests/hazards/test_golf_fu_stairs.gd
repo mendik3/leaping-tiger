@@ -43,11 +43,11 @@ func test_a_putt_up_the_steps_stops_at_the_first_edge() -> void:
 
 
 func test_the_chute_takes_a_hard_putt_and_rolls_a_soft_one_back() -> void:
-	var hard := _roll(27.0, 3.4, 11.5)
-	t.check((hard[0] as Vector2).x > 51.0, "an 11.5 m/s putt climbs the chute to the top (s %.1f)" % (hard[0] as Vector2).x)
-	var soft := _roll(27.0, 3.4, 9.0)
-	t.check(float(soft[1]) > 35.0 and (soft[0] as Vector2).x < 31.0,
-		"a 9 m/s putt climbs part way and rolls back to the foot (reached s %.1f, ends s %.1f)" % [soft[1], (soft[0] as Vector2).x])
+	var hard := _roll(27.0, 3.35, GolfFuStrike.shot_speed("tiger", 1.0))
+	t.check((hard[0] as Vector2).x > 51.0, "a medium's full Swing climbs the chute to the top (s %.1f)" % (hard[0] as Vector2).x)
+	var soft := _roll(27.0, 3.35, GolfFuStrike.shot_speed("tiger", 0.75))
+	t.check(float(soft[1]) > 35.0 and (soft[0] as Vector2).x < 30.5,
+		"a medium's 0.75 Swing climbs part way and rolls back past the foot (reached s %.1f, ends s %.1f)" % [soft[1], (soft[0] as Vector2).x])
 	t.done()
 
 
