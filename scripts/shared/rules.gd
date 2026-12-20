@@ -593,6 +593,8 @@ const GOLF_FU_BELL_REST := 0.3
 const GOLF_FU_BELL_RADIUS := 10.0
 const GOLF_FU_BELL_SHAKE := 4.0
 const GOLF_FU_BELL_COOLDOWN := 4.0
+## The fighter whose knock rings the bell is Stunned (Fighter.stun) this long.
+const GOLF_FU_BELL_STUN := 1.0
 ## Fighters higher than this (m) fly past the bell without ringing it.
 const GOLF_FU_BELL_TOP := 2.0
 # (water wheels)
@@ -675,25 +677,25 @@ const GOLF_FU_DRUM_STRUCK := 0.5
 ## distance differs from theirs by more than the straight distance plus this
 ## (m) is on another Leg, reached along the path.
 const GOLF_FU_DRUM_BOT_OTHER_LEG := 3.0
-## Taiko drums (GolfFuTaikoDrums, hole data "taiko_drums"): a ball rolling
-## onto a skin faster than GOLF_FU_DRUM_MIN m/s pops GOLF_FU_DRUM_POP m/s up,
-## its pace turned along the drum's throw line (flying over rails and the
-## void until it lands). A fighter stepping onto a plain drum bounces
-## GOLF_FU_DRUM_BOUNCE m/s up, once. A beat drum BOOMs every GOLF_FU_DRUM_BEAT
-## s of the clock (the drummer raises the sticks GOLF_FU_DRUM_TELEGRAPH s
-## before: only seen) and throws every fighter on its skin onto its target in
-## a fixed GOLF_FU_DRUM_THROW_TIME s arc. Bots step onto a beat drum to ride
-## it only when the BOOM is due within GOLF_FU_DRUM_BOT_LEAD s.
+## Taiko drums (GolfFuTaikoDrums, hole data "taiko_drums"). A plain drum: a
+## ball rolling onto its skin faster than GOLF_FU_DRUM_MIN m/s pops
+## GOLF_FU_DRUM_POP m/s up, its pace turned along the drum's throw line
+## (flying over rails and the void until it lands); a fighter stepping on
+## bounces GOLF_FU_DRUM_BOUNCE m/s up, once. A throw drum throws whatever
+## comes onto it (a ball faster than GOLF_FU_DRUM_THROW_MIN m/s, a fighter
+## stepping or landing on) along its line in a fixed GOLF_FU_DRUM_THROW_TIME
+## s arc onto its target, the throw shortened by up to GOLF_FU_DRUM_GLANCE of
+## it the more glancing the hit (heading past the middle by up to the
+## radius); a thrown ball lands dead, rolling on at GOLF_FU_DRUM_LAND_ROLL
+## m/s along the line.
 const GOLF_FU_DRUM_POP := 16.0
 const GOLF_FU_DRUM_MIN := 3.0
 const GOLF_FU_DRUM_BOUNCE := 5.0
-const GOLF_FU_DRUM_BEAT := 5.0
-const GOLF_FU_DRUM_TELEGRAPH := 0.8
 const GOLF_FU_DRUM_THROW_TIME := 1.0
-const GOLF_FU_DRUM_BOT_LEAD := 2.0
-## A drum with a taut window (Thunder Drums' drum A) throws a ball only if it
-## meets the skin within half this long (s) of a BOOM.
-const GOLF_FU_DRUM_TAUT := 0.4
+const GOLF_FU_DRUM_THROW_MIN := 1.0
+const GOLF_FU_DRUM_GLANCE := 0.6
+const GOLF_FU_DRUM_LAND_ROLL := 1.0
+const GOLF_FU_DRUM_STILL := 0.05  ## m/s: slower than this, a fighter comes on with no heading
 const GOLF_FU_BLOCK_B_END := 0  ## (marks the end of builder B's block)
 # Builder C (moving floor): GOLF_FU_<FAMILY>_... below.
 ## Wind dragon (gimmicks/winds.gd): every GOLF_FU_WIND_CYCLE s it inhales
@@ -764,6 +766,26 @@ const GOLF_FU_CARRY_WALK := 0.75
 const GOLF_FU_CARRY_KNOCK := 3.0
 const GOLF_FU_CARRY_HEIGHT := 1.1  ## m above the floor a carried ball rides
 const GOLF_FU_CARRY_SET_GAP := 0.1  ## m between a fighter and the ball it sets down in front
+## Bamboo spikes (GolfFuBambooSpikes, hole data "bamboo_spikes"): rows across
+## Bell Temple's carry stair. Each GOLF_FU_SPIKE_CYCLE s: down, a
+## GOLF_FU_SPIKE_TELL s tell (tips out GOLF_FU_SPIKE_PEEK of the way, a
+## rattle), then GOLF_FU_SPIKE_UP s up. Up, a row GOLF_FU_SPIKE_DEPTH m deep
+## strikes fighters on the floor on it (below GOLF_FU_SPIKE_TOP m; a Dodge
+## too) once a rise: GOLF_FU_SPIKE_KNOCK m/s back down the stair,
+## GOLF_FU_SPIKE_DRAIN Balance. Bots wait within GOLF_FU_SPIKE_BOT_NEAR m of
+## a row until it will stay down long enough to cross at
+## GOLF_FU_SPIKE_BOT_PACE m/s with GOLF_FU_SPIKE_BOT_MARGIN m to spare.
+const GOLF_FU_SPIKE_CYCLE := 2.4
+const GOLF_FU_SPIKE_TELL := 0.6
+const GOLF_FU_SPIKE_UP := 0.7
+const GOLF_FU_SPIKE_PEEK := 0.2
+const GOLF_FU_SPIKE_DEPTH := 1.2
+const GOLF_FU_SPIKE_TOP := 0.5
+const GOLF_FU_SPIKE_KNOCK := 7.0
+const GOLF_FU_SPIKE_DRAIN := 12.0
+const GOLF_FU_SPIKE_BOT_NEAR := 0.8
+const GOLF_FU_SPIKE_BOT_PACE := 3.0
+const GOLF_FU_SPIKE_BOT_MARGIN := 0.5
 ## Stairs (gimmicks/stairs.gd, Bell Temple): on a "steps" zone a grounded
 ## ball moving uphill is stopped dead at the next step edge (it can't be
 ## putted up), and where the stair is steeper than GOLF_FU_STAIRS_TUMBLE_GRADE
@@ -788,49 +810,67 @@ const GOLF_FU_STAIRS_CHUTE_LANE := 0.25  ## m either side of the true line a bal
 const GOLF_FU_STAIRS_CHUTE_SCRUB := 30.0  ## m/s^2 of uphill speed the lips scrub off a ball off the line
 const GOLF_FU_STAIRS_CHUTE_MOUTH := 1.4  ## m into the chute's foot a fighter is held back from
 const GOLF_FU_STAIRS_CHUTE_SLIDE := 12.0  ## m/s a fighter on the chute slides down it
-## The tide (gimmicks/tide.gd): every GOLF_FU_TIDE_CYCLE s the shallows lie
-## drained GOLF_FU_TIDE_DRAINED s, flood over GOLF_FU_TIDE_TURN s, stay
-## flooded GOLF_FU_TIDE_FLOODED s and drain over GOLF_FU_TIDE_TURN s; they
-## count as flooded from half way up to half way down. Flooded, a ball's
-## speed eases toward GOLF_FU_TIDE_FLOW m/s downstream at GOLF_FU_TIDE_GRIP a
-## second, and fighters wade at GOLF_FU_WADE with no sprint; drained, balls
-## drag as in sand.
-const GOLF_FU_TIDE_CYCLE := 20.0
-const GOLF_FU_TIDE_DRAINED := 8.0
-const GOLF_FU_TIDE_TURN := 2.0
-const GOLF_FU_TIDE_FLOODED := 8.0
-const GOLF_FU_TIDE_FLOW := 2.0
+## The river (gimmicks/tide.gd, River Festival): always full, its current
+## running BACK toward the upstream bank. A ball in it eases toward
+## GOLF_FU_TIDE_FLOW m/s back at GOLF_FU_TIDE_GRIP a second (no felt drag);
+## a fighter in it wades at GOLF_FU_WADE with no sprint and is pulled back
+## at GOLF_FU_TIDE_PULL m/s (in a Dodge's roll too), faster than anyone
+## wades or Dodges: the boats are the only way across.
+const GOLF_FU_TIDE_FLOW := 4.0
 const GOLF_FU_TIDE_GRIP := 2.0
+const GOLF_FU_TIDE_PULL := 9.0
 const GOLF_FU_WADE := 0.6
-## Dragon boats: decks GOLF_FU_BOAT_LENGTH x GOLF_FU_BOAT_BEAM m gliding
-## downstream at GOLF_FU_BOAT_SPEED m/s, GOLF_FU_BOAT_GAP s apart. A ball
-## slower than GOLF_FU_BOAT_TAKE m/s (against the deck) on it rides; a faster
-## one bounces off the hull keeping GOLF_FU_BOAT_BOUNCE of its speed. At the
-## dock the load is tipped ashore at GOLF_FU_BOAT_TIP m/s.
+## Dragon boats: decks GOLF_FU_BOAT_LENGTH x GOLF_FU_BOAT_BEAM m. Each waits
+## docked at the upstream bank GOLF_FU_BOAT_WAIT s, sounding its horn
+## GOLF_FU_BOAT_HORN s before it leaves, glides down at GOLF_FU_BOAT_SPEED
+## m/s, waits GOLF_FU_BOAT_HOLD s at the far dock tipping its load ashore
+## (balls at GOLF_FU_BOAT_TIP m/s, landing GOLF_FU_BOAT_SHORE m past the
+## water; fighters on the last boat's length of the river, its landing, are
+## pushed ashore at GOLF_FU_BOAT_TIP_PUSH m/s), and spends
+## GOLF_FU_BOAT_UNDER s out of sight under the dock. A ball coming onto a
+## docked deck slower than GOLF_FU_BOAT_TAKE m/s rides; a faster one (or
+## any meeting a sailing boat) bounces off the hull keeping
+## GOLF_FU_BOAT_BOUNCE of its speed against it.
 const GOLF_FU_BOAT_LENGTH := 4.8
 const GOLF_FU_BOAT_BEAM := 1.6
 const GOLF_FU_BOAT_SPEED := 4.0
-const GOLF_FU_BOAT_GAP := 10.0
-const GOLF_FU_BOAT_TAKE := 3.0
+const GOLF_FU_BOAT_WAIT := 5.0
+const GOLF_FU_BOAT_OVERLAP := 0.6  ## m a docked boat's stern lies up on the bank (no water to cross boarding)
+const GOLF_FU_BOAT_HORN := 1.5
+const GOLF_FU_BOAT_HOLD := 1.5
+const GOLF_FU_BOAT_UNDER := 1.0
+const GOLF_FU_BOAT_TAKE := 11.0  ## (faster than any animal's softest Swing)
 const GOLF_FU_BOAT_BOUNCE := 0.5
 const GOLF_FU_BOAT_TIP := 2.0
-const GOLF_FU_BOAT_STERN := 1.2  ## m of deck at the stern a ball can board over
-const GOLF_FU_BOAT_SHORE := 0.3  ## m past the dock's edge a tipped ball lands
-const GOLF_FU_BOAT_UNDER := 1.0  ## s at least a boat spends out of sight under the dock
+const GOLF_FU_BOAT_TIP_PUSH := 4.0
+const GOLF_FU_BOAT_SHORE := 0.3
 ## Floating lanterns: soft Bumpers for balls (GOLF_FU_LANTERN_BOUNCE of the
 ## speed into them comes back), GOLF_FU_LANTERN_RADIUS m round, drifting
-## with the flood; only while it is flooded.
+## back with the current.
 const GOLF_FU_LANTERN_RADIUS := 0.45
 const GOLF_FU_LANTERN_BOUNCE := 0.3
-## Bots in the flood board a boat whose deck is within GOLF_FU_TIDE_BOT_BOARD m
-## and stay aboard while the ride takes them at least GOLF_FU_TIDE_BOT_RIDE m
-## on toward where they are going; they never putt into a boat on the water
-## (none within GOLF_FU_TIDE_BOT_CLEAR m of the first GOLF_FU_TIDE_BOT_LOOK m
-## of the line).
-const GOLF_FU_TIDE_BOT_BOARD := 3.0
-const GOLF_FU_TIDE_BOT_RIDE := 6.0
-const GOLF_FU_TIDE_BOT_CLEAR := 0.8
-const GOLF_FU_TIDE_BOT_LOOK := 12.0
+## Bots: going across the river they board a docked boat that leaves in no
+## less than GOLF_FU_TIDE_BOT_SLACK s, lining up on the bank behind its stern
+## (within GOLF_FU_TIDE_BOT_LINE m of its line) first; with none docked they
+## wait GOLF_FU_TIDE_BOT_BANK m up the bank. Their ball within
+## GOLF_FU_TIDE_BOT_PUTT m of the water is putted onto a docked deck that
+## leaves in no less than GOLF_FU_TIDE_BOT_PUTT_SLACK s, to arrive at about
+## GOLF_FU_TIDE_BOT_ARRIVE m/s.
+const GOLF_FU_TIDE_BOT_SLACK := 0.3
+const GOLF_FU_TIDE_BOT_PUTT_SLACK := 2.5
+const GOLF_FU_TIDE_BOT_LINE := 0.5
+const GOLF_FU_TIDE_BOT_BANK := 2.0
+const GOLF_FU_TIDE_BOT_PUTT := 12.0
+const GOLF_FU_TIDE_BOT_ARRIVE := 2.0
+const GOLF_FU_TIDE_BOT_THERE := 0.5  ## m from a deck's middle or its bank spot a bot stands still
+## A bot that carried its ball across walks it this far past the far dock
+## (out of River Festival's carry zone, s 174) to set it down and play on.
+const GOLF_FU_TIDE_BOT_SET_DOWN := 5.0
+const GOLF_FU_TIDE_BOT_SHORE_SPREAD := 3.0  ## m either side of the path a bot keeps going ashore
+const GOLF_FU_TIDE_BOT_HELD := 1.5  ## m: a ball up this near a bot is in its arms
+const GOLF_FU_TIDE_BOT_STERN := 1.0  ## m in from a boat's stern a bot lines up and aims
+const GOLF_FU_TIDE_BOT_STEP_ON := 0.2  ## m before the water's edge a bot steps straight aboard
+const GOLF_FU_TIDE_BOT_AIM_SIDE := 0.4  ## m either side of a deck's line a bot's putt may aim
 const GOLF_FU_BLOCK_C_END := 0  ## (marks the end of builder C's block)
 ## Optional keys for every winding hole (GolfFu.course resolves them once):
 ## - widths: the half-width at each waypoint (at a bend, its middle), eased
@@ -957,9 +997,13 @@ const GOLF_FU_COURSES := {
 		"abacus": [[109.5, [-2.7, 0.0, 2.8], 1.0], [116.0, [-2.9, -0.1, 2.7], 1.0], [122.5, [-2.7, 0.1, 2.7], 1.0]]},
 	# 4. Thunder Drums: a tight Z of three terraces (0, 1.2, 2.4 m) joined by
 	# two gong-wall hairpins, up a 0.5 m tier step to the drum dais. Drum A
-	# by the scrum throws balls onto the middle terrace; beat drum B throws
-	# balls and fighters onto the top one; the dais kicker flies the Slider.
-	# Hedges where Legs far apart along the path come within 8.5 m.
+	# by the scrum throws balls and fighters onto the middle terrace (a 79 m
+	# skip), drum B onto the top one (the second hairpin); a glancing hit
+	# drops short into the gap. The way round is cluttered: a rolling drum
+	# and a Bumper chicane on the lawn, a Riser at the first hairpin's top, a
+	# Bumper chicane on the middle terrace; the dais kicker flies the Slider.
+	# Hedges where Legs far apart along the path come within 8.5 m, with a
+	# gap where drum A's throw crosses them.
 	"thunder_drums": {"title": "Thunder Drums",
 		"path": [Vector2(-26, 18), Vector2(-18, 18), Vector2(-6, 18), Vector2(21, 18), Vector2(21, 0), Vector2(-24, 0),
 			Vector2(-24, -15), Vector2(-2, -15), Vector2(0, -15), Vector2(8, -15)],
@@ -967,19 +1011,22 @@ const GOLF_FU_COURSES := {
 		"stations": [Vector2(0, 8.5), Vector2(14, 8.5), Vector2(34, 4.5), Vector2(67, 4.5), Vector2(72, 3.5),
 			Vector2(100, 3.5), Vector2(105, 4.5), Vector2(122, 4.5), Vector2(132, 6.0)],
 		"heights": [0.0, 0.0, 0.0, 0.0, 1.2, 1.2, 2.4, 2.4, 2.9, 2.9],
-		"walls": [[0.0, 28.0, -1.0, "hedge"], [64.0, 91.0, 1.0, "hedge"], [76.0, 101.0, -1.0, "hedge"],
+		"walls": [[0.0, 10.5, -1.0, "hedge"], [15.5, 28.0, -1.0, "hedge"], [64.0, 91.0, 1.0, "hedge"],
+			[76.0, 89.5, -1.0, "hedge"], [94.5, 101.0, -1.0, "hedge"],
 			[125.0, 143.0, 1.0, "hedge"], [39.0, 64.0, 1.0, "balustrade"], [101.0, 119.0, -1.0, "balustrade"]],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(139, 0),
-			"bumpers": [Vector3(34, 1.5, 1.0), Vector3(74, 0, 1.1)],
-			"sliders": [[Vector2(130.5, -1.6), Vector2(130.5, 1.6), 0.9, 4.0, 0.0]]},
+			"bumpers": [Vector3(28, -2.0, 1.0), Vector3(34, 1.5, 1.0), Vector3(74, 0, 1.1), Vector3(80, 1.6, 1.0),
+				Vector3(86, -1.6, 1.0)],
+			"risers": [Vector4(62, 0, 0.8, 0.0)],
+			"sliders": [[Vector2(22, -3.0), Vector2(22, 3.0), 0.9, 3.6, 0.0],
+				[Vector2(130.5, -1.6), Vector2(130.5, 1.6), 0.9, 4.0, 0.0]]},
+		# The drum gaps in the Hedges, where drum A's throw crosses them.
+		"hedge_gaps": [[10.5, 15.5, -1.0], [89.5, 94.5, -1.0]],
 		"gong_walls": [[39.0, 66.0], [96.0, 119.0]],
 		"kickers": [[126.0, 0.0, 1.8, 14.0, 9.5]],
-		# Drum A throws balls onto the middle terrace only on the BOOM (its
-		# skin is slack between beats: a ball off the beat rolls over it and
-		# plays the hairpin); beat drum B (balls and fighters on its BOOM)
-		# onto the top terrace, clear of the Hedges.
-		"taiko_drums": [[13.0, -4.2, 1.2, 92.0, 0.0, false, GOLF_FU_DRUM_TAUT],
-			[95.0, 1.8, 1.2, 119.5, 0.0, true]]},
+		# Throw drums: anything coming onto them is thrown, balls and
+		# fighters, a square hit onto the target, a glancing one short.
+		"taiko_drums": [[13.0, -4.2, 1.2, 92.0, 0.0, true], [95.0, 1.8, 1.2, 119.5, 0.0, true]]},
 	# Bell Temple (docs/golf-fu-course.md, hole 5): a tee court and a long
 	# first Leg (the quiet lane outside a row of stone lanterns ends at a
 	# Slider), a 3.2 m stair (carry zone; step edges stop a putted ball) with
@@ -994,8 +1041,13 @@ const GOLF_FU_COURSES := {
 		"heights": [0.0, 0.0, 0.0, 0.0, 0.0, 3.2, 3.2, 3.2, 3.2],
 		"carry": [[76.0, 108.0, -4.5, 4.5]],
 		"stairs": [[85.5, 108.0, -4.5, 1.6, "steps"], [85.5, 108.0, 2.2, 4.5, "chute"]],
+		# Bamboo spike rows across the stair's steps (not the chute), out of
+		# step: wait below each for it to drop.
+		"bamboo_spikes": [[90.0, -4.5, 1.6, 0.0], [95.0, -4.5, 1.6, 0.3], [100.0, -4.5, 1.6, 0.65],
+			[105.0, -4.5, 1.6, 0.35]],
 		"courts": [[124.0, -6.0, 11.0, 0.0, -1.0]],
-		"temple_bells": [[121.0, -3.0]],
+		# The bell hangs at the courtyard's dead centre.
+		"temple_bells": [[124.0, -6.0]],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(180, 0),
 			"bumpers": [Vector3(12, 2.5, 1.0), Vector3(18, 2.5, 1.0), Vector3(24, 2.5, 1.0), Vector3(165, 1.8, 1.0)],
 			"sliders": [[Vector2(50, -1.5), Vector2(50, 1.5), 0.9, 4.6, 0.0]],
@@ -1019,9 +1071,13 @@ const GOLF_FU_COURSES := {
 		# up onto the dock; a step down onto the barge.
 		"rises": [Vector3(39.0, 0.6, 2.5), Vector3(49.0, -0.6, 2.5), Vector3(86.5, -0.4, 2.0), Vector3(90.5, -0.4, 2.0),
 			Vector3(94.5, -0.4, 2.0), Vector3(175.0, 0.4, 2.4), Vector3(179.0, 0.4, 2.4), Vector3(199.0, -0.3, 1.6)],
-		"tide": {"from": 100.0, "to": 170.0, "across": [-6.0, 6.0], "phase": 0.0,
-			"boats": [[-2.2, 0.0], [1.8, 10.0]],
+		# The river runs back to the upstream bank: two boats side by side
+		# are the way across (and a carry zone lets a golfer carry its ball
+		# aboard; bots putt theirs).
+		"tide": {"from": 100.0, "to": 170.0, "across": [-6.0, 6.0],
+			"boats": [[-1.9, 0.0], [1.9, 0.0]],
 			"lanterns": [[3.6, 0.14], [-4.2, 0.37], [0.4, 0.47], [-1.2, 0.69], [4.0, 0.83]]},
+		"carry": [[95.0, 174.0, -6.0, 6.0, false]],
 		"cup_track": [-3.0, 3.0, 6.0],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(214, 0),
 			"bumpers": [Vector3(22, 2.8, 1.2), Vector3(62, -2.4, 1.2), Vector3(58, 1.8, 1.0), Vector3(204, -3.0, 0.9),
@@ -1133,6 +1189,7 @@ const GOLF_FU_COURSES := {
 			"sliders": [[Vector2(135, -1.5), Vector2(135, 1.5), 0.9, 4.5, 0.0], [Vector2(200, 1.5), Vector2(200, -1.5), 0.9, 4.5, 2.0]],
 			"sand": [Rect2(97, 1.0, 7, 2.4)]}}
 }
+
 
 ## Holes that are never in the course (not in the Room's hole list, nor the
 ## full course) but load like any other: for tests and for trying the engine's

@@ -227,6 +227,18 @@ _Avoid_: dribble zone
 **Carry stair**:
 In Golf-Fu, Bell Temple's stone stair: its step edges stop a ball rolling up, so it must be carried up in the Carry zone over it.
 
+**Bamboo spikes**:
+In Golf-Fu, rows of sharpened bamboo across Bell Temple's Carry stair that pop up out of the floor on a beat, after a tell, knocking anyone on them back down the stair and their ball loose.
+_Avoid_: spike trap
+
+**Throw drum**:
+In Golf-Fu, a taiko drum set in the fairway that throws whatever comes onto it, ball or fighter, along its line onto a far Leg; a glancing hit drops short into the gap.
+_Avoid_: launch pad
+
+**Dragon boat**:
+In Golf-Fu, one of River Festival's two boats that wait at the bank, sound a gong and carry fighters and balls across the backward river, side by side.
+_Avoid_: ferry
+
 **Monks' chute**:
 In Golf-Fu, the polished stone ramp beside the Carry stair. Only a full Swing on its true line climbs it; a miss rolls back past the stair's foot.
 _Avoid_: ramp, kicker
@@ -236,7 +248,7 @@ In Golf-Fu, a round court whose ring wall turns, lining its doors up with the wa
 _Avoid_: rotating platform
 
 **Temple bell**:
-In Golf-Fu, a great bell rung by knocking a fighter into it; its boom shakes resting balls nearby loose.
+In Golf-Fu, a great bell rung by knocking a fighter into it; its boom shakes resting balls nearby loose and Stuns the fighter who rang it.
 _Avoid_: alarm
 
 **Kickoff**:
@@ -515,7 +527,7 @@ A solid bundle of cut bamboo on the Bamboo Grove Shrine, part of its Hazard. Fig
 _Avoid_: Obstacle, pillar, cover (it is bait)
 
 **Stunned**:
-A Boss dazed after crashing (the boar into a Stump; the Pearl Dragon lying as a Bridge, until she lifts off), or the Giant Octopus hit in the face by a returned shot (its head flops onto the deck) or for a moment after a Club clash: for a few seconds it does nothing and every Swing, projectile, Signature and Shockwave deals its full damage, the team's opening. Outside it, strikes barely scratch it. A Fighter can be Stunned too, by the Hot Bao: for a moment it cannot move, swing, parry, dodge or use its Signature, and is struck as normal.
+A Boss dazed after crashing (the boar into a Stump; the Pearl Dragon lying as a Bridge, until she lifts off), or the Giant Octopus hit in the face by a returned shot (its head flops onto the deck) or for a moment after a Club clash: for a few seconds it does nothing and every Swing, projectile, Signature and Shockwave deals its full damage, the team's opening. Outside it, strikes barely scratch it. A Fighter can be Stunned too, by the Hot Bao or by ringing Golf-Fu's Temple bell: for a moment it cannot move, swing, parry, dodge or use its Signature, and is struck as normal.
 _Avoid_: Vulnerable, weak point, stagger; a fighter turned back by a Parry is "stunned" only in code (parry_stun_left)
 
 **Sudden death**:

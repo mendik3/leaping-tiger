@@ -333,7 +333,8 @@ func flash_cut_caught() -> void:
 		_enter(State.NORMAL)
 
 
-## Stunned (glossary) for `seconds`, by the Hot Bao (Twists). A charge in hand
+## Stunned (glossary) for `seconds`, by the Hot Bao (Twists) or a Golf-Fu
+## temple bell (GolfFuTempleBells). A charge in hand
 ## is dropped and a Parry ends. A Signature in progress ends too, unless this
 ## part of it is untouchable or rooted: then the Stun waits for it to end
 ## (step() does it). Called from the simulation, not another Fighter's step().

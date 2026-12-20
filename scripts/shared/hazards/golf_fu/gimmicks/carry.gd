@@ -9,8 +9,10 @@ extends GolfFuGimmick
 ## loose at your feet at GOLF_FU_CARRY_KNOCK m/s along the knock. Leaving the
 ## zone sets it down in front of you, where you left (at your feet if that
 ## is off the floor). Own ball only.
-## Hole data "carry": [[s from, s to, across from, across to], ...] (path
-## coordinates). Its look: arena_views/golf_fu/carry.gd.
+## Hole data "carry": [[s from, s to, across from, across to, bots carry
+## (optional, true)], ...] (path coordinates). A zone with bots carry false
+## (River Festival's, where bots putt onto the boats) gets no say in bots'
+## play: a bot that picked its ball up there just plays it. Its look: arena_views/golf_fu/carry.gd.
 
 ## Fighter ids carrying their ball, in the order they picked it up.
 var carriers: Array[int] = []
@@ -133,7 +135,18 @@ func leave(id: int) -> void:
 ## Bots: their ball at rest in a carry zone with its top end ahead is picked
 ## up, carried up the middle and set down past the top.
 func bot_shot(course: GolfFu, id: int, ball: Vector2, _aim: Vector2, _charge: float) -> Dictionary:
+	if not _bots_carry(course.layout(), ball):
+		return {}
 	return {"wait": true} if carriers.has(id) or _to_carry(course, ball) >= 0 else {}
+
+
+## Whether bots carry in the zone at this spot (none there: no say).
+static func _bots_carry(spec: Dictionary, at: Vector2) -> bool:
+	var zone := zone_at(spec, at)
+	if zone < 0:
+		return true
+	var z: Array = spec["carry"][zone]
+	return bool(z[4]) if z.size() > 4 else true
 
 
 func bot_goal(course: GolfFu, id: int, _at: Vector2, to: Vector2) -> Vector2:
@@ -142,6 +155,8 @@ func bot_goal(course: GolfFu, id: int, _at: Vector2, to: Vector2) -> Vector2:
 	if shot == null:
 		return to
 	var ball := Vector2(shot.pos.x, shot.pos.z)
+	if not _bots_carry(spec, ball):
+		return to
 	if carriers.has(id):
 		var zone := zone_at(spec, ball)
 		if zone < 0:
