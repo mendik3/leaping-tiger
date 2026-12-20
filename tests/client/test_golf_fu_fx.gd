@@ -212,7 +212,7 @@ func _process(_delta: float) -> bool:
 		_check(_mook._drawn, "the dummy's trail mesh is built while it spins")
 		_check(_mook.head_strength(0) > 0.5,
 			"the dummy's trails show at 1.57 rad/s")
-		# Arms up: the smears fade.
+		# Arms up: the trails fade.
 		for k in 3:
 			(_mook_prop.get_node("arms/arm_%d" % k) as Node3D).rotation.x = GolfFuProps.MOOK_ARM_UP
 	elif _frame == 183:

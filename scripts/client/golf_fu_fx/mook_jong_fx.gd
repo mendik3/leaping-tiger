@@ -379,7 +379,7 @@ func _draw_trails(life: float) -> void:
 				var centre := f * Vector3(0, 0, -r_along) + Vector3(out.x, 0.0, out.z) * CURL_OUT * curl * u \
 					+ Vector3.UP * CURL_UP * curl * u * u
 				var tint := WIND.lerp(HOT, heat * 0.8 * (1.0 - u * 0.5)).lerp(GOLD, gold)
-				tint.a = 0.0 if fold else danger * (1.0 - tr.lift) * grow * pow(1.0 - u, 1.3) * (0.92 if body else 0.6)
+				tint.a = 0.0 if fold else danger * (1.0 if src == 0 else 1.0 - tr.lift) * grow * pow(1.0 - u, 1.3) * (0.92 if body else 0.6)
 				for s in lens.size():
 					var c := lens[s]
 					var y := c.y * (-1.0 if _spin_sign < 0.0 else 1.0)
