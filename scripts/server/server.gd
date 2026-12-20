@@ -99,6 +99,12 @@ func set_twists(peer: int, on: bool) -> void:
 		room.set_twists(on)
 
 
+func set_mayhem(peer: int, on: bool) -> void:
+	var room := _room_of(peer)
+	if room:
+		room.set_mayhem(on)
+
+
 func set_teams(peer: int, on: bool) -> void:
 	var room := _room_of(peer)
 	if room:

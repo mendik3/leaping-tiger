@@ -120,6 +120,10 @@ func set_twists(on: bool) -> void:
 	_request("set_twists", [on])
 
 
+func set_mayhem(on: bool) -> void:
+	_request("set_mayhem", [on])
+
+
 func set_teams(on: bool) -> void:
 	_request("set_teams", [on])
 
@@ -408,7 +412,7 @@ func _dispatch(peer: int, method: String, args: Array) -> void:
 		"set_animal", "set_arena", "set_training", "set_dummy", "set_mode", "set_boss", "set_hole":
 			if n == 1:
 				server.call(method, peer, str(args[0]))
-		"set_twists", "set_teams":
+		"set_twists", "set_mayhem", "set_teams":
 			if n == 1:
 				server.call(method, peer, bool(args[0]))
 		"set_stocks", "set_rung":

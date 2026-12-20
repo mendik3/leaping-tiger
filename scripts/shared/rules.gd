@@ -4219,6 +4219,10 @@ const AI_TAUNTS_ANIMAL := {
 # time; none start in sudden death. Coded in scripts/shared/twists.gd, part of
 # the deterministic Match simulation on every peer (ADR 0005, ADR 0011).
 const TWISTS_DEFAULT_ON := true
+## Mayhem mode (a Room switch shown with Twists on): every Twist in turn, back
+## to back: the first at fight_time MAYHEM_FIRST, then one every MAYHEM_EVERY s.
+const MAYHEM_FIRST := 3.0
+const MAYHEM_EVERY := 10.0
 ## fight_time of the first twist, then a random gap between the end of one and
 ## the start of the next.
 const TWIST_FIRST := 12.0
