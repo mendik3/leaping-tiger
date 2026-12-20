@@ -63,7 +63,6 @@ Override only what you need (`gimmick.gd` documents each). Each is handed the `G
 | `grip(course, id, pos)` | inside `Fighter.step` (Hazard's per-fighter hook) | how fast (m/s per second) the walk follows the stick: a skid on lacquer; 0 sure-footed; the surest positive grip wins |
 | `ball_hidden(course, id)` | `course.is_lost(id)` | a ball riding inside something (a trap lantern, the dragon): it can't be struck; hide it in your view |
 | `hold(course, at, y, radius)` | inside `Fighter.step` (`resolve_solid`, after the walls) | your own tall walls, held at any height (the courtyard ring) |
-| `keeps_smashed(course, pos, radius) -> bool` | a Smash lands (`Hazard.keeps_smashed`) | true where one of your `hold` walls stopped it: it stays in, at zero Balance, as at edge walls (else it is flung on, caught again, forever) |
 | `bot_keep_off`, `bot_goal`, `bot_shot` (and `bot_target`, `bot_swing`) | the Golf-Fu bot | the bot API, see "Bots" below |
 | `piece_open(course, piece, at)`, `piece_lift(course, piece, t)` | the floor asks | a gone tile, a tilted deck; floor, rails, heights and progress follow |
 | `to_array()`, `apply_array(view)` | snapshots | what your view needs |
@@ -78,7 +77,8 @@ these and nothing else (no family names in `bot_brain.gd`):
 
 - `bot_keep_off(course, id, at, rivals) -> Array`: floor piece indices not to walk onto now (a see-saw with a rival on it, tiles not whole, the Plank before a gust). `rivals` are the other fighters' (x, z). Never the piece the bot stands on. Every family's answers count.
 - `bot_goal(course, id, at, to) -> Vector2`: somewhere to walk instead of `to` (a gate to wait at, the ball to carry, a drum to step on). The first family with a say wins.
-- `bot_shot(course, id, ball, aim, charge) -> Dictionary`: the bot is about to play its ball along `aim`, letting go at `charge` (0..1, 0 a tap). `{}` for no say; `{"wait": true}` holds it (the bot walks and waits as usual, and it counts as no stall); `{"aim": Vector2}` and/or `{"charge": float}` play it differently. A wait from any family holds; else the first aim and charge given are used.
+- `bot_shot(course, id, ball, aim, charge) -> Dictionary`: the bot is about to play its ball along `aim`, letting go at `charge` (0..1, 0 a tap). `{}` for no say; `{"wait": true}` holds it (the bot walks and waits as usual; a wait does not count toward a stall, but the bot's last-resort plan stops waiting); `{"aim": Vector2}` and/or `{"charge": float}` (or `{"speed": float}`, the ball's m/s whatever the animal's power) play it differently (an aim the bot's arc cannot reach from where it stands makes it line up for that aim first); `{"timed": true}` says you timed it: the ball leaves `Rules.golf_fu_bot_lead(charge)` s from now, whatever the animal (the bot waits before pressing if its charge is quicker), so a door or a gap can be timed (the courtyard does). A wait from any family holds; else the first aim and charge given are used.
+- The bot holds Swing for a counted number of ticks (its inputs reach its fighter a few ticks late in a real Room), charges for the distance the ball can roll straight (up to `GOLF_FU_BOT_SIGHT` m, clear of solids), and fights rivals it passes now and then (`GOLF_FU_BOT_FIGHT_*`, keener at harder levels, `GOLF_FU_BOT_LEVELS`). `GolfFuSolo` and `GolfFuTestKitA` play lone bots with the Room's input delay (`Rules.NET_INPUT_DELAY`), within a generous limit (`GolfFuSolo.BUDGET`): bot runs check that bots keep playing and finish, never how fast (finish times do not drive the design).
 
 Two more say what those three cannot (builder B's strikers):
 
@@ -114,7 +114,7 @@ Test them with lone bots of every archetype on your test hole (`GolfFuSolo.every
 ## Walls
 
 - `walls: [[s from, s to, side, kind]]` are edge walls: Hedges, the gauntlet's bamboo walls, balustrades. Full height: `GolfFuWalls.hold()` keeps a fighter on its own side at any height, from inside or from the void, for anything moving less than half of `GOLF_FU_WALL_DEPTH` plus a radius per tick (beyond `KNOCKBACK_SPEED_MAX`). They keep balls in like rails, even on an `open` stretch.
-- A Smash flown into a wall stops there: the fighter stays in at zero Balance (`Hazard.keeps_smashed`, within `GOLF_FU_SMASH_WALL_ROOM` of a wall when it lands). This is open question 2's recommendation, in the glossary under Smash.
+- A Smash is never held: a Smashed fighter flies through walls, solids and your `hold` walls, and one that comes back down on the floor is rung out where it lands (`Hazard.smash_flies_through`, `Fighter.skip_out`). A Smash always rings out (open question 2, decided).
 - Wall segments (`along.segments`) are solids: like a Bumper they stop fighters near the ground only, so give one a half-thickness of 0.5 m or more. The courtyard ring needs that or a hold like `GolfFuWalls.hold()`.
 - `GolfFuWalls.hedges_needed(spec)` lists where a hole needs a Hedge, as the sketch script does.
 

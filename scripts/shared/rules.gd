@@ -201,9 +201,6 @@ const GOLF_FU_HEDGE_APART := 40.0
 const GOLF_FU_HEDGE_END_CLEAR := 4.0  ## m of path kept clear of a Hedge either side of a Bridge's end
 const GOLF_FU_HEDGE_MIN := 2.0  ## m: a shorter stretch needs no Hedge
 const GOLF_FU_HEDGE_SAMPLE := 1.0  ## m of edge between the spots hedges_needed checks
-## A Smashed fighter landing within this many m (past its radius) of a wall
-## stays in (Hazard.keeps_smashed): the wall stopped the Smash.
-const GOLF_FU_SMASH_WALL_ROOM := 0.6
 ## A floor piece's slope is measured over this many m (GolfFuFloor.slope).
 const GOLF_FU_PIECE_SLOPE_STEP := 0.25
 ## Halvings to find where a floor piece's axis leaves the band (GolfFuFloor).
@@ -292,13 +289,11 @@ const GOLF_FU_MAGNETS_SNAP_SPEED := 1.0
 ## as a sine of the hole's clock, one period there and back. Bots aim where it
 ## Bots within GOLF_FU_CUP_TRACK_BOT_NEAR m putt at the nearer end of the
 ## groove, timed to arrive (at GOLF_FU_CUP_TRACK_BOT_ARRIVE of the cup's
-## speed, after a charge of about GOLF_FU_CUP_TRACK_BOT_CHARGE s at full)
-## while the cup is within GOLF_FU_CUP_TRACK_BOT_TOL m of that end.
+## speed, letting go Rules.golf_fu_bot_lead(charge) s after deciding) while
+## the cup is within GOLF_FU_CUP_TRACK_BOT_TOL m of that end.
 const GOLF_FU_CUP_TRACK_BOT_NEAR := 20.0
 const GOLF_FU_CUP_TRACK_BOT_ARRIVE := 0.35
-const GOLF_FU_CUP_TRACK_BOT_CHARGE := 0.9
 const GOLF_FU_CUP_TRACK_BOT_TOL := 0.3
-const GOLF_FU_CUP_TRACK_BOT_TAP := 0.3  ## s from a bot's tap decision to the ball moving
 ## A ball slower than GOLF_FU_CUP_TRACK_PARKED m/s is parked: the sliding cup
 ## pushes it GOLF_FU_CUP_TRACK_RIM m beyond its edge instead of holing it.
 const GOLF_FU_CUP_TRACK_PARKED := 0.05
@@ -322,6 +317,51 @@ const GOLF_FU_TRAP_BOT_PAST := 2.0
 ## and the highest charge a family's say may ask for (a full one is held for ever).
 const GOLF_FU_BOT_REACH := 30.0
 const GOLF_FU_BOT_CHARGE_MAX := 0.98
+## A Golf-Fu bot whose shot a gimmick family timed (bot_shot's "timed") lets
+## the ball go golf_fu_bot_lead(charge) s after the family said go: this many
+## s, plus this many per full charge (no fighter charges slower), or for a tap
+## GOLF_FU_BOT_LEAD_TAP s (no Combo's first hit starts slower), so a family
+## can time a door or a gap the same for every animal.
+const GOLF_FU_BOT_LEAD := 0.1
+const GOLF_FU_BOT_LEAD_PER_CHARGE := 1.2
+const GOLF_FU_BOT_LEAD_TAP := 0.35
+## The softest Swing (charge) a Golf-Fu bot plays.
+const GOLF_FU_BOT_MIN_SWING := 0.2
+## Golf-Fu bots' long shots (BotBrain._golf_fu): aimed at the furthest point
+## along the path a ball can roll to straight, up to GOLF_FU_BOT_SIGHT m on,
+## charged for the ball to roll GOLF_FU_BOT_CARRY times that far (the rail
+## where the path bends takes the rest), or only GOLF_FU_BOT_SHORT times as
+## far at the cup or where running on GOLF_FU_BOT_PAST m past it would near a
+## lost-ball zone or an open edge.
+const GOLF_FU_BOT_SIGHT := 45.0
+const GOLF_FU_BOT_CARRY := 1.1
+const GOLF_FU_BOT_SHORT := 0.85
+const GOLF_FU_BOT_PAST := 6.0
+## A solid in the way pulls the aim back along the path, at most this many
+## times; solids count if they stand in the way at any of these seconds from
+## now (a Riser rising).
+const GOLF_FU_BOT_SIGHT_TRIES := 12
+const GOLF_FU_BOT_SOLID_LOOK: Array[float] = [0.0, 1.0, 2.0, 3.0]
+## On the green a bot taps the ball (its Combo's first hit) rather than
+## Swing only where its softest Swing would reach the cup faster than this
+## share of the speed that still drops (Rules.GOLF_FU_CUP_SPEED).
+const GOLF_FU_BOT_PUTT_ARRIVE := 0.8
+## Golf-Fu bots fight on the way: walking to its ball (at least
+## GOLF_FU_BOT_FIGHT_BALL_CLEAR m past its reach from it), a bot with a rival
+## in Swing reach starts a Swing at them with this chance per tick, charged
+## between these two (x to y), then starts none for GOLF_FU_BOT_FIGHT_REST s.
+const GOLF_FU_BOT_FIGHT_CHANCE := 0.06
+const GOLF_FU_BOT_FIGHT_CHARGE := Vector2(0.55, 0.98)
+const GOLF_FU_BOT_FIGHT_REST := 3.0
+const GOLF_FU_BOT_FIGHT_BALL_CLEAR := 1.5
+## Golf-Fu bots per difficulty level (BotBrain.level): "fight" scales
+## GOLF_FU_BOT_FIGHT_CHANCE, "sight" GOLF_FU_BOT_SIGHT (an easy bot plays
+## shorter shots). Every level holes out.
+const GOLF_FU_BOT_LEVELS := {
+	"easy": {"fight": 0.4, "sight": 0.6},
+	"normal": {"fight": 1.0, "sight": 1.0},
+	"hard": {"fight": 1.5, "sight": 1.0},
+}
 const GOLF_FU_TRAP_BOT_STEP := 0.1
 const GOLF_FU_TRAP_BOT_WAIT := 0.2
 ## When (s after deciding) a bot's planned putt may leave, while it charges:
@@ -559,6 +599,10 @@ const GOLF_FU_BEAD_TOP := 1.5
 const GOLF_FU_BEAD_CLACK := 0.3
 ## A projectile that stops within a bead's radius plus this (m) shoves it.
 const GOLF_FU_BEAD_PROJECTILE_ROOM := 0.5
+## Bots: a shot that would reach a shut rod within GOLF_FU_ABACUS_BOT_LOOK m
+## is played to stop GOLF_FU_ABACUS_BOT_SHORT m short of it.
+const GOLF_FU_ABACUS_BOT_LOOK := 70.0
+const GOLF_FU_ABACUS_BOT_SHORT := 4.0
 # (taiko drums)
 ## A thrown fighter whose flat speed differs from the throw's by more than this (m/s) was struck: on its own.
 const GOLF_FU_DRUM_STRUCK := 0.5
@@ -625,7 +669,6 @@ const GOLF_FU_COURT_STEP := 0.25  ## m along the path looking for where it cross
 const GOLF_FU_COURT_WALL := 0.15  ## m: the wall's half-thickness for balls
 const GOLF_FU_COURT_BOUNCE := 0.3  ## of a ball's speed into the wall that comes back (plaster, not a gong)
 const GOLF_FU_COURT_BOT_PACE := 6.0  ## m/s a bot reckons its putt reaches the wall at
-const GOLF_FU_COURT_BOT_DELAY := 0.4  ## s a bot reckons its Swing charges before the ball goes
 const GOLF_FU_COURT_BOT_NEAR := 10.0  ## m from the wall within which a bot times its putt
 const GOLF_FU_COURT_BOT_SLACK := 0.2  ## s either side of its reckoning a door must be lined up
 const GOLF_FU_COURT_BOT_LOOK := 30.0  ## m along a putt a bot looks for the wall
@@ -4975,6 +5018,37 @@ static func boss_of_arena(arena_id: String) -> Dictionary:
 		if String(BOSSES[b]["arena"]) == arena_id:
 			return BOSSES[b]
 	return {}
+
+
+## Seconds from a gimmick family saying go (a "timed" bot_shot) to a Golf-Fu
+## bot's ball leaving, for a Swing let go at this charge.
+static func golf_fu_bot_lead(charge: float) -> float:
+	return GOLF_FU_BOT_LEAD_TAP if charge <= 0.0 else GOLF_FU_BOT_LEAD + charge * GOLF_FU_BOT_LEAD_PER_CHARGE
+
+
+## The ticks a Golf-Fu bot holds Swing after its press for a Swing of about
+## charge `power` (it lets go at that many ticks' charge), for a fighter
+## charging in `charge_time` s, with a Combo or not: the nearest that is
+## neither a tap (a Combo's first hit: let go within COMBO_TAP_TIME) nor at
+## the halfway mark (projectile_ready), nor a full charge (a spin) unless
+## `power` is one. BotBrain and the gimmick families' bot timing share it.
+static func golf_fu_bot_swing_ticks(power: float, charge_time: float, combo: bool) -> int:
+	var per_tick := DT / charge_time
+	var least := ceili((COMBO_TAP_TIME + 0.0001) / DT) - 1 if combo else 0
+	var most := ceili(1.0 / per_tick) if power >= FULL_CHARGE else floori(GOLF_FU_BOT_CHARGE_MAX / per_tick)
+	var aim := clampi(roundi(power / per_tick), least, most)
+	for step in most + 1:
+		for k: int in [aim - step, aim + step]:
+			if k >= least and k <= most and not projectile_ready(k * per_tick, charge_time):
+				return k
+	return most
+
+
+## The charge a Swing (or a kick) is let go at for the ball to leave at
+## `speed` m/s, by a fighter of this power (Golf-Fu's ball: GolfFu.kick_ball).
+## Not clamped: below 0 no Swing is that soft.
+static func golf_fu_charge_for_speed(speed: float, power: float) -> float:
+	return (speed / sqrt(power) - PROP_KICK_MIN) / (PROP_KICK_SPIN - PROP_KICK_MIN)
 
 
 static func projectile_ready(charge: float, charge_time: float) -> bool:

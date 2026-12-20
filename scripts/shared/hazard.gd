@@ -189,11 +189,12 @@ func ledge_spot(pos: Vector2, arena_radius: float, gap: float) -> Vector2:
 	return Vector2(outward.x * out, outward.y * out)
 
 
-## Whether a Smashed fighter (smash_out) landing back on the floor here stays
-## in instead of being flung off again: Golf-Fu's walls stop a Smash (it
-## bounces off one and stays in, at zero Balance). False on every Arena
-## without walls: a Smash always leaves it.
-func keeps_smashed(_pos: Vector3, _radius: float) -> bool:
+## Whether a Smashed fighter (smash_out) flies through this Arena's solids
+## (resolve_solid) and, coming back down on the floor, is rung out where it
+## lands (Fighter.skip_out) instead of being flung on: Golf-Fu, whose walls
+## hold a fighter at any height and whose winding floor has no "outward" to
+## fling it. Either way a Smash always ends in a Ring-out. False elsewhere.
+func smash_flies_through() -> bool:
 	return false
 
 

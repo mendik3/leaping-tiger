@@ -211,5 +211,5 @@ func test_rollback_with_a_boat_ride() -> void:
 
 
 func test_lone_bots_hole_out() -> void:
-	GolfFuSolo.every_archetype(t, HOLE, 150.0)
+	GolfFuSolo.every_archetype(t, HOLE, GolfFuSolo.BUDGET)
 	t.done()

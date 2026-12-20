@@ -107,7 +107,7 @@ func test_a_lone_bot_holes_out() -> void:
 			if s.phase != RoundSim.Phase.FIGHT:
 				break
 		var took := s.fight_time if (s.hazard as GolfFu).holed else INF
-		t.check(took < 150.0, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
+		t.check(took < GolfFuSolo.BUDGET, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
 	t.done()
 
 

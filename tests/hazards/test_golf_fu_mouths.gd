@@ -60,6 +60,6 @@ func test_it_judges_the_ball_s_own_speed_and_line() -> void:
 
 func test_a_lone_bot_holes_out_past_the_mouth() -> void:
 	for animal: String in ["elephant", "duck", "monkey"]:
-		var took := GolfFuTestKitA.solo(HOLE, animal, 150.0)
-		t.check(took < 150.0, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
+		var took := GolfFuTestKitA.solo(HOLE, animal, GolfFuSolo.BUDGET)
+		t.check(took < GolfFuSolo.BUDGET, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
 	t.done()

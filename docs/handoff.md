@@ -5,7 +5,7 @@ Status as of 2026-12-19. Run `git fetch` first; anything here may have moved on 
 ## Paused work
 
 ### Bot difficulty (in main 2026-12-19)
-Spec and measured numbers: `docs/bot-difficulty.md` ("Measuring a bot", "Built"). Easy/Normal/Hard levels and animal personalities (`bot_brain.gd`, numbers in `rules.gd` `BOT_LEVELS`/`BOT_PERSONAS`), chosen on the Quick match page (remembered) or per bot in a Room (`--bot-level L` on the command line). Boss Rush, Golf-Fu, Gongball and Training dummies keep their old bots at every level. Measuring: `tools/balance_sim.py --brains A,B` against the frozen yardstick `tools/bench/bot_brain_frozen.gd` (baseline `tools/bench/bots_baseline_2026-12-19.json`). Fable-reviewed, rules-reviewed, smoke.sh passes; the user played Hard 1v1 and approved.
+Spec and measured numbers: `docs/bot-difficulty.md` ("Measuring a bot", "Built"). Easy/Normal/Hard levels and animal personalities (`bot_brain.gd`, numbers in `rules.gd` `BOT_LEVELS`/`BOT_PERSONAS`), chosen on the Quick match page (remembered) or per bot in a Room (`--bot-level L` on the command line). Boss Rush, Gongball and Training dummies keep their old bots at every level; Golf-Fu's bot reads the level only for how often it fights on the way and how long its shots are (`GOLF_FU_BOT_LEVELS`, 2026-12-20). Measuring: `tools/balance_sim.py --brains A,B` against the frozen yardstick `tools/bench/bot_brain_frozen.gd` (baseline `tools/bench/bots_baseline_2026-12-19.json`). Fable-reviewed, rules-reviewed, smoke.sh passes; the user played Hard 1v1 and approved.
 Open: Normal beats the old bot 73% (is it too hard for newcomers? a playtest question); the Mouse is weakest at Normal (35%) and Panda/Crane strongest at Hard (~67%), balance-pass questions; in a 1v1 seat 1 wins 53%, in an FFA only 21% (fair 25%); the Room's "Start match" button text is cut off ("START MAT…", older than this work).
 
 ### Giant Octopus and Pearl Dragon (in main)
@@ -72,8 +72,7 @@ The plan: nine winding minigolf holes (130-300 m each) built around gimmicks. Sp
 - no chip shots (kicker ramps instead)
 - strokes don't count; no time limit
 - a Ring-out returns you where you fell
-
-**Open for the user:** should a Smashed fighter bounce off Golf-Fu's high walls and stay in (built that way for now, as recommended) or still fly out?
+- a Smash always rings out (2026-12-20): a Smashed fighter flies over Golf-Fu's walls and is rung out (`Hazard.smash_flies_through`); the old `keeps_smashed` hook is gone. The paused branches above may still override `keeps_smashed` in their gimmick families: drop those overrides when merging main.
 
 **Working rules for this project:** helpers never open game windows on the user's screen (headless, or off-screen with `--position 4000,4000 --resolution 640x360`); a fresh Fable review of every piece before merging; the rules-reviewer before committing.
 

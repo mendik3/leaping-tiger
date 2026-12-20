@@ -101,6 +101,6 @@ func test_bots_putt_at_the_groove_s_end_as_the_cup_gets_there() -> void:
 			t.check(absf(absf(end) - 3.0) < 0.6, "it putts at an end of the groove (across %.1f)" % end)
 	t.check(waited and went, "it waits for the cup, then putts")
 	for animal: String in ["elephant", "duck", "monkey"]:
-		var took := GolfFuTestKitA.solo(HOLE, animal, 100.0)
-		t.check(took < 100.0, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
+		var took := GolfFuTestKitA.solo(HOLE, animal, GolfFuSolo.BUDGET)
+		t.check(took < GolfFuSolo.BUDGET, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
 	t.done()

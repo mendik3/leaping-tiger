@@ -132,5 +132,5 @@ func test_bots_cross_only_when_it_is_empty() -> void:
 
 
 func test_lone_bots_hole_out() -> void:
-	GolfFuSolo.every_archetype(t, HOLE, 150.0)
+	GolfFuSolo.every_archetype(t, HOLE, GolfFuSolo.BUDGET)
 	t.done()
