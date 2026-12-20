@@ -235,8 +235,29 @@ func bot_goal(_course: GolfFu, _id: int, _at: Vector2, to: Vector2) -> Vector2:
 ## its charge; a power of 1's charge for it is what "timed" reckons with),
 ## "timed": true (you timed it: the ball leaves Rules.golf_fu_bot_lead(charge)
 ## s from now, whatever the animal). A wait from any family holds; else the
-## first family's aim, charge and speed are taken.
+## first family's aim, charge and speed are taken. With "still": true too,
+## the waiting bot stands still by its ball rather than shuffling.
 func bot_shot(_course: GolfFu, _id: int, _ball: Vector2, _aim: Vector2, _charge: float) -> Dictionary:
+	return {}
+
+
+## Two more, for what the three cannot say (builder B's strikers):
+## where to play the ball, and a Swing at something that is not the ball.
+
+## Where a bot plays its ball resting at `ball` instead of `goal` (beside a
+## striker's sweep, down a gauntlet's lane): `goal` if this family has no
+## say. Every family in turn may move it. Asked every tick: keep it cheap.
+## (Builder A's three-argument bot_goal, renamed: main's bot_goal is where
+## a bot walks.)
+func bot_target(_course: GolfFu, _ball: Vector2, goal: Vector2) -> Vector2:
+	return goal
+
+
+## A Swing bot `id` at `at` should make now where it stands, at something
+## that is not its ball (a gong, an abacus bead): {} for none, else "aim":
+## Vector2 and optionally "charge": float (0, a tap, if not given). The first
+## family with a say wins; asked before the bot walks.
+func bot_swing(_course: GolfFu, _id: int, _at: Vector2) -> Dictionary:
 	return {}
 
 

@@ -439,6 +439,189 @@ const GOLF_FU_PEGS_BOT_REACH := 25.0
 const GOLF_FU_PEGS_BOT_SKEW := 1.3
 const GOLF_FU_BLOCK_A_END := 0  ## (marks the end of builder A's block)
 # Builder B (strikers): GOLF_FU_<FAMILY>_... below.
+## Hazard strikes (GolfFuStrike: the dummy's arms, the wheel's paddles, the
+## falling portcullis): a fixed knock and drain, no Golf-Fu multiplier; a
+## fighter struck at zero Balance is Smashed. The same part strikes the same
+## fighter again only after GOLF_FU_STRIKE_REHIT s. A part touches a fighter
+## within GOLF_FU_STRIKE_MARGIN m past both their edges.
+const GOLF_FU_STRIKE_REHIT := 0.7
+## A fighter more than this (m) behind a moving arm (it moves away) is not struck by it.
+const GOLF_FU_STRIKE_BACK := 0.15
+const GOLF_FU_STRIKE_MARGIN := 0.12
+## The fastest any striker leaves a ball (m/s): under a ball's radius a tick
+## past a rail (docs/golf-fu-engine.md).
+const GOLF_FU_BALL_CAP := 18.0
+## Wooden dummies (GolfFuMookJongs, hole data "mook_jongs"): three arms on a
+## post, one turn per GOLF_FU_MOOK_TURN s. Each arm is GOLF_FU_MOOK_ARM_R m
+## thick, from GOLF_FU_MOOK_ARM_FROM m out to the dummy's sweep, and stands
+## GOLF_FU_MOOK_ARM_TOP m high (balls and fighters hit it, Swings pass over:
+## under GOLF_FU_BLOCK_HEIGHT). The post is a GOLF_FU_MOOK_POST m solid.
+## Arms strike fighters (knock GOLF_FU_MOOK_KNOCK m/s, drain _DRAIN) and bat
+## balls with bounce GOLF_FU_MOOK_BOUNCE. A Parry reverses a lone dummy.
+const GOLF_FU_MOOK_TURN := 4.0
+const GOLF_FU_MOOK_ARM_R := 0.22
+const GOLF_FU_MOOK_ARM_FROM := 0.45
+const GOLF_FU_MOOK_ARM_STEP := 0.4  ## m between the discs an arm is made of
+const GOLF_FU_MOOK_ARM_TOP := 0.85
+const GOLF_FU_MOOK_POST := 0.4
+const GOLF_FU_MOOK_POST_TOP := 1.8  ## the post's height, m
+## A struck fighter flies along the arm's swing turned this much outward
+## (the swing plus this times the way out from the post).
+const GOLF_FU_MOOK_OUTWARD := 0.5
+const GOLF_FU_MOOK_KNOCK := 6.0
+const GOLF_FU_MOOK_DRAIN := 12.0
+const GOLF_FU_MOOK_BOUNCE := 0.9
+## A gauntlet (a dummy group): one shared phase. In each GOLF_FU_GAUNTLET_CYCLE
+## s cycle, clack, clack, clack on the beats, then the DONG at cycle - 1 s;
+## dummy k (in order along the path, from 0) lifts its arms from the DONG + k
+## * GOLF_FU_GAUNTLET_LAG s for GOLF_FU_GAUNTLET_OPEN s. Neighbours turn
+## opposite ways, a sixth of a turn apart, like gears.
+const GOLF_FU_GAUNTLET_CYCLE := 4.0
+const GOLF_FU_GAUNTLET_OPEN := 2.0
+const GOLF_FU_GAUNTLET_LAG := 0.7
+## A ball's cue at a gauntlet: let go this long (s) before the DONG, from the
+## pace mark GOLF_FU_GAUNTLET_MARK m before the first dummy, which lights up
+## then. On Bamboo Bend (lacquer, then the 0.6 m rise to the gauntlet) a ball
+## at 8-11.2 m/s let go on it gets through with at least 0.3 s to spare
+## either side (the arms are up GOLF_FU_GAUNTLET_OPEN s). That holds each
+## animal's bots' softest Swing; a player's softer Swing (about 7.5 m/s for
+## most) gets through only if let go a little early.
+## Walkers go in on the DONG.
+const GOLF_FU_GAUNTLET_RELEASE := 0.1
+const GOLF_FU_GAUNTLET_MARK := 11.0
+## Bots play a ball through a gauntlet beside its posts, to this many m past the last.
+const GOLF_FU_GAUNTLET_BEYOND := 6.0
+## Bots: the longest a bot waits for a dummy's (or any striker's) gap before
+## it plays anyway, and how far ahead (s) it looks for a striker on its way.
+const GOLF_FU_BOT_STRIKER_WAIT := 4.5
+## After its longest wait a bot goes on for this long (s) before it waits again.
+const GOLF_FU_BOT_STRIKER_GO := 1.5
+const GOLF_FU_BOT_STRIKER_LOOK := 4.0
+## Bots: the time they mean to stand at their ball for a shot, inside a sweep (s).
+const GOLF_FU_BOT_STRIKER_STAND := 0.9
+## Bots standing in a sweep step out of it when an arm comes within this (s).
+const GOLF_FU_BOT_STRIKER_DUCK := 0.4
+## Bots: a shot's run is reckoned at this fraction of the felt's drag at
+## least (lacquer), when looking for dummies near its line.
+const GOLF_FU_BOT_STRIKER_GLIDE := 0.25
+## Bots play a ball down a gauntlet this far (m) clear of the posts.
+const GOLF_FU_BOT_STRIKER_LANE := 0.6
+## Bots stepping round or out of a sweep aim this far (m) ahead.
+const GOLF_FU_BOT_STRIKER_STEP := 1.5
+## Bots look ahead at the arms in steps of this (s).
+const GOLF_FU_BOT_STRIKER_TICK := 0.1
+## A bot plays a ball to beside a lone dummy on a side it can stand behind
+## the ball for: floor this far (m) behind it, with this much room (m).
+const GOLF_FU_BOT_STRIKER_BEHIND := 1.6
+const GOLF_FU_BOT_STRIKER_ROOM := 0.75
+const GOLF_FU_BOT_STRIKER_SLACK := 0.15  ## s a bot's shot must stay clear either side of its planned release
+# (gong gate)
+## The gong gate (GolfFuGongGates, hole data "gong_gates"): a railed bridge
+## with a portcullis where it leaves the band. Striking the gong (a Swing,
+## Combo hit or Signature sweep, a projectile landing within
+## GOLF_FU_GATE_PROJECTILE_ROOM m of it, or a ball into it at
+## GOLF_FU_GATE_BALL m/s or more) opens it for GOLF_FU_GATE_OPEN s; striking it
+## while open does nothing. Shut, the portcullis is a GOLF_FU_GATE_BAR m solid
+## across the bridge; as it falls it shoves a fighter under it to the side its
+## centre is on (a Hazard strike: knock GOLF_FU_GATE_KNOCK m/s, drain
+## GOLF_FU_GATE_DRAIN), and a ball to its near side. The gong's face is
+## GOLF_FU_GATE_GONG_HALF m either side of its middle on a stand
+## GOLF_FU_GATE_STAND m either side, GOLF_FU_GATE_GONG_THICK m thick.
+const GOLF_FU_GATE_OPEN := 4.0
+## After it slams the gong does nothing for this long (s): it can't be held open.
+const GOLF_FU_GATE_REST := 1.5
+const GOLF_FU_GATE_BALL := 3.0
+const GOLF_FU_GATE_PROJECTILE_ROOM := 1.2
+const GOLF_FU_GATE_BAR := 0.15
+const GOLF_FU_GATE_KNOCK := 5.0
+const GOLF_FU_GATE_DRAIN := 8.0
+const GOLF_FU_GATE_GONG_HALF := 0.85
+const GOLF_FU_GATE_STAND := 1.15
+const GOLF_FU_GATE_CLEAR := 3.3  ## m: a fighter higher than this is not under the falling portcullis
+const GOLF_FU_GATE_GONG_THICK := 0.2
+## Bots: a ball must reach the gate line this many s before it shuts; a bot
+## goes to strike the gong for its own ball when the shut gate lies within
+## GOLF_FU_GATE_BOT_LOOK m along that ball's line.
+const GOLF_FU_GATE_BOT_SPARE := 0.4
+const GOLF_FU_GATE_BOT_LOOK := 30.0
+# (temple bell)
+## The temple bell (GolfFuTempleBells, hole data "temple_bells"): a solid
+## GOLF_FU_BELL_SOLID m round, its frame's posts GOLF_FU_BELL_POST m round
+## GOLF_FU_BELL_POSTS m either side. A fighter knocked into it at
+## GOLF_FU_BELL_KNOCK m/s or more (walking never) rings it: every ball resting
+## (slower than GOLF_FU_BELL_REST m/s) within GOLF_FU_BELL_RADIUS m gets a push
+## of GOLF_FU_BELL_SHAKE m/s, its way drawn from the Round's seeded generator.
+## Then it rests GOLF_FU_BELL_COOLDOWN s.
+const GOLF_FU_BELL_SOLID := 1.3
+const GOLF_FU_BELL_POST := 0.25
+const GOLF_FU_BELL_POSTS := 2.3
+const GOLF_FU_BELL_KNOCK := 5.0
+const GOLF_FU_BELL_REST := 0.3
+const GOLF_FU_BELL_RADIUS := 10.0
+const GOLF_FU_BELL_SHAKE := 4.0
+const GOLF_FU_BELL_COOLDOWN := 4.0
+## Fighters higher than this (m) fly past the bell without ringing it.
+const GOLF_FU_BELL_TOP := 2.0
+# (water wheels)
+## Bamboo water wheels (GolfFuWaterWheels, hole data "water_wheels"): a paddle
+## is down in the gate GOLF_FU_WHEEL_DOWN s of every GOLF_FU_WHEEL_CYCLE s (a
+## pure function of the clock, offset by the wheel's phase), a solid strip
+## across the gate GOLF_FU_WHEEL_HALF m either side of the wheel's line. It
+## bats balls on (or back) at GOLF_FU_WHEEL_BAT m/s or their own pace, and
+## strikes fighters (knock GOLF_FU_WHEEL_KNOCK m/s, drain _DRAIN).
+const GOLF_FU_WHEEL_CYCLE := 1.4
+const GOLF_FU_WHEEL_DOWN := 0.5
+const GOLF_FU_WHEEL_HALF := 0.3
+const GOLF_FU_WHEEL_TOP := 1.5
+const GOLF_FU_WHEEL_BAT := 7.0
+const GOLF_FU_WHEEL_KNOCK := 7.0
+const GOLF_FU_WHEEL_DRAIN := 15.0
+const GOLF_FU_WHEEL_RADIUS := 2.7  ## the wheel drawn (client), m
+## A ball higher than this (m) is not batted by a paddle coming down.
+const GOLF_FU_WHEEL_BALL_TOP := 1.0
+# (abacus)
+## The giant abacus (GolfFuAbacus, hole data "abacus"): rods across the path,
+## each with beads (discs GOLF_FU_BEAD_TOP m tall) that slide only along it.
+## A strike (Swing, Combo hit, Shockwave, a projectile at GOLF_FU_BEAD_STRIKE
+## m/s; a fighter knocked into one at its own pace, past GOLF_FU_BEAD_KNOCK_MIN
+## m/s) sets a bead's speed to the strike's along-rod part times
+## GOLF_FU_BEAD_SHOVE, up to GOLF_FU_BEAD_MAX; a ball nudges it at
+## GOLF_FU_BEAD_NUDGE times its speed into it. Beads slow at
+## GOLF_FU_BEAD_FRICTION m/s2, knock each other (equal masses, elastic) and
+## stop at the rod's ends. A clack sounds past GOLF_FU_BEAD_CLACK m/s.
+const GOLF_FU_BEAD_STRIKE := 10.0
+const GOLF_FU_BEAD_SHOVE := 0.8
+const GOLF_FU_BEAD_MAX := 8.0
+const GOLF_FU_BEAD_NUDGE := 0.3
+const GOLF_FU_BEAD_FRICTION := 3.0
+const GOLF_FU_BEAD_KNOCK_MIN := 2.0
+const GOLF_FU_BEAD_TOP := 1.5
+const GOLF_FU_BEAD_CLACK := 0.3
+## A projectile that stops within a bead's radius plus this (m) shoves it.
+const GOLF_FU_BEAD_PROJECTILE_ROOM := 0.5
+## Bots: a shot that would reach a shut rod within GOLF_FU_ABACUS_BOT_LOOK m
+## is played to stop GOLF_FU_ABACUS_BOT_SHORT m short of it.
+const GOLF_FU_ABACUS_BOT_LOOK := 70.0
+const GOLF_FU_ABACUS_BOT_SHORT := 4.0
+# (taiko drums)
+## A thrown fighter whose flat speed differs from the throw's by more than this (m/s) was struck: on its own.
+const GOLF_FU_DRUM_STRUCK := 0.5
+## Taiko drums (GolfFuTaikoDrums, hole data "taiko_drums"): a ball rolling
+## onto a skin faster than GOLF_FU_DRUM_MIN m/s pops GOLF_FU_DRUM_POP m/s up,
+## its pace turned along the drum's throw line (flying over rails and the
+## void until it lands). A fighter stepping onto a plain drum bounces
+## GOLF_FU_DRUM_BOUNCE m/s up, once. A beat drum BOOMs every GOLF_FU_DRUM_BEAT
+## s of the clock (the drummer raises the sticks GOLF_FU_DRUM_TELEGRAPH s
+## before: only seen) and throws every fighter on its skin onto its target in
+## a fixed GOLF_FU_DRUM_THROW_TIME s arc. Bots step onto a beat drum to ride
+## it only when the BOOM is due within GOLF_FU_DRUM_BOT_LEAD s.
+const GOLF_FU_DRUM_POP := 16.0
+const GOLF_FU_DRUM_MIN := 3.0
+const GOLF_FU_DRUM_BOUNCE := 5.0
+const GOLF_FU_DRUM_BEAT := 5.0
+const GOLF_FU_DRUM_TELEGRAPH := 0.8
+const GOLF_FU_DRUM_THROW_TIME := 1.0
+const GOLF_FU_DRUM_BOT_LEAD := 2.0
 const GOLF_FU_BLOCK_B_END := 0  ## (marks the end of builder B's block)
 # Builder C (moving floor): GOLF_FU_<FAMILY>_... below.
 ## Wind dragon (gimmicks/winds.gd): every GOLF_FU_WIND_CYCLE s it inhales
@@ -668,12 +851,11 @@ const GOLF_FU_TEST_COURSES := {
 			"sand": [Rect2(46.0, -3.0, 8.0, 2.0)], "mounds": [Vector4(30.0, 3.0, 2.0, 0.4)],
 			"lost": [Vector3(86.0, 3.5, 1.6)]}},
 	# Bamboo Bend rebuilt to docs/golf-fu-course.md (tools/golf_fu_sketch.py's
-	# numbers) with today's obstacles only: a lazy S with a 0.6 m hump, the
-	# 13 m tee lawn tapering to 9 m, the quiet lane behind the bamboo row
-	# ending in sand, a Slider standing in for wooden dummy A, the 6 m walled
-	# gauntlet with three Sliders in a travelling wave (stand-ins for the
-	# dummies) and a Riser by the cup for dummy B. It replaces bamboo_bend
-	# once the gimmicks are built.
+	# numbers): a lazy S with a 0.6 m hump, the 13 m tee lawn tapering to 9 m,
+	# the quiet lane behind the bamboo row ending in sand, wooden dummy A off
+	# centre mid-fairway, the 6 m walled gauntlet of three dummies turning in
+	# step (GolfFuMookJongs) and dummy B sweeping over the cup. It replaces
+	# bamboo_bend once the rest of its gimmicks (lacquer, the ski-jump) are in.
 	"new_bamboo_bend": {"title": "Bamboo Bend (new, test)",
 		"path": [Vector2(-72, -12), Vector2(-64, -12), Vector2(-44, -12), Vector2(-26, -12), Vector2(-4, 8),
 			Vector2(16, 8), Vector2(30, 8), Vector2(48, -10), Vector2(66, -10)],
@@ -684,11 +866,11 @@ const GOLF_FU_TEST_COURSES := {
 		"walls": [[88.5, 101.5, 0.0, "bamboo"]],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(146, 0),
 			"bumpers": [Vector3(12, -2.5, 1.0), Vector3(17, -2.5, 1.0), Vector3(22, -2.5, 1.0), Vector3(131, 2.2, 1.1)],
-			"sand": [Rect2(27, -4.6, 8, 2.6), Rect2(118, -2.9, 7, 1.9)],
-			"sliders": [[Vector2(60, -1.5), Vector2(60, 1.6), 0.9, 4.0, 0.0],
-				[Vector2(91, -1.2), Vector2(91, 1.2), 0.9, 4.0, 0.0], [Vector2(95, 1.2), Vector2(95, -1.2), 0.9, 4.0, 3.3],
-				[Vector2(99, -1.2), Vector2(99, 1.2), 0.9, 4.0, 2.6]],
-			"risers": [Vector4(141, -2.2, 1.0, 0.0)]}},
+			"sand": [Rect2(27, -4.6, 8, 2.6), Rect2(118, -2.9, 7, 1.9)]},
+		# The polished lane from the pace mark through the gauntlet (GolfFuLacquer).
+		"lacquer": [[78.0, 101.5]],
+		"mook_jongs": [[60.0, 1.0, 2.3, 1], [91.0, 0.0, 2.3, 1, 0], [95.0, 0.0, 2.3, -1, 0], [99.0, 0.0, 2.3, 1, 0],
+			[146.0, -1.8, 2.3, -1]]},
 }
 
 

@@ -338,7 +338,7 @@ func test_a_hedge_holds_a_fighter_however_hard_it_is_knocked() -> void:
 	t.done()
 
 
-## A Smash always kills, walls or not: Smashed straight at the Hedge or
+## A Smash always rings out, walls or not: Smashed straight at the Hedge or
 ## slanting along it, however weakly, the fighter flies over it and is rung
 ## out within a couple of seconds, then comes back on the Leg it was Smashed
 ## on (Hazard.smash_flies_through).

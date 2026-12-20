@@ -52,6 +52,13 @@ const GOLF_FU_ARRIVE := 0.35
 ## some animals' softest Swing is harder), a bot taps the ball on instead
 ## (its Combo's first hit), a short roll at a time.
 const GOLF_FU_MIN_SWING := Rules.GOLF_FU_BOT_MIN_SWING
+## A winding hole's sight ending this near the cup (m) is played at the cup.
+const GOLF_FU_CUP_SNAP := 3.5
+## A timed shot put off is called off if its ball moves this far (m) meanwhile.
+const GOLF_FU_DEFER_MOVED := 0.3
+## On a skid (GolfFu.grip), a bot walking where it could not stop before
+## the edge (its stopping distance plus this many m) walks back instead.
+const GOLF_FU_BRAKE_ROOM := 0.4
 ## The least ball drag (per s) a Golf-Fu bot reckons a shot's roll with.
 const GOLF_FU_DRAG_MIN := 0.5
 ## A family's aim this far (rad) inside the edge of a bot's Swing arc counts
@@ -98,6 +105,9 @@ const GOLF_FU_SOLID_ROOM := 0.25
 const GOLF_FU_STUCK_TIME := 12.0
 const GOLF_FU_STUCK_GAIN := 1.0
 const GOLF_FU_STUCK_NEAR := 6.0
+## Kept further from its resting ball (walking round a striker's sweep for
+## ever), the time counts this much.
+const GOLF_FU_STUCK_FAR_RATE := 0.4
 const GOLF_FU_STUCK_TURN := 0.5
 const GOLF_FU_RESCUE_LEAD := 6.0
 ## Walking, a bot that has not got GOLF_FU_UNSTICK_MOVE m anywhere in
@@ -170,6 +180,8 @@ var _golf_fight := 0
 ## will then hold Swing for (_golf_press's `lead`).
 var _golf_defer := 0
 var _golf_pending := 0
+## Golf-Fu: where its ball rested when a timed shot was put off.
+var _golf_defer_ball := Vector2.ZERO
 ## Golf-Fu: the course clock before which it starts no fight (Rules.GOLF_FU_BOT_FIGHT_REST).
 var _golf_fight_after := 0.0
 ## Golf-Fu's winding holes: the hole and ball spot the last aim was worked
@@ -206,6 +218,8 @@ var _golf_detour_turn := 1.0
 ## themselves (in), for a fight on the way.
 var _golf_rivals: Array = []
 var _golf_rival_fighters: Array = []
+## Golf-Fu: the last shot a family held asked the bot to wait standing still.
+var _golf_hold_still := false
 ## Against the Giant AI: what it plans for each shot coming at it (shot serial
 ## -> true to Parry it, false to get out of the way), decided once a shot.
 var _shot_plans: Dictionary = {}
@@ -611,7 +625,8 @@ func think_in_sim(sim: RoundSim, id: int) -> InputFrame:
 			var o: Fighter = sim.fighters[other]
 			if other != id and o.is_in():
 				_golf_rivals.append(Vector2(o.pos.x, o.pos.z))
-				_golf_rival_fighters.append(o)
+				if not sim.is_ally(me, o):
+					_golf_rival_fighters.append(o)  # teammates never strike each other
 		_golf_fu(me, sim.hazard as GolfFu, f)
 		return f
 	if sim.hazard is GongGolf:
@@ -3011,7 +3026,10 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 	var new_hole := course.arena_id != _golf_aim_hole or course.clock < _golf_clock
 	_golf_clock = course.clock
 	var fresh := new_hole or (resting and ball != _golf_aim_from)
-	_golf_watch(course, ball, resting and at.distance_to(ball) < GOLF_FU_STUCK_NEAR, fresh, new_hole)
+	var stalled := 0.0  # how fast this tick counts toward a stall
+	if resting:
+		stalled = 1.0 if at.distance_to(ball) < GOLF_FU_STUCK_NEAR else GOLF_FU_STUCK_FAR_RATE
+	_golf_watch(course, ball, stalled, fresh, new_hole)
 	if fresh:
 		_golf_said_aim = Vector2.ZERO
 		_golf_aim_from = ball
@@ -3031,6 +3049,10 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 		if fresh:
 			_golf_aim = _golf_sight(course, ball)
 		goal = _golf_aim
+		# A sight that ends by the cup is the cup, wherever it is now (a cup
+		# that moves along its groove).
+		if goal.distance_to(cup) < GOLF_FU_CUP_SNAP:
+			goal = cup
 	else:
 		# The route's next waypoint, or a later one (the cup last) if the ball
 		# rolls there straight without running into anything solid.
@@ -3040,13 +3062,28 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 				ahead.append(waypoint)
 		ahead.append(cup)
 		goal = ahead[0]
+		# Never past a waypoint a family plays elsewhere (bot_target: a lane
+		# through the beads, a spot beside a sweep).
+		var last := ahead.size() - 1
+		for k in ahead.size():
+			if course.bot_target(ball, ahead[k]) != ahead[k]:
+				last = k
+				break
 		var solids := _golf_solids_soon(course)
 		var far := Rules.GOLF_FU_BOT_SIGHT * float(_golf_level()["sight"])
-		for k in range(ahead.size() - 1, 0, -1):
+		for k in range(last, 0, -1):
 			var p: Vector2 = ahead[k]
 			if ball.distance_to(p) <= far and not _golf_line_hits_solid(solids, ball, p, Rules.GONG_BALL_RADIUS + GOLF_FU_LINE_ROOM):
 				goal = p
 				break
+	# A family may send the ball elsewhere (beside a striker's sweep); a spot it
+	# picks near the cup is putted to like the cup (a measured putt).
+	var putt_at := cup
+	if resting:
+		var moved := course.bot_target(ball, goal)
+		if moved != goal and moved.distance_to(cup) < GOLF_FU_GREEN:
+			putt_at = moved
+		goal = moved
 	if _golf_stuck == 2:
 		_golf_rescue(me, course, own_ball, goal, resting, f)
 		return
@@ -3091,7 +3128,7 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 		if stand != Vector2.ZERO:
 			shot = turned
 			banked = true
-	if _golf_stuck == 1 and not (goal == cup and ball.distance_to(cup) < GOLF_FU_GREEN):
+	if _golf_stuck == 1 and not (goal == putt_at and ball.distance_to(putt_at) < GOLF_FU_GREEN):
 		# The first fresh plan: the final line (a bank's too) turned a little
 		# (not a putt at the cup).
 		shot = shot.rotated(_golf_turn)
@@ -3110,26 +3147,37 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 	var off_line := absf(shot.angle_to(to_ball))
 	var aligned := off_line < half_arc - 0.04
 	var close_in := false  # a tap is the putt, but the bot must line up straight behind first (GOLF_FU_TAP_STAND)
+	var still := false  # a family holds this shot and has the bot wait standing still
 	if aligned and to_ball.length() < me.stat("reach") + Rules.GONG_BALL_RADIUS - 0.12 and resting:
 		var putting := false
 		var gentle := -1.0  # on the green: the charge for a measured putt
 		var tap: Dictionary = Rules.combo_hit(me.animal, 1)
 		var tapping := false
-		if goal == cup and not banked and ball.distance_to(cup) < GOLF_FU_GREEN:
-			gentle = _golf_gentle(me, ball.distance_to(cup))
+		# On the green: near the cup, or nearer than this bot's softest Swing
+		# can stop at it (the mouse's is hard: the projectile's window is wide).
+		var to_cup := ball.distance_to(putt_at)
+		if goal == putt_at and not banked and (to_cup < GOLF_FU_GREEN or _golf_swing_too_fast(me, course, ball, to_cup)):
+			gentle = _golf_gentle(me, ball.distance_to(putt_at))
 			# Softer than any Swing (which would run past the cup too fast to
 			# drop): a tap (its first Combo hit). It drops the ball if it gets
 			# there, and else leaves it nearer for the next. A tap sends the
 			# ball straight away from the bot.
 			tapping = gentle < _golf_swing_charge(me, GOLF_FU_MIN_SWING) and not tap.is_empty() \
-				and _golf_swing_too_fast(me, course, ball, ball.distance_to(cup))
+				and _golf_swing_too_fast(me, course, ball, ball.distance_to(putt_at))
 		if tapping and me.combo_window <= 0.0:
 			if off_line < GOLF_FU_TAP_LINE and to_ball.length() < float(tap["range"]) + Rules.GONG_BALL_RADIUS - 0.05:
 				putting = true
 			elif _golf_spot_free(course, ball - shot * GOLF_FU_TAP_STAND, radius, room):
 				close_in = true
-		if not close_in and _golf_shot(me, course, ball, shot, 0.0 if putting else _golf_power(me, course, own_ball, goal, gentle), f):
-			return
+		if not close_in:
+			if _golf_shot(me, course, ball, shot, 0.0 if putting else _golf_power(me, course, own_ball, goal, gentle), f):
+				return
+			still = _golf_hold_still
+	# A Swing a family asks for where the bot stands (a gong, a bead).
+	var swing := course.bot_swing(me.id, at)
+	if not swing.is_empty() and me.state == Fighter.State.NORMAL:
+		_golf_press(me, swing["aim"], float(swing.get("charge", 0.0)), f)
+		return
 	var behind := ball - shot * GOLF_FU_TAP_STAND if close_in else ball + stand * GOLF_FU_STAND
 	if to_ball.dot(-stand) < 0.1 and to_ball.length() < 2.8 and not close_in:
 		var across := Vector2(-stand.y, stand.x)
@@ -3140,6 +3188,8 @@ func _golf_fu(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 		behind = behind.clamp(-room, room)
 		f.move = _golf_round_solids(course, at, behind, radius, at.direction_to(behind))
 	f.aim = shot
+	if still and at.distance_to(behind) < GOLF_FU_STAND:
+		f.move = Vector2.ZERO  # (shuffling in place looks stuck: the unstick Dodge)
 	_golf_unstick(me, course, f)
 
 
@@ -3203,7 +3253,9 @@ func _golf_unstick(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 		return
 	if course.clock - _golf_walk_since > GOLF_FU_UNSTICK_TIME:
 		f.sprint = true
-		if me.dodge_cooldown <= 0.0:
+		# (never a Dodge off the edge: a bot dithering by its ball at the side)
+		var lands := at + f.move.normalized() * Rules.DODGE_SPEED * Rules.DODGE_TIME
+		if me.dodge_cooldown <= 0.0 and course.on_floor(lands, 0.0, me.stat("radius")):
 			f.dodge = true
 			_golf_walk_since = course.clock
 
@@ -3224,6 +3276,7 @@ func _golf_shot(me: Fighter, course: GolfFu, ball: Vector2, aim: Vector2, charge
 		# wait that never ends in a better rest spot still adds up between
 		# its tries (a door that times the shot wrong every time).
 		_golf_idle = maxf(0.0, _golf_idle - Rules.DT)
+		_golf_hold_still = bool(say.get("still", false))
 		return false
 	var said: Vector2 = say.get("aim", aim)
 	var to_ball := ball - Vector2(me.pos.x, me.pos.z)
@@ -3247,6 +3300,7 @@ func _golf_shot(me: Fighter, course: GolfFu, ball: Vector2, aim: Vector2, charge
 		# A Swing stays a Swing (a tap goes straight away from the bot, not
 		# along a family's aim): as soft as it gets, at the least.
 		charge = _golf_swing_charge(me, maxf(charge, GOLF_FU_MIN_SWING))
+	_golf_defer_ball = ball
 	_golf_press(me, said, charge, f, 0, lead if bool(say.get("timed", false)) else -1.0)
 	return true
 
@@ -3292,6 +3346,9 @@ func _golf_start(ticks: int, f: InputFrame) -> void:
 ## it charges it edges in on the ball, or follows the rival it swings at.
 ## Knocked out of it, it gives the Swing up.
 func _golf_swinging(me: Fighter, ball: Vector2, at: Vector2, f: InputFrame) -> bool:
+	if _golf_defer > 0 and (me.state != Fighter.State.NORMAL or ball.distance_to(_golf_defer_ball) > GOLF_FU_DEFER_MOVED):
+		_golf_defer = 0  # knocked about, or its ball moved: the timed shot is off
+		return false
 	if _golf_defer > 0:
 		# Waiting to press, so a timed shot leaves when its family reckoned. A
 		# tap (it sends the ball straight away from the bot) faces the ball,
@@ -3459,10 +3516,11 @@ func _golf_rescue(me: Fighter, course: GolfFu, own_ball: GongBall, goal: Vector2
 
 ## Golf-Fu's no-progress watchdog, every tick: a new hole starts afresh; a
 ## ball come to rest nearer the cup (along the path) clears it; once it has
-## rested GOLF_FU_STUCK_TIME s without, the bot beside it (`idle`), the bot moves on to its next plan
+## rested GOLF_FU_STUCK_TIME s without (counted at the rate `idle`: 1 beside it,
+## GOLF_FU_STUCK_FAR_RATE kept from it, 0 while it rolls), the bot moves on to its next plan
 ## (_golf_stuck: 1, then 2, then 1 again...), with a seeded turn of the line
 ## for plan 1, drawn again at each new rest spot.
-func _golf_watch(course: GolfFu, ball: Vector2, idle: bool, fresh: bool, new_hole: bool) -> void:
+func _golf_watch(course: GolfFu, ball: Vector2, idle: float, fresh: bool, new_hole: bool) -> void:
 	if new_hole:
 		_golf_hold = 0
 		_golf_cool = 0
@@ -3481,8 +3539,7 @@ func _golf_watch(course: GolfFu, ball: Vector2, idle: bool, fresh: bool, new_hol
 			_golf_idle = 0.0
 			_golf_stuck = 0
 			_golf_turn = 0.0
-	if idle:
-		_golf_idle += Rules.DT
+	_golf_idle += Rules.DT * idle
 	if _golf_idle > GOLF_FU_STUCK_TIME:
 		_golf_stuck = 2 if _golf_stuck == 1 else 1
 		_golf_idle = 0.0
@@ -3536,6 +3593,9 @@ static func _golf_in_solid(solids: Array, spot: Vector2, radius: float) -> bool:
 ## anything solid in the way. A spot on a floor piece (a ball resting on a
 ## Bridge) is reached along the piece, from its end on this side.
 func _golf_fu_walk(me: Fighter, course: GolfFu, at: Vector2, to: Vector2) -> Vector2:
+	var brake := _golf_brake(me, course, at)
+	if brake != Vector2.ZERO:
+		return brake
 	var spec := course.layout()
 	var room := me.stat("radius") + GOLF_FU_RAIL_ROOM
 	var walk_room := me.stat("radius") + 0.2
@@ -3928,3 +3988,15 @@ func _bound_sensible(me: Fighter, to: Vector2, arena_radius: float, hazard: Haza
 func _projectile_margin(me: Fighter) -> float:
 	var time := me.stat("charge_time")
 	return (Rules.PROJECTILE_WINDOW + Rules.DT) / time if time > 0.0 else 0.1
+
+
+## Golf-Fu, on a skid (a grip that follows the stick only so fast): the way
+## to walk to stop before the floor's edge, if the bot's slide would carry it
+## off (ZERO: no need).
+func _golf_brake(me: Fighter, course: GolfFu, at: Vector2) -> Vector2:
+	var g := course.grip(me.id, me.pos)
+	var v := Vector2(me.vel.x, me.vel.z)
+	if g <= 0.0 or v.length() < 0.5:
+		return Vector2.ZERO
+	var stop := at + v.normalized() * (v.length_squared() / (2.0 * g) + GOLF_FU_BRAKE_ROOM)
+	return Vector2.ZERO if course.on_floor(stop, 0.0) else -v.normalized()

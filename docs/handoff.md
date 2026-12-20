@@ -69,7 +69,7 @@ The plan: nine winding minigolf holes (130-300 m each) built around gimmicks. Sp
 - no chip shots (kicker ramps instead)
 - strokes don't count; no time limit
 - a Ring-out returns you where you fell
-- a Smash always kills (2026-12-20): a Smashed fighter flies over Golf-Fu's walls and is rung out (`Hazard.smash_flies_through`); the old `keeps_smashed` hook is gone. The paused branches above may still override `keeps_smashed` in their gimmick families: drop those overrides when merging main.
+- a Smash always rings out (2026-12-20): a Smashed fighter flies over Golf-Fu's walls and is rung out (`Hazard.smash_flies_through`); the old `keeps_smashed` hook is gone. The paused branches above may still override `keeps_smashed` in their gimmick families: drop those overrides when merging main.
 
 **Working rules for this project:** helpers never open game windows on the user's screen (headless, or off-screen with `--position 4000,4000 --resolution 640x360`); a fresh Fable review of every piece before merging; the rules-reviewer before committing.
 
@@ -89,4 +89,12 @@ Paste this into Claude Code on the new computer:
 
 > Set my user settings in ~/.claude/settings.json: model "opus", worktree baseRef "fresh", autoCompactEnabled true, tui "fullscreen", theme "auto", inputNeededNotifEnabled true, syncClaudeAiSkills false, syncClaudeAiPlugins false, disableClaudeAiConnectors true.
 
-If your account there has Fable, also set advisorModel "fable" (the stronger reviewer); without it, leave it out. Optional: the Warp terminal plugin (`warp@claude-code-warp`), only if you use Warp. On Windows, if `blender` or `godot` isn't found, tell Claude where they're installed.
+If your account there has Fable, also set advisorModel "fable" (the stronger reviewer); without it, leave it out. Effort: this computer runs at medium with Fable reviewing; on an account without Fable, use high effort (`/model` or `/config`) to make up for it. Optional: the Warp terminal plugin (`warp@claude-code-warp`), only if you use Warp. On Windows, if `blender` or `godot` isn't found, tell Claude where they're installed.
+
+## Working without Fable (personal account)
+If Fable isn't available, a Fable review can't run. Do this instead:
+- **Review each big piece twice, independently:** a fresh Opus reviewer that gets only the worktree, the diff and before/after screenshots (not the coordinator's verdict), plus `/code-review high`. The rules-reviewer still runs before committing, as always.
+- **Always run the determinism test (`tests/net/test_rollback.gd`) and `tests/smoke.sh` on every big piece** (Boss, Fighter, Arena, mode, networking), even when they'd otherwise be skipped.
+- **Each confirmed review bug gets a test** so it can't come back.
+- **Mind usage limits:** at most one or two helpers at a time; split big features into chunks that finish and get reviewed within one session.
+- The user still plays each big piece before it goes into `main`.

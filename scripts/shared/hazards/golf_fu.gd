@@ -451,20 +451,37 @@ func bot_goal(id: int, at: Vector2, to: Vector2) -> Vector2:
 
 
 ## The families' say on bot `id`'s shot (GolfFuGimmick.bot_shot): {"wait":
-## true} if any holds it, else the first "aim", "charge" and "speed" given, and
-## "timed" if any timed it (Rules.golf_fu_bot_lead).
+## true} (with its "still", if it asks the bot to stand still) if any holds
+## it, else the first "aim", "charge" and "speed" given, and "timed" if any
+## timed it (Rules.golf_fu_bot_lead).
 func bot_shot(id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary:
 	var out := {}
 	for g: GolfFuGimmick in gimmicks:
 		var say := g.bot_shot(self, id, ball, aim, charge)
 		if bool(say.get("wait", false)):
-			return {"wait": true}
+			return {"wait": true, "still": bool(say.get("still", false))}
 		for k: String in ["aim", "charge", "speed"]:
 			if say.has(k) and not out.has(k):
 				out[k] = say[k]
 		if bool(say.get("timed", false)):
 			out["timed"] = true
 	return out
+
+
+## Where bot plays its ball at `ball` to instead of `goal` (every family in turn).
+func bot_target(ball: Vector2, goal: Vector2) -> Vector2:
+	for g: GolfFuGimmick in gimmicks:
+		goal = g.bot_target(self, ball, goal)
+	return goal
+
+
+## A Swing bot `id` at `at` should make now at something not its ball ({}: none).
+func bot_swing(id: int, at: Vector2) -> Dictionary:
+	for g: GolfFuGimmick in gimmicks:
+		var say := g.bot_swing(self, id, at)
+		if not say.is_empty():
+			return say
+	return {}
 
 
 # --- Solids and gimmick families ------------------------------------------------
@@ -904,6 +921,11 @@ var _sanctioned: Dictionary = {}
 ## distance along the path without being rung out.
 func sanction_flight(id: int) -> void:
 	_sanctioned[id] = true
+
+
+## Ends fighter id's sanctioned flight early (struck in the air: it is on its own).
+func unsanction_flight(id: int) -> void:
+	_sanctioned.erase(id)
 
 
 ## Fighter f, having left the floor, has come down on it at `at`: on a winding

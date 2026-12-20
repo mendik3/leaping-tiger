@@ -148,7 +148,7 @@ func test_bots_wait_for_a_door() -> void:
 
 
 ## Smashed hard at the shut ring from inside, the fighter does not stay in:
-## it flies over the wall and is rung out (a Smash always kills).
+## it flies over the wall and is rung out (a Smash always rings out).
 func test_a_smash_into_the_shut_ring_rings_out() -> void:
 	var s := GolfFuTestKit.round_on(HOLE, ["elephant", "tiger"])
 	var ring := _ring()
