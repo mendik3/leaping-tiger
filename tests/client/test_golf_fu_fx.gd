@@ -209,8 +209,8 @@ func _process(_delta: float) -> bool:
 		_dragon.jaws(0.0)
 		_dragon.vent(1, 0.0)
 		_dragon.vent(2, 0.0)
-		_check(absf((_mook._smears[0].get_instance_shader_parameter("strength") as float)) > 0.5,
-			"the dummy's smears show at 1.57 rad/s")
+		_check(_mook.head_strength(0) > 0.5,
+			"the dummy's trails show at 1.57 rad/s")
 		# Arms up: the smears fade.
 		for k in 3:
 			(_mook_prop.get_node("arms/arm_%d" % k) as Node3D).rotation.x = GolfFuProps.MOOK_ARM_UP
@@ -220,7 +220,7 @@ func _process(_delta: float) -> bool:
 		_check(_runner._target == null, "a freed Front-runner ends its lantern")
 		_check(not _lantern_prop.visible, "the lantern prop is hidden when its runner goes")
 		_runner.runner(null)
-		_check((_mook._smears[0].get_instance_shader_parameter("strength") as float) < 0.01, "arms up hide the smears")
+		_check(_mook.head_strength(0) < 0.01, "arms up hide the trails")
 		# A trail whose ball is freed, and one whose ball is put back far away.
 		_strip.speed_trail(_ball, 2.0)
 		_strip.speed_trail(_ball2, 2.0)
