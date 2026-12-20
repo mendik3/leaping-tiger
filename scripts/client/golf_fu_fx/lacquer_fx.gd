@@ -1,6 +1,6 @@
 class_name LacquerFx
 extends GolfFuFx
-## Lacquer's shine (client only, look only): over the glossy red floor the
+## Lacquer's shine (client only, look only): over the ice floor the
 ## view draws, soft highlights slide across in broad diagonal sheens with
 ## crisp glints along them, so it reads as slick from the match camera; a
 ## ball or fighter skidding on it leaves a brief white streak and a glint.

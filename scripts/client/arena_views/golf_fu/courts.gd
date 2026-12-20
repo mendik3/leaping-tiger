@@ -46,16 +46,18 @@ func update(_family: GolfFuGimmick, _course: GolfFu, fight_time: float, delta: f
 	_tick -= delta
 	for i in _fx.size():
 		var ring: Dictionary = rings[i]
+		var c: Vector2 = ring["centre"]
+		var heard: Array = [Vector3(c.x, height(c), c.y)]
 		_fx[i].turn(-GolfFuCourts.ring_angle(ring, fight_time))
 		var nearest := INF
 		for g in 2:
 			var door := GolfFuCourts.door_at_gate(ring, g, fight_time)
 			if door >= 0 and int(_lined[i][g]) < 0:
-				hole_view.call("_play", "golf_fu_court_door", -7.0, 1.0 if door == 0 else 0.85)
+				play_at(heard, "golf_fu_court_door", -7.0, 1.0 if door == 0 else 0.85)
 			_lined[i][g] = door
 			for k in 2:
 				var off := absf(angle_difference(GolfFuCourts.door_angle(ring, k, fight_time), float(ring["gates"][g])))
 				nearest = minf(nearest, off)
 		if nearest < RATCHET_NEAR and nearest > float(ring["door_half"]) and _tick <= 0.0:
-			hole_view.call("_play", "golf_fu_court_ratchet", -16.0, 1.0 + (1.0 - nearest / RATCHET_NEAR) * 0.3)
+			play_at(heard, "golf_fu_court_ratchet", -16.0, 1.0 + (1.0 - nearest / RATCHET_NEAR) * 0.3)
 			_tick = lerpf(0.12, 0.5, nearest / RATCHET_NEAR)

@@ -45,5 +45,5 @@ func update(_family: GolfFuGimmick, _course: GolfFu, fight_time: float, _delta: 
 	var u := inverse_lerp(_a, _b, across) if not is_equal_approx(_a, _b) else 0.5
 	_fx.cup(u)
 	if (u > 0.98 and _last_u <= 0.98) or (u < 0.02 and _last_u >= 0.02):
-		hole_view.call("_play", "golf_fu_cup_track", -12.0, 1.0)
+		play_at([_root.transform * _cup.position if _cup != null else _root.position], "golf_fu_cup_track", -12.0, 1.0)
 	_last_u = u
