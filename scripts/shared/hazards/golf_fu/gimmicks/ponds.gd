@@ -36,7 +36,21 @@ static func pond_at(spec: Dictionary, at: Vector2) -> int:
 	return -1
 
 
+## Fighter id -> animal (GolfFuStrike.note_animals): a bot's putt is judged
+## at the pace its own Swing really gives the ball.
+var animals: Dictionary = {}
+
+
+func setup(_course: GolfFu, _sim: RoundSim) -> void:
+	animals.clear()
+
+
+func leave(id: int) -> void:
+	animals.erase(id)
+
+
 func round_step(course: GolfFu, sim: RoundSim) -> void:
+	GolfFuStrike.note_animals(sim, animals)
 	var spec := course.layout()
 	for id: int in sim.fighters:
 		var f: Fighter = sim.fighters[id]
@@ -75,26 +89,38 @@ func bot_goal(course: GolfFu, _id: int, at: Vector2, to: Vector2) -> Vector2:
 	return at + way * minf(d0, Rules.GOLF_FU_PONDS_BOT_LOOK) if turned else to
 
 
-## Bots (GolfFuGimmick.bot_shot): a putt whose roll (a Fighter's power taken
-## as 1) would run into the water is played softer, down to
-## GOLF_FU_PONDS_BOT_EASE_MAX less charge, to stop short of it; if that does
-## not keep it out, it is played anyway. (Turning the aim off the bot's own
-## line can leave the ball outside its Swing, so it does not.)
-func bot_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary:
+## Bots (GolfFuGimmick.bot_shot): a putt whose roll would run into the
+## water is played softer, down to GOLF_FU_PONDS_BOT_EASE_MAX less charge, to
+## stop short of it; failing that, a tap if a tap stays dry; else it is played
+## anyway. Each charge is judged as the bot's Swing really lets it go
+## (GolfFuStrike.legal_charge: a light's softest Swing is far from soft) at
+## its own power (a power of 1 for a golfer not yet seen). (Turning the aim off
+## the bot's own line can leave the ball outside its Swing, so it does not.)
+func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary:
 	if aim.is_zero_approx() or course.layout().get("pond_waters", []).is_empty():
 		return {}
-	var speed := Rules.GOLF_FU_PONDS_BOT_TAP if charge <= 0.0 \
-		else Rules.PROP_KICK_MIN + charge * (Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN)
+	var animal := String(animals.get(id, ""))
 	var way := aim.normalized()
-	if not wets(course, ball, way, speed):
+	if not wets(course, ball, way, _pace(animal, charge)):
 		return {}
 	var softer := charge - Rules.GOLF_FU_PONDS_BOT_EASE
 	while charge > 0.0 and softer >= charge - Rules.GOLF_FU_PONDS_BOT_EASE_MAX and softer > 0.0:
-		var v := Rules.PROP_KICK_MIN + softer * (Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN)
-		if not wets(course, ball, way, v):
+		if not wets(course, ball, way, _pace(animal, softer)):
 			return {"charge": softer}
 		softer -= Rules.GOLF_FU_PONDS_BOT_EASE
+	if charge > 0.0 and not wets(course, ball, way, _pace(animal, 0.0)):
+		return {"charge": 0.0}
 	return {}
+
+
+## The pace (m/s) a bot's shot at `charge` gives its ball (0: a tap).
+static func _pace(animal: String, charge: float) -> float:
+	if animal.is_empty():
+		return Rules.GOLF_FU_PONDS_BOT_TAP if charge <= 0.0 \
+			else Rules.PROP_KICK_MIN + charge * (Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN)
+	if charge <= 0.0:
+		return GolfFuStrike.shot_speed(animal, 0.0) if Rules.combo_hits(animal) > 0 else Rules.GOLF_FU_PONDS_BOT_TAP
+	return GolfFuStrike.shot_speed(animal, GolfFuStrike.legal_charge(animal, charge))
 
 
 ## Whether a ball rolled from `ball` along `way` at `speed` (the felt's drag,

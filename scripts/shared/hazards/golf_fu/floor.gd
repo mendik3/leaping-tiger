@@ -285,8 +285,21 @@ static func slope(course: GolfFu, spec: Dictionary, at: Vector2) -> Vector2:
 		else:
 			var piece: Dictionary = spec.get("floors", [])[k]
 			var d: Vector2 = piece["dir"]
+			var c := d.orthogonal()
 			var step := Rules.GOLF_FU_PIECE_SLOPE_STEP
-			g += d * (piece_height(course, piece, at + d * step) - piece_height(course, piece, at - d * step)) / (2.0 * step)
+			# Along it, on the piece's side only: at a mouth the band beyond
+			# meets it without a step but at a kink, and the piece's own
+			# height stops at its span. Across it, the piece's own height
+			# (beside it is void).
+			var ahead := at + d * step
+			var behind := at - d * step
+			if piece_under(course, spec, ahead) != k:
+				ahead = at
+			if piece_under(course, spec, behind) != k:
+				behind = at
+			if ahead != behind:
+				g += d * (piece_height(course, piece, ahead) - piece_height(course, piece, behind)) / ahead.distance_to(behind)
+			g += c * (piece_height(course, piece, at + c * step) - piece_height(course, piece, at - c * step)) / (2.0 * step)
 	for ramp: Vector3 in spec.get("slopes", []):
 		if at.x > ramp.x and at.x < ramp.y:
 			g.x += ramp.z / (ramp.y - ramp.x)

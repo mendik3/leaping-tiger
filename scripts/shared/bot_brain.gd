@@ -3171,10 +3171,6 @@ func _golf_shot(me: Fighter, course: GolfFu, ball: Vector2, aim: Vector2, charge
 		_golf_idle = 0.0
 		_golf_swing_held = false
 		_golf_hold_still = bool(say.get("still", false))
-		# Waiting by the ball is not being stuck: no unstick Dodge (off the
-		# floor, at an end of the hole) while it waits.
-		_golf_walk_from = Vector2(me.pos.x, me.pos.z)
-		_golf_walk_since = course.clock
 		return false
 	var to := charge
 	if say.has("charge"):

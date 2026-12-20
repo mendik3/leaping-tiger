@@ -17,7 +17,10 @@ func _winding() -> Array[String]:
 
 
 func test_the_new_holes_wind_and_the_old_ones_do_not() -> void:
-	t.check(str(_winding()) == str(WINDING), "the winding holes are %s" % [_winding()])
+	# The redesigned course's holes (docs/golf-fu-course.md) wind too, with
+	# their own tests; these two are the first winding holes.
+	var winding := _winding()
+	t.check(WINDING.all(func(id: String) -> bool: return winding.has(id)), "the winding holes include %s (%s)" % [WINDING, winding])
 	for id: String in WINDING:
 		var spec: Dictionary = Rules.GOLF_FU_COURSES[id]
 		var shape := GolfFu._shape(spec)
@@ -41,8 +44,9 @@ func test_the_new_holes_wind_and_the_old_ones_do_not() -> void:
 func test_every_course_floor_is_one_smooth_heightfield() -> void:
 	var step := 0.2
 	for id: String in Rules.GOLF_FU_COURSES:
-		var spec: Dictionary = Rules.GOLF_FU_COURSES[id]
 		var course := Hazard.make(id) as GolfFu
+		# The resolved hole: its Bridges and courtyard discs are floor too.
+		var spec: Dictionary = course.layout()
 		var winding := GolfFu.winds(spec)
 		var lo := -Rules.GOLF_FU_HALF
 		var hi := Rules.GOLF_FU_HALF
@@ -131,8 +135,9 @@ func test_legs_of_a_winding_hole_are_out_of_swing_reach() -> void:
 func test_winding_holes_keep_their_furniture_on_the_fairway() -> void:
 	var ball := Rules.GONG_BALL_RADIUS * 2.0
 	for id: String in WINDING:
-		var spec: Dictionary = Rules.GOLF_FU_COURSES[id]
 		var course := Hazard.make(id) as GolfFu
+		# The resolved hole: its Bridges and courtyard discs are floor too.
+		var spec: Dictionary = course.layout()
 		var ok := course.on_floor(spec["tee"], 0.0, 2.0) and course.on_floor(spec["cup"], 0.0, 2.0)
 		for o: Vector3 in spec["bumpers"]:
 			ok = ok and course.on_floor(Vector2(o.x, o.y), 0.0, o.z + ball)
