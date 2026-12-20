@@ -78,7 +78,8 @@ const LOOKS := {
 		"pads": 0.22, "glows": 0.0, "foam": 0.0, "flow": Vector2(0.3, 0.1), "mist_alpha": 0.35,
 		"low": "rock", "low_col": [Color("8a6450"), Color("7a5a48")], "tall": "banner",
 		"tall_col": [Color("b3352a"), Color("d8a040")],
-		"far": Color("c08870"), "near": Color("8a5a4c"), "disc": [Color("fff0c0"), -20.0, 0.35, 0.05]},
+		"far": Color("c08870"), "near": Color("8a5a4c"), "disc": [Color("fff0c0"), -20.0, 0.35, 0.05],
+		"fireworks": 0.6},
 	# A misty mountain monastery at dusk: cedar, incense, violet peaks.
 	"bell_temple": {
 		"sky": {"sky_top": Color("3a3466"), "sky_horizon": Color("e0a08a"), "haze": Color("7a6a8c"),
@@ -132,7 +133,8 @@ const LOOKS := {
 		"mode": 2, "deep": Color("8a78a8"), "shallow": Color("f0d4d4"), "sky_col": Color("ffd8b0"),
 		"ink": Color("5a4a7a"), "glow": Color("ffdc98"), "pad": Color("ffffff"), "accent": Color("ffffff"),
 		"pads": 0.0, "glows": 0.0, "foam": 0.0, "flow": Vector2(0.5, 0.15), "mist_alpha": 0.35,
-		"low": "puff", "low_col": [Color("f6e0e0"), Color("e8c8d4")], "tall": "peak",
+		"low": "puff", "low_col": [Color("f6e0e0"), Color("e8c8d4")], "tall": "none",  # the horizon ring carries its pink peaks
+		
 		"tall_col": [Color("c88aa0"), Color("b07a98")],
 		"far": Color("e0a0b0"), "near": Color("a87090"), "disc": [Color("fff0c0"), -15.0, 0.1, 0.09]},
 }
@@ -310,6 +312,8 @@ func _build_pieces(spec: Dictionary, outline: Array[Vector2]) -> void:
 func _tall_shape(kind: String, rng: RandomNumberGenerator, room: float) -> Array:
 	var grow := 1.0 + clampf(room / 30.0, 0.0, 1.5)
 	match kind:
+		"none":
+			return []
 		"boat":
 			return [0.8, Vector3(1.0, 1.0, 1.0) * rng.randf_range(0.9, 1.3), 0.1]
 		"banner":

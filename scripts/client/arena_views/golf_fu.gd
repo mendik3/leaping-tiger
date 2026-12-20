@@ -857,6 +857,21 @@ func _winding_dressing(middle: Vector2, half: Vector2, water_y: float, trim: Mat
 			"thunder_drums":
 				_floating_lantern(at, glow, trim)
 				_floating_lantern(Vector3(at.x + 2.0, water_y, middle.y + half.y + rng.randf_range(2.5, 5.0)), glow, trim)
+			# Each hole's own along its far side (GolfFuScenery's moods), not bamboo everywhere.
+			"dragon_spine":
+				_basalt_spire(at, rng, trim, glow)
+			"cloud_stair":
+				_cloud(at + Vector3.UP * 1.2, rng)
+				if rng.randf() < 0.4:
+					_pine(at + Vector3.UP * 0.6, rng)
+			"waterfall_run":
+				_mossy_rock(at, rng, trim, 0.0)
+				if rng.randf() < 0.5:
+					_pine(at + Vector3.UP * 0.6, rng)
+			"bell_temple":
+				_pine(at + Vector3.UP * 0.6, rng)
+				if rng.randf() < 0.4:
+					_floating_lantern(Vector3(at.x + 2.0, water_y, middle.y + half.y + rng.randf_range(2.5, 5.0)), glow, trim)
 			_:
 				_bamboo_clump(at, rng, trim)
 				if rng.randf() < 0.6:
