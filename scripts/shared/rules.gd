@@ -632,7 +632,6 @@ const GOLF_FU_COURT_DEPTH := 1.4
 const GOLF_FU_COURT_STEP := 0.25  ## m along the path looking for where it crosses the rim
 const GOLF_FU_COURT_WALL := 0.15  ## m: the wall's half-thickness for balls
 const GOLF_FU_COURT_BOUNCE := 0.3  ## of a ball's speed into the wall that comes back (plaster, not a gong)
-const GOLF_FU_COURT_BOT_DELAY := 0.7  ## s a bot reckons a full charge takes before the ball goes (a light's; a medium's is 0.9)
 const GOLF_FU_COURT_BOT_NEAR := 10.0  ## m from the wall within which a bot times its putt
 const GOLF_FU_COURT_BOT_SLACK := 0.2  ## s either side of its reckoning a door must be lined up
 const GOLF_FU_COURT_BOT_LOOK := 30.0  ## m along a putt a bot looks for the wall
@@ -654,13 +653,13 @@ const GOLF_FU_CARRY_SET_GAP := 0.1  ## m between a fighter and the ball it sets 
 ## putted up), and where the stair is steeper than GOLF_FU_STAIRS_TUMBLE_GRADE
 ## a ball tumbles down at GOLF_FU_STAIRS_TUMBLE m/s^2 more (at most
 ## GOLF_FU_STAIRS_TUMBLE_MAX m/s). The monks' chute ("chute" zone) is smooth
-## stone: a ball rolls there at GOLF_FU_CHUTE_DRAG of the felt's drag, so a
+## stone: a ball rolls there at GOLF_FU_STAIRS_CHUTE_DRAG of the felt's drag, so a
 ## putt of about 10 m/s at its foot climbs it and a slower one rolls back.
 const GOLF_FU_STAIRS_STOP_EVENT := 1.0  ## m/s of uphill speed a step edge must stop to clack
 const GOLF_FU_STAIRS_TUMBLE_GRADE := 0.12
 const GOLF_FU_STAIRS_TUMBLE := 3.0
 const GOLF_FU_STAIRS_TUMBLE_MAX := 6.0
-const GOLF_FU_CHUTE_DRAG := 0.25
+const GOLF_FU_STAIRS_CHUTE_DRAG := 0.25
 ## The tide (gimmicks/tide.gd): every GOLF_FU_TIDE_CYCLE s the shallows lie
 ## drained GOLF_FU_TIDE_DRAINED s, flood over GOLF_FU_TIDE_TURN s, stay
 ## flooded GOLF_FU_TIDE_FLOODED s and drain over GOLF_FU_TIDE_TURN s; they
@@ -786,6 +785,27 @@ const GOLF_FU_COURSES := {
 		"sliders": [[Vector2(-17, -5.5), Vector2(-17, 5.5), 0.9, 4.8, 0.0], [Vector2(22, 5.5), Vector2(22, -5.5), 0.9, 4.4, 1.0]],
 		"sand": [Rect2(-1, -1.5, 4, 3.0), Rect2(25, 2, 6, 3.0)],
 		"route": [Vector2(-12, -1), Vector2(8, -1), Vector2(20, -1)]},
+	# Bell Temple (docs/golf-fu-course.md, hole 5): a tee court and a long
+	# first Leg (the quiet lane outside a row of stone lanterns ends at a
+	# Slider), a 3.2 m stair (carry zone; step edges stop a putted ball) with
+	# the monks' chute beside it, the turning courtyard with the temple bell at
+	# its centre, and a high Leg to the green.
+	"bell_temple": {"title": "Bell Temple",
+		"path": [Vector2(-62, 22), Vector2(-54, 22), Vector2(-30, 22), Vector2(14, 22), Vector2(14, 10),
+			Vector2(14, -12), Vector2(14, -30), Vector2(-22, -30), Vector2(-40, -12)],
+		"width": 6.5, "bend": 6.0,
+		"stations": [Vector2(0, 8.0), Vector2(18, 8.0), Vector2(36, 4.5), Vector2(140, 4.5), Vector2(146, 3.2),
+			Vector2(152, 3.2), Vector2(158, 4.5), Vector2(166, 4.5), Vector2(180, 6.0)],
+		"heights": [0.0, 0.0, 0.0, 0.0, 0.0, 3.2, 3.2, 3.2, 3.2],
+		"carry": [[76.0, 108.0, -4.5, 4.5]],
+		"stairs": [[85.5, 108.0, -4.5, 1.6, "steps"], [85.5, 108.0, 2.2, 4.5, "chute"]],
+		"courts": [[124.0, -6.0, 11.0, 0.0, -1.0]],
+		"temple_bells": [[121.0, -3.0]],
+		"along": {"tee": Vector2(4, 0), "cup": Vector2(180, 0),
+			"bumpers": [Vector3(12, 2.5, 1.0), Vector3(18, 2.5, 1.0), Vector3(24, 2.5, 1.0), Vector3(165, 1.8, 1.0)],
+			"sliders": [[Vector2(50, -1.5), Vector2(50, 1.5), 0.9, 4.6, 0.0]],
+			"sand": [Rect2(158, -3.6, 6, 2.4)],
+			"segments": [[Vector2(86.5, 1.9), Vector2(108.0, 1.9), 0.3, "balustrade"]]}},
 	# Waterfall Run (docs/golf-fu-course.md, hole 8): a long meander down the
 	# mountain from 6.5 m to 0. Stream 1 (off the start line, on the outside
 	# of the first bend, clear of walkers cutting its corner) ends in its
@@ -808,30 +828,9 @@ const GOLF_FU_COURSES := {
 		"rocket_strips": [[144.5, 149.0, -2.1, -0.3], [244.0, 248.0, -4.0, -0.8]],
 		"water_wheels": [[103.0, 0.6, 4.4, -1, 0.0], [236.0, 0.6, 4.4, 1, 0.5]],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(271, -0.5),
-			"bumpers": [Vector3(40, 3.4, 1.1)],
+			"bumpers": [Vector3(40, 2.0, 1.1)],
 			"sand": [Rect2(144.5, 0.3, 4.5, 1.8), Rect2(220, -4.0, 8, 2.5)],
 			"mounds": [Vector4(271, -0.5, 3.2, -0.5)]}},
-	# Bell Temple (docs/golf-fu-course.md, hole 5): a tee court and a long
-	# first Leg (the quiet lane outside a row of stone lanterns ends at a
-	# Slider), a 3.2 m stair (carry zone; step edges stop a putted ball) with
-	# the monks' chute beside it, the turning courtyard with the temple bell at
-	# its centre, and a high Leg to the green.
-	"bell_temple": {"title": "Bell Temple",
-		"path": [Vector2(-62, 22), Vector2(-54, 22), Vector2(-30, 22), Vector2(14, 22), Vector2(14, 10),
-			Vector2(14, -12), Vector2(14, -30), Vector2(-22, -30), Vector2(-40, -12)],
-		"width": 6.5, "bend": 6.0,
-		"stations": [Vector2(0, 8.0), Vector2(18, 8.0), Vector2(36, 4.5), Vector2(140, 4.5), Vector2(146, 3.2),
-			Vector2(152, 3.2), Vector2(158, 4.5), Vector2(166, 4.5), Vector2(180, 6.0)],
-		"heights": [0.0, 0.0, 0.0, 0.0, 0.0, 3.2, 3.2, 3.2, 3.2],
-		"carry": [[76.0, 108.0, -4.5, 4.5]],
-		"stairs": [[85.5, 108.0, -4.5, 1.6, "steps"], [85.5, 108.0, 2.2, 4.5, "chute"]],
-		"courts": [[124.0, -6.0, 11.0, 0.0, -1.0]],
-		"temple_bells": [[121.0, -3.0]],
-		"along": {"tee": Vector2(4, 0), "cup": Vector2(180, 0),
-			"bumpers": [Vector3(12, 2.5, 1.0), Vector3(18, 2.5, 1.0), Vector3(24, 2.5, 1.0), Vector3(165, 1.8, 1.0)],
-			"sliders": [[Vector2(50, -1.5), Vector2(50, 1.5), 0.9, 4.6, 0.0]],
-			"sand": [Rect2(158, -3.6, 6, 2.4)],
-			"segments": [[Vector2(86.5, 1.9), Vector2(108.0, 1.9), 0.3, "balustrade"]]}},
 	# A hairpin: out along the near side, up a ramp onto a high U-turn, back
 	# along the far side, down a drop and through a dogleg to a bowl green.
 	"serpent_switchback": {"title": "Serpent Switchback", "tee": Vector2(-26, 8), "cup": Vector2(-25.5, -15),

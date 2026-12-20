@@ -32,7 +32,7 @@ func test_bots_from_the_stair_chute_and_courtyard() -> void:
 	GolfFuHoleChecks.from_spot(t, HOLE, "panda", 96.0, -2.0, limit)  # half way up the stair
 	GolfFuHoleChecks.from_spot(t, HOLE, "mouse", 93.0, 3.4, limit)  # in the chute
 	GolfFuHoleChecks.from_spot(t, HOLE, "tiger", 124.0, -8.0, limit, 3)  # in the courtyard, beside the bell
-	GolfFuHoleChecks.from_spot(t, HOLE, "duck", 132.0, 0.0, limit, 5)  # inside the ring by the exit gate (a ball resting against the wall beside a gate is still a stall: build/REPORT.md)
+	GolfFuHoleChecks.from_spot(t, HOLE, "duck", 132.0, 0.0, limit, 5)  # inside the ring by the exit gate (a ball resting against the wall just beside a gate can still stall a bot: docs/handoff.md)
 	t.done()
 
 
@@ -92,10 +92,13 @@ func test_rollback_with_a_bell_boom() -> void:
 
 
 ## A bot with its ball inside the courtyard by the exit times its putt from
-## the shot's own charge (GolfFuCourts.bot_arrival): every archetype gets its
-## ball out through the door without striking the wall.
+## its own animal and the shot's charge (GolfFuCourts.bot_arrival): every
+## archetype gets its ball out through the door without striking the wall.
+## (From further than GOLF_FU_COURT_BOT_NEAR it rolls up to the gate first.)
 func test_bots_putt_out_through_the_exit_door() -> void:
-	for animal: String in ["mouse", "rabbit", "tiger", "panda", "elephant"]:
+	for case: Array in [["mouse", 132.0], ["rabbit", 132.0], ["tiger", 132.0], ["panda", 132.0], ["elephant", 132.0],
+			["rhino", 132.0], ["kangaroo", 132.0]]:
+		var animal: String = case[0]
 		var s := RoundSim.new()
 		s.setup([{"id": 1, "animal": animal}], HOLE)
 		s.phase = RoundSim.Phase.FIGHT
@@ -103,7 +106,7 @@ func test_bots_putt_out_through_the_exit_door() -> void:
 		var spec := course.layout()
 		var ring: Dictionary = spec["court_rings"][0]
 		var c: Vector2 = ring["centre"]
-		var spot := GolfFuPath.path_point(spec, 132.0, -2.0)
+		var spot := GolfFuPath.path_point(spec, float(case[1]), -2.0)
 		var b := course.ball_for(1)
 		b.pos = Vector3(spot.x, 0, spot.y)
 		b.vel = Vector3.ZERO
@@ -118,5 +121,6 @@ func test_bots_putt_out_through_the_exit_door() -> void:
 			if GolfFuPath.path_coords(spec, Vector2(b.pos.x, b.pos.z)).x > 142.0:
 				out_at = s.fight_time
 				break
-		t.check(out_at < 25.0 and walls == 0, "a lone %s bot putts out of the courtyard (at %.1f s, %d wall hits)" % [animal, out_at, walls])
+		t.check(out_at < 25.0 and walls == 0, "a lone %s bot putts out of the courtyard from s %.0f (at %.1f s, %d wall hits)" % [
+			animal, float(case[1]), out_at, walls])
 	t.done()

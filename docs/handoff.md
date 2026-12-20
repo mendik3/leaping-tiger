@@ -54,7 +54,9 @@ The plan: nine winding minigolf holes (130-300 m each) built around gimmicks. Sp
 **Paused branches on GitHub (each ends with a "WIP (paused)" commit; build/REPORT.md, where saved, has the details):**
 1. `golf-fu/strikers` (builder B): spinning dummies and the three-dummy gauntlet, water-wheels, gong gate, temple bell, abacus, taiko drums. Reviewed twice, with all must-fixes done. Last two asks were in progress: widen the gauntlet's timing slack from about 0.1 s to at least 0.3 s, with a test; fix the lone rabbit bot on `test_mook_jongs` and make the bot tests cover every animal. Then the rules-reviewer, merge to main, and smoke.
 2. `golf-fu/holes-1-bamboo-jade-thunder`: Bamboo Bend, Jade Pavilion and Thunder Drums are laid out with their non-striker gimmicks, with hole tests. It had merged the strikers and was working on slow bots at the abacus (worse on lacquer). The user played Jade Pavilion, Bamboo Bend and Thunder Drums once; no feedback yet.
-3. `golf-fu/holes-2-lantern-bell-waterfall`: Lantern Banks, Bell Temple and Waterfall Run geometry and non-striker gimmicks (plus a stairs family), in progress.
+3. `golf-fu/holes-2-lantern-bell-waterfall`: Lantern Banks, Bell Temple and Waterfall Run are built (16 m tees, wide and narrow stretches), merged with main and the strikers, with hole tests, rollback runs and screenshots; it needs a Fable review and the user's play.
+   - Known: a ball resting against the courtyard's inside wall just beside a gate can still stall a bot.
+   - Known: bots' pachinko-board play and the lone mouse's green play are chaotic; re-run the hole gates after the charged-Swing bot rework.
 4. `golf-fu/holes-3-river-dragon-cloud`: River Festival, Dragon Spine and Cloud Stair, early. It was writing the hole tests when paused, and they may not pass yet.
 
 **To resume:** finish 1 and merge it. Then each hole branch merges main, finishes its holes (with bots holing out alone for every animal, a 4-bot match finishing, rollback checks, and screenshots), gets a Fable review and the rules-reviewer, and merges. The user plays each batch. Then:

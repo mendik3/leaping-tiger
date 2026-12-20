@@ -3,7 +3,8 @@ extends GolfFuGimmick
 ## The Turning courtyard (docs/golf-fu-course.md), its simplest version: a
 ## fixed round floor (a disc floor piece, GolfFuFloor.disc) with a ring wall
 ## at its rim that turns once per Rules.GOLF_FU_COURT_TURN s, a pure
-## function of the clock (no state). The ring has a gold and a plain door
+## function of the clock (its only state is who plays which animal, for the
+## bots' putt timing). The ring has a gold and a plain door
 ## (GOLF_FU_COURT_DOOR m); the gates are where the path crosses the rim. The
 ## doors are set apart by the gates' angle plus GOLF_FU_COURT_CROSS s of
 ## turn, so whoever comes in by the gold door and walks straight over meets
@@ -15,6 +16,18 @@ extends GolfFuGimmick
 ## path coordinates, the radius, how far into a turn it is at fight time 0
 ## (0..1) and which way it turns (as the view's rotation.y: -1 falling, the
 ## spec's default, or 1). Its look: arena_views/golf_fu/courts.gd.
+
+
+## Fighter id -> animal (GolfFuStrike.note_animals), for the bots' putt timing.
+var animals: Dictionary = {}
+
+
+func setup(_course: GolfFu, _sim: RoundSim) -> void:
+	animals.clear()
+
+
+func round_step(_course: GolfFu, sim: RoundSim) -> void:
+	GolfFuStrike.note_animals(sim, animals)
 
 
 ## test_courts: a Leg into the courtyard, a bend at its middle, a Leg out.
@@ -221,25 +234,23 @@ func bot_goal(course: GolfFu, id: int, at: Vector2, to: Vector2) -> Vector2:
 
 ## Bots putt through a gate from within GOLF_FU_COURT_BOT_NEAR m only when a
 ## door will be lined up with it as the ball gets there (+-GOLF_FU_COURT_BOT_SLACK s).
-## The ball's way there is reckoned from the shot's own charge (a Fighter's
-## power taken as 1; a tap at GOLF_FU_PONDS_BOT_TAP m/s), after
-## GOLF_FU_COURT_BOT_DELAY s of charging per full charge.
-func bot_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary:
-	return {"wait": true} if _hold(course, ball, aim, charge) else {}
+## The ball's way there is reckoned from the bot's own animal and the shot's
+## charge (GolfFuStrike.shot_speed and shot_delay).
+func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary:
+	return {"wait": true} if _hold(course, String(animals.get(id, "tiger")), ball, aim, charge) else {}
 
 
-## Seconds from a bot's press until a ball struck at `charge` has rolled `dist` m
-## (INF if it stops first).
-static func bot_arrival(charge: float, dist: float) -> float:
-	var v0 := Rules.GOLF_FU_PONDS_BOT_TAP if charge <= 0.0 \
-		else Rules.PROP_KICK_MIN + charge * (Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN)
+## Seconds from a bot's press until a ball `animal` strikes at `charge` has
+## rolled `dist` m (INF if it stops first).
+static func bot_arrival(animal: String, charge: float, dist: float) -> float:
+	var v0 := GolfFuStrike.shot_speed(animal, charge)
 	var left := v0 * v0 - 2.0 * Rules.GONG_BALL_FRICTION * dist
 	if left < 0.0:
 		return INF
-	return maxf(charge, 0.0) * Rules.GOLF_FU_COURT_BOT_DELAY + (v0 - sqrt(left)) / Rules.GONG_BALL_FRICTION
+	return GolfFuStrike.shot_delay(animal, charge) + (v0 - sqrt(left)) / Rules.GONG_BALL_FRICTION
 
 
-func _hold(course: GolfFu, ball: Vector2, aim: Vector2, charge: float) -> bool:
+func _hold(course: GolfFu, animal: String, ball: Vector2, aim: Vector2, charge: float) -> bool:
 	for ring: Dictionary in course.layout().get("court_rings", []):
 		var cross := _crossing(ring, ball, ball + aim.normalized() * Rules.GOLF_FU_COURT_BOT_LOOK)
 		if cross == Vector2.INF:
@@ -252,7 +263,7 @@ func _hold(course: GolfFu, ball: Vector2, aim: Vector2, charge: float) -> bool:
 			return false  # too far to time: it rolls up to the gate first
 		# (it meets the wall's face, a ball's radius and the wall's half-thickness short of the rim)
 		var face := ball.distance_to(cross) - Rules.GONG_BALL_RADIUS - Rules.GOLF_FU_COURT_WALL
-		var arrive := bot_arrival(charge, maxf(face, 0.0))
+		var arrive := bot_arrival(animal, charge, maxf(face, 0.0))
 		if arrive == INF:
 			return false  # stops short of the wall: no use waiting
 		var when := course.clock + arrive

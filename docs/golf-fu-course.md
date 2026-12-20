@@ -305,6 +305,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
   - Take the gate if it is open and they can reach the gate line in time (a pure function of the gate tick and the distance).
   - Never strike the gong for others at first.
   - Before each putt across a lantern's wire, predict and wait (see Trap lanterns, Bots). Fall back on the clear lanes: the stream lane past gold. On the bridge there is no clear lane, so a bot that can't find a window within the gate's time walks the ball round.
+- **As built (holes-2 branch):** the tee is 16 m wide, the return Leg narrows to 7 m at s 126-134, and the koi pond behind the cup sits in the green's corner (s 177, across -4.2).
 
 ### 3. Jade Pavilion: 161 m (short hole)
 - **Mood:** a moonlit winter palace. Red-lacquer halls with jade roofs under snow, braziers glowing, frost on the balustrades, lantern light on polished floors.
@@ -375,6 +376,11 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
   - Carry up the stair at first; never the chute.
   - In the courtyard, wait by the exit gate and go when the next door lines up (pure clock).
   - Knock rivals toward the bell when it is between them.
+- **As built (holes-2 branch):**
+  - The tee is 16 m wide, and the high Leg narrows to 6.4 m at s 146-152.
+  - The stair (and the chute, which climbs the full 3.2 m) runs s 85-107 on the straight past the bend, because a ramp inside a bend breaks the ball's slope.
+  - The bell hangs 3.5 m off the courtyard's centre, off the line between the gates.
+  - Courtyard bots time their putts from their own animal's shot speed.
 
 ### 6. River Festival: 219 m
 - **Mood:** lantern-festival night on the river. Dragon boats with drummers, paper lanterns floating, fireworks over a market quay, reflections everywhere.
@@ -440,6 +446,12 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
   - Walk the dry lanes.
   - Aim down the board's middle at a set pace from a set spot (the result is deterministic; tune the spot so it lands in the rocket strip).
   - Strike out of a stream before its pool.
+- **As built (holes-2 branch):**
+  - The tee is 16 m wide, and the last straight is 12 m wide.
+  - Stream 1 runs on the outside of the first bend, where walkers don't cut through its pool.
+  - The board's slots are mirrored (stream 2 runs along the inside of the next bend), with the floor signs to match.
+  - Wheel 2 bats balls on, with stream 3's flow.
+  - Bots try another slant down the board after each Dunk (`GOLF_FU_PEGS_BOT_TURNS`) rather than one set spot.
 
 ### 9. Cloud Stair: 291 m (finale)
 - **Mood:** golden sunset above a sea of clouds. Cranes passing, bronze bells, a red pagoda at the summit, pink peaks far off.

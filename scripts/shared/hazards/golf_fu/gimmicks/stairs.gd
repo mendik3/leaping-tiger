@@ -9,7 +9,7 @@ extends GolfFuGimmick
 ##   down (Rules.GOLF_FU_STAIRS_TUMBLE). Carry it up instead (the carry
 ##   family's zone should cover the stair and the flat just below it, so a
 ##   ball stopped or tumbled there can always be picked up).
-## - A "chute" zone: smooth stone, rolled at Rules.GOLF_FU_CHUTE_DRAG of the
+## - A "chute" zone: smooth stone, rolled at Rules.GOLF_FU_STAIRS_CHUTE_DRAG of the
 ##   felt's drag, so a hard, straight putt climbs it and a short one rolls
 ##   back down. The divider between stair and chute is a wall segment
 ##   ("along": {"segments"}).
@@ -74,4 +74,4 @@ func after_roll(course: GolfFu, sim: RoundSim, _id: int, shot: GongBall) -> void
 
 
 func ball_drag_mult(course: GolfFu, at: Vector2) -> float:
-	return Rules.GOLF_FU_CHUTE_DRAG if kind_at(course.layout(), at) == "chute" else 1.0
+	return Rules.GOLF_FU_STAIRS_CHUTE_DRAG if kind_at(course.layout(), at) == "chute" else 1.0

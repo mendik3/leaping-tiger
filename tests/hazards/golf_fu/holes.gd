@@ -31,6 +31,11 @@ static func shape(t: RuleTests, hole: String, length: float) -> void:
 		var b := course.ball_for(id)
 		all_on = all_on and course.on_floor(Vector2(b.pos.x, b.pos.z), 0.0, Rules.GONG_BALL_RADIUS)
 	t.check(all_on, "%s: all four golfers and their balls start on the tee" % hole)
+	var bumpers_fit := true
+	for b: Vector3 in spec.get("bumpers", []):
+		bumpers_fit = bumpers_fit and GolfFuPath.edge_room(spec, Vector2(b.x, b.y)) >= b.z + 2.0 * Rules.GONG_BALL_RADIUS
+	t.check(bumpers_fit, "%s: a ball fits between every Bumper and the rail" % hole)
+	t.check(GolfFuWalls.hedges_needed(spec).is_empty(), "%s: no Legs close enough to need a Hedge" % hole)
 	var cup := course.cup()
 	t.check(course.on_floor(cup, 0.0, Rules.GOLF_FU_CUP_RADIUS + 0.5) and GolfFuPath.edge_room(spec, cup) > 1.5,
 		"%s: the cup is on the green, clear of the rails" % hole)
