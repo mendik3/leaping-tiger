@@ -188,6 +188,24 @@ func test_front_runner_cannot_sprint() -> void:
 	t.done()
 
 
+func test_front_runner_cannot_dodge() -> void:
+	var course := Hazard.make(HOLE) as GolfFu
+	for leading in [true, false]:
+		var f := Fighter.new()
+		f.set_animal("tiger")
+		f.front_runner = leading
+		f.pos = Vector3(-24, 0, 0)
+		f.step(t.frame(Vector2(1, 0)), Rules.DT, Rules.GOLF_FU_HALF.y, course)
+		var input := t.frame(Vector2(1, 0))
+		input.dodge = true
+		f.step(input, Rules.DT, Rules.GOLF_FU_HALF.y, course)
+		if leading:
+			t.check(f.state != Fighter.State.DODGE, "the Front-runner's Dodge press does nothing")
+		else:
+			t.check(f.state == Fighter.State.DODGE, "the others still Dodge")
+	t.done()
+
+
 func test_every_animal_walks_and_sprints_the_same() -> void:
 	var course := Hazard.make(HOLE) as GolfFu
 	t.check(course.drift(Vector3(-24, 0, 0)) == Vector2.ZERO and course.move_mult(Vector3(-24, 0, 0)) == 1.0,
