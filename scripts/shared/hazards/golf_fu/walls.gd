@@ -76,23 +76,6 @@ static func hold(spec: Dictionary, at: Vector2, radius: float) -> Vector2:
 	return point + out * (w + Rules.GOLF_FU_WALL_DEPTH + radius)
 
 
-## Whether a wall (an edge wall, or a wall segment) stands within `reach` m
-## of this spot (x, z): Hazard.keeps_smashed.
-static func near(spec: Dictionary, at: Vector2, reach: float) -> bool:
-	for wall: Array in spec.get("segments", []):
-		if Geometry2D.get_closest_point_to_segment(at, wall[0], wall[1]).distance_to(at) < float(wall[2]) + reach:
-			return true
-	if not has_walls(spec):
-		return false
-	var near_point := GolfFuPath.path_nearest(spec, at)
-	var s := float(near_point[1])
-	var off := at - (near_point[0] as Vector2)
-	if absf(off.length() - GolfFuPath.width_at(spec, s)) >= reach:
-		return false
-	var d: Vector2 = GolfFuPath.path_at(spec, s)[1]
-	return walled(spec, s, signf(off.dot(Vector2(-d.y, d.x))))
-
-
 ## Where a hole needs a Hedge (spec "Hedges"): stretches of edge within
 ## Rules.GOLF_FU_HEDGE_GAP m of a Leg more than Rules.GOLF_FU_HEDGE_APART m of
 ## path away, sampled every metre, kept clear of where a floor piece lands.

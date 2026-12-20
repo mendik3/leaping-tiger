@@ -76,6 +76,6 @@ func test_bots_lead_round_it_and_hole_out() -> void:
 	var straight := GolfFuMagnets.nearest_pass(spec, ball, ball.direction_to(course.cup()), speed, course.cup())
 	t.check(led <= straight, "its lead passes the cup nearer (%.2f m against %.2f)" % [led, straight])
 	for animal: String in ["elephant", "duck", "monkey"]:
-		var took := GolfFuTestKitA.solo(HOLE, animal, 100.0)
-		t.check(took < 100.0, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
+		var took := GolfFuTestKitA.solo(HOLE, animal, GolfFuSolo.BUDGET)
+		t.check(took < GolfFuSolo.BUDGET, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
 	t.done()

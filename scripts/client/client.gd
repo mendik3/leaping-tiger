@@ -5967,8 +5967,6 @@ func _key_help(key: String, does: String) -> String:
 func _smash_fx(victim: int, data: Dictionary) -> void:
 	_shake = maxf(_shake, 1.0)
 	_sfx.play("hit_full", 3.0)
-	if String(room.get("mode", "")) == Rules.MODE_GOLF_FU:
-		return  # a wall may stop it (Hazard.keeps_smashed): the gag waits for its Ring-out
 	_splat_fx(victim, data)
 
 

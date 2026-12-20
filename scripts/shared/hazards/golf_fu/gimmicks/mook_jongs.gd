@@ -262,9 +262,10 @@ static var _slots: Dictionary = {}
 ## Shot key -> [stays clear of every sweep at rest, the rolled path near the
 ## dummies as [[point, seconds after release, dummy indices]...]].
 static var _paths: Dictionary = {}
-## Bot id -> [clock it began waiting for a gap, last clock it asked, clock
-## it waits again from]: a wait ends after GOLF_FU_BOT_STRIKER_WAIT s (bot
-## memory, never Round state).
+## [course, bot id] -> [clock it began waiting for a gap, last clock it
+## asked, clock it waits again from]: a wait ends after
+## GOLF_FU_BOT_STRIKER_WAIT s (bot memory, never Round state; kept per course
+## object so one round's waits never carry into the next).
 static var _waits: Dictionary = {}
 
 
@@ -383,14 +384,17 @@ func _near_line(course: GolfFu, from: Vector2, dir: Vector2, run: float, room: f
 ## Bot `id`'s wait for a gap: true while it may go on waiting (at most
 ## GOLF_FU_BOT_STRIKER_WAIT s at a time).
 ## After that it goes on for GOLF_FU_BOT_STRIKER_GO s before it waits again.
-static func _may_wait(id: int, now: float) -> bool:
-	var w: Array = _waits.get(id, [])
+static func _may_wait(course: GolfFu, id: int, now: float) -> bool:
+	var key := "%d:%d" % [course.get_instance_id(), id]
+	if not _waits.has(key) and _waits.size() >= CACHE_MAX:
+		_waits.clear()
+	var w: Array = _waits.get(key, [])
 	if not w.is_empty() and now >= float(w[1]) and now < float(w[2]):
 		return false  # going on, after the longest wait
 	# (a break shorter than GOLF_FU_BOT_STRIKER_GO, stepping out of an arm's
 	# way or lining up again, is the same wait)
 	if w.is_empty() or now < float(w[1]) or now - float(w[1]) > Rules.GOLF_FU_BOT_STRIKER_GO:
-		_waits[id] = [now, now, -INF]
+		_waits[key] = [now, now, -INF]
 		return true
 	w[1] = now
 	if now - float(w[0]) > Rules.GOLF_FU_BOT_STRIKER_WAIT:
@@ -446,7 +450,7 @@ func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, charge: floa
 		var later := Rules.GOLF_FU_BOT_STRIKER_SLACK * 2.0
 		while later < period():
 			if clear_shot(course, ball, aim, real, delay + later):
-				if not _may_wait(id, course.clock):
+				if not _may_wait(course, id, course.clock):
 					return {}
 				# Standing clear of every sweep it waits still (shuffling there looks
 				# stuck to the bot); in one, it moves to duck the arms (bot_goal).
@@ -592,7 +596,7 @@ func bot_goal(course: GolfFu, id: int, at: Vector2, to: Vector2) -> Vector2:
 	var keep := float(d["sweep"]) + room + 0.3
 	if int(d["group"]) < 0 and to.distance_to(c) > keep and at.distance_to(c) > keep - 0.3:
 		return at + _round(course, GolfFuStrike.stat(animal, "radius"), at, to, c, keep) * step
-	if not _may_wait(id, course.clock):
+	if not _may_wait(course, id, course.clock):
 		return to
 	if inside < 0:
 		return at  # wait here for the gap

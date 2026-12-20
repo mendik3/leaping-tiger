@@ -214,7 +214,8 @@ func step(inputs: Dictionary) -> void:
 		boss.push_out(self)
 	for id in fighters:
 		var f: Fighter = fighters[id]
-		if f.is_in():
+		# A Smashed fighter flies over Golf-Fu's walls (Hazard.smash_flies_through).
+		if f.is_in() and not (f.smash_out and hazard.smash_flies_through()):
 			f.pos = hazard.resolve_solid(f.pos, f.stat("radius"))
 	if boss != null and phase == Phase.FIGHT:
 		boss.before_strikes(self)

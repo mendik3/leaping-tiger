@@ -319,30 +319,37 @@ func _knock_toward_next_leg(spec: Dictionary, hole: String, along: float, victim
 	return {}
 
 
-## Smashed from the middle of the fairway, it flies over its own floor and
-## off the edge: it comes back by that edge, not where it was struck.
+## Knocked from the middle of the fairway (not a Smash), it slides over its
+## own floor and off the edge: it comes back by that edge. Smashed from there,
+## it comes back where it was Smashed (a Smash never moves anyone).
 func test_a_golfer_knocked_off_from_mid_fairway_comes_back_by_the_edge() -> void:
 	var spec := _spec()
-	var s := _round_at(GolfFu.path_point(spec, 4.0, 0.0), 2)
-	var f: Fighter = s.fighters[2]
-	var middle := GolfFu.path_point(spec, 30.0, 0.0)
-	f.pos = Vector3(middle.x, 0, middle.y)
-	s.step({})
 	var d: Vector2 = GolfFu.path_at(spec, 30.0)[1]
 	var left := -Vector2(-d.y, d.x)  # toward the rail-less inside edge
-	f.balance = 0.0
-	f.apply_hit(left, 1.0, 3.0)
-	var fell := false
-	for i in ceili(8.0 / Rules.DT):
+	var middle := GolfFu.path_point(spec, 30.0, 0.0)
+	for smash: bool in [false, true]:
+		var s := _round_at(GolfFu.path_point(spec, 4.0, 0.0), 2)
+		var f: Fighter = s.fighters[2]
+		f.pos = Vector3(middle.x, 0, middle.y)
 		s.step({})
-		fell = fell or s.ringout_times.has(2)
-		if fell and not s.ringout_times.has(2):
-			break
-	var back: Fighter = s.fighters[2]
-	var pc := GolfFu.path_coords(spec, Vector2(back.pos.x, back.pos.z))
-	var inset := GolfFu.width_at(spec, pc.x) - back.stat("radius") - Rules.GOLF_FU_RESPAWN_EDGE
-	t.check(fell and back.is_in() and pc.y < -inset + 0.3 and absf(pc.x - 30.0) < 3.0,
-		"it comes back by the edge it flew off (%.1f m across, the edge's inset is %.1f), not mid-fairway" % [pc.y, -inset])
+		f.balance = 0.0 if smash else 1.0  # all but empty: the hardest knock short of a Smash
+		f.apply_hit(left, 1.0, 3.0)
+		var fell := false
+		for i in ceili(8.0 / Rules.DT):
+			s.step({})
+			fell = fell or s.ringout_times.has(2)
+			if fell and not s.ringout_times.has(2):
+				break
+		var back: Fighter = s.fighters[2]
+		var pc := GolfFu.path_coords(spec, Vector2(back.pos.x, back.pos.z))
+		var inset := GolfFu.width_at(spec, pc.x) - back.stat("radius") - Rules.GOLF_FU_RESPAWN_EDGE
+		if smash:
+			var far := Vector2(back.pos.x, back.pos.z).distance_to(middle)
+			t.check(fell and back.is_in() and far < 1.0,
+				"Smashed, it comes back where it was Smashed (%.1f m off)" % far)
+		else:
+			t.check(fell and back.is_in() and pc.y < -inset + 0.3 and absf(pc.x - 30.0) < 3.0,
+				"knocked off, it comes back by the edge it slid off (%.1f m across, the edge's inset is %.1f), not mid-fairway" % [pc.y, -inset])
 	t.done()
 
 

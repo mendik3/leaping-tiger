@@ -134,5 +134,5 @@ func test_bots_carry_up_the_zone() -> void:
 		if set_down:
 			break
 	t.check(carried and set_down, "a bot picks its ball up and sets it down past the top")
-	GolfFuSolo.every_archetype(t, HOLE, 150.0)
+	GolfFuSolo.every_archetype(t, HOLE, GolfFuSolo.BUDGET)
 	t.done()
