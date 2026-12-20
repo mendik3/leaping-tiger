@@ -83,16 +83,23 @@ func test_a_smash_in_the_courtyard_always_rings_out() -> void:
 		f.apply_hit(dir, 0.3, Rules.GOLF_FU_KNOCK_MULT)
 		var out_at := -1.0
 		var furthest := 0.0
-		for i in ceili(6.0 / Rules.DT):
+		var back := Vector2.INF
+		for i in ceili(10.0 / Rules.DT):
 			s.step({})
-			furthest = maxf(furthest, centre.distance_to(Vector2(f.pos.x, f.pos.z)))
-			if s.ringout_times.has(2):
+			var g: Fighter = s.fighters[2]
+			if out_at < 0.0:
+				furthest = maxf(furthest, centre.distance_to(Vector2(g.pos.x, g.pos.z)))
+			if out_at < 0.0 and s.ringout_times.has(2):
 				out_at = i * Rules.DT
+			elif out_at >= 0.0 and g.is_in():
+				back = Vector2(g.pos.x, g.pos.z)
 				break
-		if out_at < 0.0 or out_at > 2.0 or furthest < r + 1.0:
+		var course := s.hazard as GolfFu
+		var on := course.progress_at(back) - course.progress_at(at) if back != Vector2.INF else INF
+		if out_at < 0.0 or out_at > 2.0 or furthest < r + 1.0 or on > 1.0:
 			ok = false
-			worst = "Smashed toward %s: rung out at %.2f s, %.1f m out" % [dir, out_at, furthest]
-	t.check(ok, "Smashed inside the courtyard, any way, it flies over the ring and rings out within 2 s (%s)" % worst)
+			worst = "Smashed toward %s: rung out at %.2f s, %.1f m out, back %.1f m further along than where it was Smashed" % [dir, out_at, furthest, on]
+	t.check(ok, "Smashed inside the courtyard, any way, it flies over the ring, rings out within 2 s and comes back no further along than where it was Smashed (%s)" % worst)
 	t.done()
 
 
@@ -143,7 +150,7 @@ func test_bots_wait_for_a_door() -> void:
 	var out := centre + gate * (float(ring["radius"]) + 5.0)
 	var to := course.bot_goal(1, out, centre)
 	t.check(to.distance_to(centre) > float(ring["radius"]), "and waits outside the gate to walk in")
-	GolfFuSolo.every_archetype(t, HOLE, 150.0)
+	GolfFuSolo.every_archetype(t, HOLE, GolfFuSolo.BUDGET)
 	t.done()
 
 

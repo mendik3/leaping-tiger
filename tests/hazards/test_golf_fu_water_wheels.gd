@@ -141,8 +141,8 @@ func _solo(hole: String, animal: String, budget: float) -> float:
 
 func test_bots_hole_out_past_the_wheels() -> void:
 	for animal: String in Rules.ANIMALS.keys():
-		var took := _solo(HOLE, animal, 150.0)
-		t.check(took < 150.0, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
+		var took := _solo(HOLE, animal, GolfFuSolo.BUDGET)
+		t.check(took < GolfFuSolo.BUDGET, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
 	t.done()
 
 

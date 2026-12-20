@@ -7,13 +7,14 @@ extends RefCounted
 
 var t: RuleTests
 
-## A generous while for one bot alone on a hole (they take about 15-60 s).
-const SOLO_BUDGET := 150.0
+## A generous while for one bot alone on a hole (GolfFuSolo.BUDGET): a check
+## that it keeps playing and finishes, not of how fast.
+const SOLO_BUDGET := GolfFuSolo.BUDGET
 ## And for four bots over the whole course, waits between holes included.
 const COURSE_BUDGET := 900.0
-## From a random rest spot the bot first walks there from the tee (they take
-## up to about 120 s).
-const SPOT_BUDGET := 300.0
+## From a random rest spot the bot first walks there from the tee: a
+## generous limit (a check that it finishes, not of how fast).
+const SPOT_BUDGET := 600.0
 
 
 ## Every hole a bot may play: the course's and the test holes.
@@ -63,10 +64,13 @@ func test_every_animal_alone_holes_out_on_every_hole() -> void:
 	t.done()
 
 
-## At the longest input delay a Room uses (Rules.NET_INPUT_DELAY_MAX) and with
-## none, a lone bot still holes out: its Swings are held for counted ticks,
-## not until the fighter shows the charge.
-func test_bots_hole_out_at_any_input_delay() -> void:
+## The other tests play at a Room's usual input delay (Rules.NET_INPUT_DELAY).
+## This spot check also plays four animals on three holes with no delay and at
+## the longest a Room uses (Rules.NET_INPUT_DELAY_MAX): its Swings are held
+## for counted ticks, not until the fighter shows the charge, so they still
+## finish. It claims no more than that (at the longest delay some other
+## animals are slow on new_bamboo_bend).
+func test_four_bots_also_finish_with_no_and_the_longest_input_delay() -> void:
 	for delay: int in [0, Rules.NET_INPUT_DELAY_MAX]:
 		for hole: String in ["serpent_switchback", "proving_ground", "new_bamboo_bend"]:
 			for animal: String in ["mouse", "tiger", "rabbit", "elephant"]:

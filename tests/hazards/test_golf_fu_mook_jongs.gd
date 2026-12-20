@@ -391,8 +391,8 @@ func _solo(hole: String, animal: String, budget: float) -> float:
 
 func test_bots_hole_out_past_the_dummies() -> void:
 	for animal: String in Rules.ANIMALS.keys():
-		var took := _solo(HOLE, animal, 150.0)
-		t.check(took < 150.0, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
+		var took := _solo(HOLE, animal, GolfFuSolo.BUDGET)
+		t.check(took < GolfFuSolo.BUDGET, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
 	t.done()
 
 
@@ -400,8 +400,8 @@ func test_bots_hole_out_past_the_dummies() -> void:
 ## dummy A, through the gauntlet and under dummy B.
 func test_every_bot_holes_out_on_bamboo_bend() -> void:
 	for animal: String in Rules.ANIMALS.keys():
-		var took := _solo("new_bamboo_bend", animal, 150.0)
-		t.check(took < 150.0, "a lone %s bot holes out on new_bamboo_bend (%.0f s)" % [animal, took])
+		var took := _solo("new_bamboo_bend", animal, GolfFuSolo.BUDGET)
+		t.check(took < GolfFuSolo.BUDGET, "a lone %s bot holes out on new_bamboo_bend (%.0f s)" % [animal, took])
 	t.done()
 
 

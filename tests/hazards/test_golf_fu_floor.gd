@@ -340,14 +340,15 @@ func test_a_hedge_holds_a_fighter_however_hard_it_is_knocked() -> void:
 
 ## A Smash always rings out, walls or not: Smashed straight at the Hedge or
 ## slanting along it, however weakly, the fighter flies over it and is rung
-## out within a couple of seconds, then comes back on the Leg it was Smashed
-## on (Hazard.smash_flies_through).
+## out within a couple of seconds, then comes back where it was Smashed from,
+## never further along, wherever it came down (Hazard.smash_flies_through).
 func test_a_smash_into_a_hedge_always_rings_out() -> void:
 	var spec := _spec()
 	var course := Hazard.make(HOLE) as GolfFu
 	var ok := true
 	var worst := ""
 	var cases := 0
+	var on_later := 0
 	for victim: String in ["mouse", "tiger", "elephant"]:
 		for charge: float in [0.0, 1.0]:
 			for turn: float in [0.0, 0.6, -0.6]:
@@ -363,22 +364,94 @@ func test_a_smash_into_a_hedge_always_rings_out() -> void:
 				if not f.smash_out:
 					ok = false
 					worst = "%s: no Smash at zero Balance" % victim
-				var out_at := -1.0
-				var back := Vector2.INF
-				for i in ceili(8.0 / Rules.DT):
-					s.step({})
-					if out_at < 0.0 and s.ringout_times.has(2):
-						out_at = i * Rules.DT
-					var g: Fighter = s.fighters[2]
-					if out_at >= 0.0 and back == Vector2.INF and g.is_in():
-						back = Vector2(g.pos.x, g.pos.z)
-				var gap := absf(course.progress_at(back) - float(spot[2])) if back != Vector2.INF else INF
-				if out_at < 0.0 or out_at > 2.0 or gap > 15.0:
+				var got := _smash_and_back(s, 2)
+				var out_at := float(got[0])
+				var back: Vector2 = got[1]
+				var landed: Vector2 = got[2]
+				if course.progress_at(landed) > float(spot[2]) + 5.0:
+					on_later += 1
+				var far := back.distance_to(spot[0] as Vector2) if back != Vector2.INF else INF
+				var ahead := course.progress_at(back) - float(spot[2]) if back != Vector2.INF else INF
+				if out_at < 0.0 or out_at > 2.0 or far > SMASH_BACK_NEAR or ahead > 1.0:
 					ok = false
-					worst = "%s charge %.1f turn %.1f: rung out at %.2f s, back %.1f m along from the Smash" % [
-						victim, charge, turn, out_at, gap]
-	t.check(ok and cases >= 18, "Smashed into a Hedge, it always rings out and comes back on its Leg (%d Smashes; %s)" % [cases, worst])
+					worst = "%s charge %.1f turn %.1f: rung out at %.2f s, back %.1f m from the Smash, %.1f m further along" % [
+						victim, charge, turn, out_at, far, ahead]
+	t.check(ok and cases >= 18, "Smashed into a Hedge, it always rings out and comes back where it was Smashed (%d Smashes; %s)" % [cases, worst])
+	print("    (%d of them came down on a later stretch)" % on_later)
 	t.done()
+
+
+## How far (m) from the spot it was Smashed from a fighter may come back
+## (moved in off the edge and clear of solids, Rules.GOLF_FU_RESPAWN_EDGE).
+const SMASH_BACK_NEAR := 3.5
+
+
+## Steps until fighter id is rung out and back: [s to the Ring-out (-1:
+## none), where it came back (INF: not yet), where it was when rung out].
+func _smash_and_back(s: RoundSim, id: int) -> Array:
+	var out_at := -1.0
+	var back := Vector2.INF
+	var landed := Vector2.INF
+	for i in ceili(8.0 / Rules.DT):
+		var before: Fighter = s.fighters[id]
+		var was := Vector2(before.pos.x, before.pos.z)
+		s.step({})
+		var g: Fighter = s.fighters[id]
+		if out_at < 0.0 and s.ringout_times.has(id):
+			out_at = i * Rules.DT
+			landed = was
+		if out_at >= 0.0 and back == Vector2.INF and g.is_in():
+			back = Vector2(g.pos.x, g.pos.z)
+	return [out_at, back, landed]
+
+
+## Smashed down the fairway or across the bends, from anywhere along a
+## winding hole, a fighter comes back where it was Smashed, never further
+## along the course than that, however far on it came down: a Smash is never
+## a shortcut.
+func test_a_smash_never_moves_anyone_on() -> void:
+	var ok := true
+	var worst := ""
+	var cases := 0
+	var on_later := 0
+	for hole: String in [HOLE, BAMBOO]:
+		var spec := GolfFu.course(hole)
+		var course := Hazard.make(hole) as GolfFu
+		var length := GolfFu.path_length(spec)
+		for k in 5:
+			var s_at := length * (0.15 + 0.17 * k)
+			var at: Vector2 = GolfFu.path_point(spec, s_at, 0.0)
+			var ahead: Vector2 = GolfFu.path_at(spec, s_at)[1]
+			for turn: float in [0.0, 0.7, -0.7, 1.4, -1.4]:
+				var s := _round(hole, ["elephant", "tiger"])
+				var f: Fighter = s.fighters[2]
+				_put(f, at)
+				for i in 10:
+					s.step({})
+				var from := progress_of(s, f)
+				f.balance = 0.0
+				f.apply_hit(ahead.rotated(turn), 1.0, Rules.GOLF_FU_KNOCK_MULT)
+				if not f.smash_out:
+					continue
+				cases += 1
+				var got := _smash_and_back(s, 2)
+				var back: Vector2 = got[1]
+				var landed: Vector2 = got[2]
+				var hz := s.hazard as GolfFu
+				if landed != Vector2.INF and hz.progress_at(landed) > from + 5.0:
+					on_later += 1
+				var far := back.distance_to(at) if back != Vector2.INF else INF
+				var on := hz.progress_at(back) - from if back != Vector2.INF else INF
+				if float(got[0]) < 0.0 or far > SMASH_BACK_NEAR or on > 1.0:
+					ok = false
+					worst = "%s at %.0f m, turn %.1f: back %.1f m from the Smash, %.1f m further along" % [hole, s_at, turn, far, on]
+	t.check(ok and cases >= 40, "Smashed anywhere, a fighter comes back where it was Smashed, never further along (%d Smashes; %s)" % [cases, worst])
+	t.check(on_later >= 5, "and some of those Smashes came down on a later stretch (%d)" % on_later)
+	t.done()
+
+
+func progress_of(s: RoundSim, f: Fighter) -> float:
+	return (s.hazard as GolfFu).progress_at(Vector2(f.pos.x, f.pos.z))
 
 
 ## Away from any wall a Smash on Golf-Fu still flings the fighter off.

@@ -4998,6 +4998,24 @@ static func golf_fu_bot_lead(charge: float) -> float:
 	return GOLF_FU_BOT_LEAD_TAP if charge <= 0.0 else GOLF_FU_BOT_LEAD + charge * GOLF_FU_BOT_LEAD_PER_CHARGE
 
 
+## The ticks a Golf-Fu bot holds Swing after its press for a Swing of about
+## charge `power` (it lets go at that many ticks' charge), for a fighter
+## charging in `charge_time` s, with a Combo or not: the nearest that is
+## neither a tap (a Combo's first hit: let go within COMBO_TAP_TIME) nor at
+## the halfway mark (projectile_ready), nor a full charge (a spin) unless
+## `power` is one. BotBrain and the gimmick families' bot timing share it.
+static func golf_fu_bot_swing_ticks(power: float, charge_time: float, combo: bool) -> int:
+	var per_tick := DT / charge_time
+	var least := ceili((COMBO_TAP_TIME + 0.0001) / DT) - 1 if combo else 0
+	var most := ceili(1.0 / per_tick) if power >= FULL_CHARGE else floori(GOLF_FU_BOT_CHARGE_MAX / per_tick)
+	var aim := clampi(roundi(power / per_tick), least, most)
+	for step in most + 1:
+		for k: int in [aim - step, aim + step]:
+			if k >= least and k <= most and not projectile_ready(k * per_tick, charge_time):
+				return k
+	return most
+
+
 ## The charge a Swing (or a kick) is let go at for the ball to leave at
 ## `speed` m/s, by a fighter of this power (Golf-Fu's ball: GolfFu.kick_ball).
 ## Not clamped: below 0 no Swing is that soft.

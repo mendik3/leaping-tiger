@@ -3713,16 +3713,7 @@ func _golf_swing_charge(me: Fighter, power: float) -> float:
 ## at the halfway mark (Rules.projectile_ready: the projectile), nor a full
 ## charge (a spin) unless `power` is one.
 func _golf_swing_ticks(me: Fighter, power: float) -> int:
-	var per_tick := Rules.DT / me.stat("charge_time")
-	# Let go after `k` held ticks, the fighter has charged for k + 1 ticks.
-	var least := ceili((Rules.COMBO_TAP_TIME + 0.0001) / Rules.DT) - 1 if me.has_combo() else 0
-	var most := ceili(1.0 / per_tick) if power >= Rules.FULL_CHARGE else floori(Rules.GOLF_FU_BOT_CHARGE_MAX / per_tick)
-	var aim := clampi(roundi(power / per_tick), least, most)
-	for step in most + 1:
-		for k: int in [aim - step, aim + step]:
-			if k >= least and k <= most and not Rules.projectile_ready(k * per_tick, me.stat("charge_time")):
-				return k
-	return most
+	return Rules.golf_fu_bot_swing_ticks(power, me.stat("charge_time"), me.has_combo())
 
 
 ## The floor piece whose side this spot (off the floor) is nearest, within

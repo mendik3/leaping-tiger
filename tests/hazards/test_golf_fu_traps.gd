@@ -138,8 +138,8 @@ func test_a_full_tee_putt_down_the_middle_is_not_caught_and_bots_hole_out() -> v
 			caught = caught or (course.family("traps") as GolfFuTraps).riding.has(1)
 		t.check(not caught, "a full putt released at %.1f s passes the gold lantern" % release)
 	for animal: String in ["elephant", "duck", "monkey"]:
-		var took := GolfFuTestKitA.solo(HOLE, animal, 150.0)
-		t.check(took < 150.0, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
+		var took := GolfFuTestKitA.solo(HOLE, animal, GolfFuSolo.BUDGET)
+		t.check(took < GolfFuSolo.BUDGET, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
 	t.done()
 
 

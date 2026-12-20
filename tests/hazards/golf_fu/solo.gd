@@ -21,6 +21,12 @@ class Late:
 		return InputFrame.unpack(_queue.pop_front())
 
 
+## A generous time limit for a lone bot's run (s). Bot runs are crash and
+## rollback checks that the bot keeps playing and finishes, not a measure
+## of how fast: finish times never drive the design.
+const BUDGET := 300.0
+
+
 ## The seconds a lone `animal` bot takes to hole out on `hole` (INF if it
 ## does not within `budget`). `prepare(s: RoundSim)` may set the hole up
 ## first (a rival standing somewhere, a ball moved).

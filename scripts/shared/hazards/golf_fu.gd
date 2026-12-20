@@ -371,7 +371,8 @@ func resolve_solid(pos: Vector3, radius: float) -> Vector3:
 
 ## A Smash flies over the walls, and one that comes back down on the floor
 ## is rung out where it lands (Hazard.smash_flies_through): a Smash always
-## rings out, and its fighter comes back at its footing.
+## rings out, and its fighter comes back at the footing it was Smashed from
+## (round_step keeps it through the flight), never further along.
 func smash_flies_through() -> bool:
 	return true
 
@@ -609,9 +610,18 @@ func round_step(sim: RoundSim) -> void:
 				_left_floor.erase(id)
 		else:
 			# Knocked along or through the air: still over the floor it went
-			# off from only until it first leaves it.
+			# off from only until it first leaves it. A Smashed fighter keeps
+			# the footing it was Smashed from, however far along it flies (a
+			# Smash never moves anyone on).
 			_stood.erase(id)
-			if not _left_floor.has(id):
+			if f.smash_out:
+				# Its first tick in the air: the spot it was Smashed from (back
+				# along its flight) is its footing, however briefly it stood there.
+				if f.state_time <= Rules.DT + 0.0001:
+					var from := at - Vector2(f.vel.x, f.vel.z) * f.state_time
+					if on_floor(from, Rules.GOLF_FU_HALF.y):
+						_take_footing(spec, id, from)
+			elif not _left_floor.has(id):
 				_take_footing(spec, id, at)
 	for g: GolfFuGimmick in gimmicks:
 		g.round_step(self, sim)
