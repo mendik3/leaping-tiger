@@ -738,12 +738,13 @@ const GOLF_FU_COURSES := {
 	# railed hairpins (the cloud steps) the long way round; the windy Plank
 	# (Plank 1, the jade wind dragon breathing across it) and the see-saw
 	# bridge cut a hairpin each. The quiet lane behind the stone posts on the
-	# tee's left; two stone lions guard the summit green.
+	# tee's left; a wide terrace where the Plank lands, a narrow summit stair
+	# where the see-saw comes down; two stone lions guard the summit green.
 	"cloud_stair": {"title": "Cloud Stair",
 		"path": [Vector2(-34, 30), Vector2(-26, 30), Vector2(-10, 30), Vector2(30, 30), Vector2(30, 8), Vector2(-34, 8),
 			Vector2(-34, -14), Vector2(30, -14), Vector2(30, -36), Vector2(-2, -36), Vector2(-5, -36), Vector2(-24, -36)],
 		"width": 6.5, "bend": 8.0,
-		"stations": [Vector2(0, 6.5), Vector2(18, 6.5), Vector2(40, 4.5), Vector2(255, 4.5), Vector2(268, 5.0)],
+		"stations": [Vector2(0, 6.5), Vector2(18, 6.5), Vector2(40, 4.5), Vector2(90, 4.5), Vector2(96, 5.5), Vector2(104, 5.5), Vector2(110, 4.5), Vector2(248, 4.5), Vector2(254, 3.5), Vector2(262, 3.5), Vector2(270, 5.0)],
 		"heights": [0.0, 0.0, 0.4, 1.2, 1.5, 2.7, 3.0, 4.2, 4.5, 4.6, 5.0, 5.0],
 		"bridges": [[48.0, 95.0, 1.3, "plank"]],
 		"winds": [[0, 1.0, 0.0]],

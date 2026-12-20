@@ -177,6 +177,17 @@ func test_rollback_through_the_mouth_and_on_the_tiles() -> void:
 	t.done()
 
 
+## Client prediction on the plaza, on the war drum's skin (a bounce), up the
+## spine and on the dragon's back as its tiles crumble.
+func test_prediction_replay_matches_server() -> void:
+	var spec := _spec()
+	var drum: Dictionary = (spec["taiko_drums_at"] as Array)[0]
+	var spots: Array = [GolfFuPath.path_point(spec, 16.0, -1.5), drum["at"], GolfFuPath.path_point(spec, 150.0, 1.0),
+		_on_span(_tiles(), 0.1)]
+	GolfFuSolo.prediction(t, HOLE, spots, 3.0)
+	t.done()
+
+
 func test_bot_gate_every_archetype_alone() -> void:
 	GolfFuSolo.gate(t, HOLE)
 	t.done()

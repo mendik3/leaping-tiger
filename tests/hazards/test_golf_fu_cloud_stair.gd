@@ -118,6 +118,19 @@ func test_rollback_on_the_plank_and_the_see_saw() -> void:
 	t.done()
 
 
+## Client prediction on the tee, on the windy Plank as a gust blows, and on
+## the see-saw bridge.
+func test_prediction_replay_matches_server() -> void:
+	var zone: Dictionary = (_spec()["wind_zones"] as Array)[0]
+	var gust := 0.0
+	while not GolfFuWinds.gusting(zone, gust + 1.5):
+		gust += Rules.DT
+	var spots: Array = [GolfFuPath.path_point(_spec(), 10.0, 2.0), _on_span(_piece("bridges"), 0.5),
+		_on_span(_piece("see_saws"), 0.3)]
+	GolfFuSolo.prediction(t, HOLE, spots, gust)
+	t.done()
+
+
 func test_bot_gate_every_archetype_alone() -> void:
 	GolfFuSolo.gate(t, HOLE)
 	t.done()

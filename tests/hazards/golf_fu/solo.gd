@@ -94,3 +94,44 @@ static func standing(s: RoundSim) -> Fighter:
 		if f.is_in() and f.state == Fighter.State.NORMAL and absf(f.pos.y) < 0.01:
 			return f
 	return s.fighters.values()[0]
+
+
+## Client prediction (ADR 0003): a fighter standing at each spot (x, z) at
+## fight time `clock` (the tide, the wind and the tiles follow
+## it), knocked across the hole partway, replays the server exactly from a
+## snapshot. The server's course is a live Round's (its families set up); the
+## client's is a fresh one built from that course's snapshot, as on a peer.
+static func prediction(t: RuleTests, hole: String, spots: Array, clock: float) -> void:
+	var inputs := t.random_inputs(150, 47)
+	for spot: Vector2 in spots:
+		var server_course := GolfFuTestKit.round_on(hole, ["tiger"]).hazard as GolfFu
+		var spec := server_course.layout()
+		var at: Vector2 = spot
+		var push := -((GolfFuPath.path_at(spec, server_course.progress_at(at))[1] as Vector2).orthogonal())
+		var server := t.fighter("light", Vector3(at.x, server_course.floor_height(at), at.y))
+		server_course.clock = clock
+		var snapshot: Array = []
+		var course_then: Array = []
+		var clock_then := 0.0
+		for i in inputs.size():
+			if i == 70:
+				server.apply_hit(push, 1.0, 1.0)
+			server.step(inputs[i], Rules.DT, Rules.GONG_ARENA_RADIUS, server_course)
+			server_course.clock += Rules.DT
+			if i == 59:
+				snapshot = server.to_array()
+				course_then = server_course.to_array()
+				clock_then = server_course.clock
+		var client := Fighter.new()
+		client.archetype = "light"
+		client.apply_array(snapshot)
+		var client_course := Hazard.make(hole) as GolfFu
+		client_course.apply_array(course_then)
+		client_course.clock = clock_then
+		for i in range(60, inputs.size()):
+			if i == 70:
+				client.apply_hit(push, 1.0, 1.0)
+			client.step(inputs[i], Rules.DT, Rules.GONG_ARENA_RADIUS, client_course)
+			client_course.clock += Rules.DT
+		t.check(client.pos.is_equal_approx(server.pos) and client.state == server.state,
+			"%s at s %.0f from %.1f s: the replayed fighter equals the server's" % [hole, server_course.progress_at(at), clock])

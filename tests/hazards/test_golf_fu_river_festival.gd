@@ -143,6 +143,20 @@ func test_rollback_with_a_boat_ride() -> void:
 	t.done()
 
 
+## Client prediction on the quay, and wading the flooded shallows (and
+## drained, on the mud).
+func test_prediction_replay_matches_server_in_the_flood() -> void:
+	var spec := _spec()
+	var wet := 0.0
+	while not GolfFuTide.flooded(spec, wet + 3.0):
+		wet += Rules.DT
+	var spots: Array = [GolfFuPath.path_point(spec, 30.0, 2.0), GolfFuPath.path_point(spec, 125.0, -3.0),
+		GolfFuPath.path_point(spec, 155.0, 4.0)]
+	GolfFuSolo.prediction(t, HOLE, spots, wet)
+	GolfFuSolo.prediction(t, HOLE, [spots[1]], wet + Rules.GOLF_FU_TIDE_CYCLE * 0.5)
+	t.done()
+
+
 func test_bot_gate_every_archetype_alone() -> void:
 	GolfFuSolo.gate(t, HOLE)
 	t.done()
