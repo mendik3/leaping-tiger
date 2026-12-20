@@ -58,7 +58,7 @@ func test_the_magnet_bends_a_putt_by_the_cup() -> void:
 
 
 func test_lone_bots_hole_out_on_jade_pavilion() -> void:
-	Gate.lone_bots(t, HOLE, ["mouse", "tiger", "elephant", "duck", "frog", "rabbit"], [1])
+	Gate.lone_bots(t, HOLE, Rules.ANIMALS.keys(), [1])
 	t.done()
 
 

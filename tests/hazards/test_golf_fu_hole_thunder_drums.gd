@@ -61,7 +61,7 @@ func test_the_dais_kicker() -> void:
 
 
 func test_lone_bots_hole_out_on_thunder_drums() -> void:
-	Gate.lone_bots(t, HOLE, ["mouse", "tiger", "elephant", "duck", "frog", "rabbit"], [1])
+	Gate.lone_bots(t, HOLE, Rules.ANIMALS.keys(), [1])
 	t.done()
 
 

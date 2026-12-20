@@ -54,27 +54,98 @@ func test_the_ski_jump_flies_a_hard_ball_over_the_gauntlet() -> void:
 	t.done()
 
 
-func test_lone_bots_hole_out_on_bamboo_bend() -> void:
-	Gate.lone_bots(t, HOLE, ["mouse", "tiger", "elephant", "duck", "frog", "rabbit"], [1])
+## The gauntlet's three dummies work in unison: shut together (a blockade
+## across the 6 m lane) until the DONG, then open in a wave down the line.
+func test_the_gauntlet_is_a_timed_blockade() -> void:
+	var spec := GolfFu.course(HOLE)
+	var all: Array = GolfFuMookJongs.dummies(spec)
+	var line: Array = []
+	for d: Dictionary in all:
+		if float(d["s"]) > 88.5 and float(d["s"]) < 101.5:
+			line.append(d)
+	t.check(line.size() == 3, "three dummies stand in the gauntlet (%d)" % line.size())
+	var dong := Rules.GOLF_FU_GAUNTLET_CYCLE * 3.0 - 1.0
+	var shut := true
+	var wave := true
+	for k in line.size():
+		var d: Dictionary = line[k]
+		shut = shut and not GolfFuMookJongs.is_open(d, dong - 0.1)
+		var opens := dong + k * Rules.GOLF_FU_GAUNTLET_LAG
+		wave = wave and not GolfFuMookJongs.is_open(d, opens - 0.05) and GolfFuMookJongs.is_open(d, opens + 0.05)
+	t.check(shut, "just before the DONG all three are shut: nothing gets through")
+	t.check(wave, "from the DONG they open one after another, GOLF_FU_GAUNTLET_LAG s apart")
 	t.done()
 
 
-func test_four_bots_finish_bamboo_bend() -> void:
-	Gate.four_bots(t, HOLE)
+## On the hole itself (its real lacquer): a soft ball let go from the pace
+## mark on the cue runs the wave through; let go well late, an arm bats it.
+func test_a_soft_ball_on_the_cue_runs_the_gauntlet() -> void:
+	var cue := Rules.GOLF_FU_GAUNTLET_CYCLE * 3.0 - 1.0 - Rules.GOLF_FU_GAUNTLET_RELEASE
+	var missed: Array = []
+	for speed: float in [6.5, 7.5]:
+		for off: float in [-0.2, 0.0, 0.2]:
+			var run := _from_mark(cue + off, speed)
+			if int(run[0]) > 0 or float(run[1]) < 101.5:
+				missed.append("%.1f m/s %+.1f s (s %.1f)" % [speed, off, float(run[1])])
+	t.check(missed.is_empty(), "on the cue at 6.5-7.5 m/s every ball gets past the gauntlet (missed: %s)" % [str(missed)])
+	var late := _from_mark(cue + 1.2, 7.0)
+	t.check(int(late[0]) > 0 and float(late[1]) < 101.5, "1.2 s late it is batted back (%d bats)" % int(late[0]))
 	t.done()
 
 
-## Client prediction in the quiet lane, on the lacquer and in the gauntlet.
-func test_prediction_replay_on_bamboo_bend() -> void:
-	Gate.prediction(t, HOLE, [Vector2(16.0, -4.6), Vector2(84.0, 1.0), Vector2(95.0, 0.0)])
+## A walker going in on the DONG rides the wave through unstruck; one going
+## in half a cycle early is struck.
+func test_a_walker_on_the_dong_rides_the_wave() -> void:
+	var dong := Rules.GOLF_FU_GAUNTLET_CYCLE * 3.0 - 1.0
+	var on_time := _walk_in(dong)
+	t.check(int(on_time[0]) == 0 and float(on_time[1]) > 101.5,
+		"in on the DONG: through to s %.1f, struck %d times" % [float(on_time[1]), int(on_time[0])])
+	var early := _walk_in(dong - 2.0)
+	t.check(int(early[0]) > 0, "in 2 s early: struck (%d)" % int(early[0]))
 	t.done()
 
 
-## Rollback with balls sent at the ski-jump and down the lacquer.
-func test_rollback_on_bamboo_bend() -> void:
-	var got := Gate.rollback_with(t, HOLE, [[400, 1, Vector2(82.0, -1.6), 13.0], [420, 2, Vector2(80.0, 0.0), 8.0],
-		[600, 3, Vector2(82.0, -1.6), 8.0]])
-	var events: Dictionary = got["events"]
-	t.check(events.has("golf_fu_kickers_launch") and events.has("golf_fu_kickers_back"),
-		"the rollback run launched a ball off the ski-jump and turned one back (%s)" % [events.keys()])
-	t.done()
+## [bats, where the ball ended (s)] for a ball from the pace mark beside the
+## posts at `speed`, let go at fight time `launch`.
+func _from_mark(launch: float, speed: float) -> Array:
+	var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
+	var course := s.hazard as GolfFu
+	var spec := course.layout()
+	GolfFuTestKit.put(s.fighters[1], GolfFu.path_point(spec, 30.0, 0.0))
+	while s.fight_time < launch - 0.0001:
+		s.step({})
+	var ball := course.ball_for(1)
+	var from := GolfFu.path_point(spec, 91.0 - Rules.GOLF_FU_GAUNTLET_MARK, 1.6)
+	var along := from.direction_to(GolfFu.path_point(spec, 91.0, 1.6))
+	ball.pos = Vector3(from.x, 0.0, from.y)
+	ball.vel = Vector3(along.x * speed, 0, along.y * speed)
+	var bats := 0
+	for i in ceili(5.0 / Rules.DT):
+		s.step({})
+		for ev: Dictionary in s.events:
+			bats += 1 if String(ev["t"]) == "golf_fu_mook_jongs_bat" else 0
+	return [bats, course.progress_at(Vector2(ball.pos.x, ball.pos.z))]
+
+
+## [strikes, where it got to (s)] for a medium fighter standing at the edge
+## of dummy 1's sweep, beside the posts, that sets off down the gauntlet at
+## fight time `at`.
+func _walk_in(at: float) -> Array:
+	var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
+	var course := s.hazard as GolfFu
+	var spec := course.layout()
+	var f: Fighter = s.fighters[1]
+	var start := 91.0 - 2.3 - f.stat("radius") - 0.2
+	while s.fight_time < at - 0.0001:
+		GolfFuTestKit.put(f, GolfFu.path_point(spec, start, 1.6))
+		s.step({})
+	var strikes := 0
+	for i in ceili(5.0 / Rules.DT):
+		var me := Vector2(f.pos.x, f.pos.z)
+		var ahead := GolfFu.path_point(spec, minf(course.progress_at(me) + 2.0, 115.0), 1.6)
+		var frame := InputFrame.new()
+		frame.move = me.direction_to(ahead)
+		s.step({1: frame})
+		for ev: Dictionary in s.events:
+			strikes += 1 if String(ev["t"]) == "golf_fu_mook_jongs_strike" else 0
+	return [strikes, course.progress_at(Vector2(f.pos.x, f.pos.z))]

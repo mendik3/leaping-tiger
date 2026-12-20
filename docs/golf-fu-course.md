@@ -242,9 +242,10 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
 ### 1. Bamboo Bend: 151 m (teaching hole)
 - **Mood:** misty jade dawn in a bamboo grove. Gold light through the stalks, birds lifting, soft greens and creams.
 - **Shape:** a lazy S, nearly flat (a 0.6 m hump).
-  - A 13 m tee lawn tapers to 9 m.
+  - A 17 m tee lawn (s 0-18) tapers to 12 m round the first bend, then to 9 m before dummy A (s 52-59.5).
   - The fairway tapers again (s 81.5-89) into a 6 m walled lane, **the dummy gauntlet** (s 88.5-101.5), then the 6 m bamboo gate round the bend to s 116.
-  - It widens to an 11 m green.
+  - It widens to a 13 m green (s 140-150).
+  - Widths changed after the user's first play: a wider kickoff, and wide and narrow stretches in turn.
 - **Gimmicks:**
   - **The dummy gauntlet:** three wooden dummies in a row (s 91, 95, 99; sweep 2.3 m), one group, neighbours turning opposite ways like gears.
     - Their tips stop 0.7 m from the bamboo walls, so no ball slips past.
@@ -305,7 +306,9 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
 
 ### 3. Jade Pavilion: 161 m (short hole)
 - **Mood:** a moonlit winter palace. Red-lacquer halls with jade roofs under snow, braziers glowing, frost on the balustrades, lantern light on polished floors.
-- **Shape:** a U of halls climbing a 0.6 m terrace. A 13 m tee court with sticky rice spilled from festival carts, then a lacquered hall up, across and down to a small jade green.
+- **Shape:** a U of halls climbing a 0.6 m terrace. A 17 m tee court (s 0-16, 13 m to s 40) with sticky rice spilled from festival carts, then a lacquered hall up, across and down to a 13 m jade green.
+  - The halls are 9 m wide, pinched to 7 m between the first two bends (s 83-86.5): a slick corridor with open sides.
+  - The 0.6 m terrace climbs on the felt (s 30-70), not in the halls: on lacquer a slope rolled resting balls back.
 - **Gimmicks:**
   - **Lacquer ice:** the halls (s 62-146) are polished red lacquer.
     - Balls roll at a quarter of normal friction.
@@ -327,6 +330,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
 ### 4. Thunder Drums: 144 m (short hole)
 - **Mood:** festival afternoon at a drum temple. Red-lacquer drum towers, banners, paper streamers, an orange haze, fireworks puffing far off.
 - **Shape:** a tight Z of three terraces at 0, 1.2 and 2.4 m, joined by two **gong-wall hairpins**, up to a raised **drum dais** (a 0.5 m tier step).
+  - A 17 m tee lawn (s 0-14) tapers to 9 m; the middle terrace pinches to 7 m round its Bumper (s 72-84), a choke on the way to drum B; the dais widens to 12 m.
 - **Gimmicks:**
   - **Taiko drums:**
     - **Drum A** (s 13, beside the scrum) throws a ball onto the middle terrace. It throws balls only; a fighter on it just bounces in place.

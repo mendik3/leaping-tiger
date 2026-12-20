@@ -550,6 +550,15 @@ const GOLF_FU_BEAD_CLACK := 0.3
 ## played to stop GOLF_FU_BEAD_BOT_SHORT m short of its beads (GolfFuAbacus).
 const GOLF_FU_BEAD_BOT_LOOK := 60.0
 const GOLF_FU_BEAD_BOT_SHORT := 3.0
+## Bots: a ball played through an opened gap stops GOLF_FU_BEAD_BOT_PAST m
+## past the rod when another shut rod lies ahead, else rolls on
+## GOLF_FU_BEAD_BOT_OPEN m past the gap.
+const GOLF_FU_BEAD_BOT_PAST := 2.4
+const GOLF_FU_BEAD_BOT_OPEN := 14.0
+## How much of a ball's speed into a bead comes back: heavy wooden beads
+## deaden a ball, so one off a shut rod doesn't skate far back down the
+## lacquer.
+const GOLF_FU_BEAD_BOUNCE := 0.3
 # (taiko drums)
 ## A thrown fighter whose flat speed differs from the throw's by more than this (m/s) was struck: on its own.
 const GOLF_FU_DRUM_STRUCK := 0.5
@@ -712,13 +721,14 @@ const GOLF_FU_COURSES := {
 		"path": [Vector2(-72, -12), Vector2(-64, -12), Vector2(-44, -12), Vector2(-26, -12), Vector2(-4, 8),
 			Vector2(16, 8), Vector2(30, 8), Vector2(48, -10), Vector2(66, -10)],
 		"width": 6.5, "bend": 16.0,
-		"stations": [Vector2(0, 6.5), Vector2(18, 6.5), Vector2(38, 4.5), Vector2(81.5, 4.5), Vector2(89, 3.0),
-			Vector2(116, 3.0), Vector2(126.5, 4.5), Vector2(139.5, 4.5), Vector2(150, 5.5)],
+		"stations": [Vector2(0, 8.5), Vector2(18, 8.5), Vector2(30.5, 6.0), Vector2(52, 6.0), Vector2(59.5, 4.5),
+			Vector2(81.5, 4.5), Vector2(89, 3.0), Vector2(116, 3.0), Vector2(126.5, 4.5), Vector2(140, 4.5),
+			Vector2(150, 6.5)],
 		"heights": [0.0, 0.0, 0.0, 0.0, 0.6, 0.6, 0.6, 0.0, 0.0],
 		"walls": [[88.5, 101.5, 0.0, "bamboo"]],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(146, 0),
 			"bumpers": [Vector3(12, -2.5, 1.0), Vector3(17, -2.5, 1.0), Vector3(22, -2.5, 1.0), Vector3(131, 2.2, 1.1)],
-			"sand": [Rect2(27, -4.6, 8, 2.6), Rect2(118, -2.9, 7, 1.9)]},
+			"sand": [Rect2(26, -5.8, 9, 3.6), Rect2(118, -2.9, 7, 1.9)]},
 		"lacquer": [[78.0, 101.5, -2.9, 2.9]],
 		"kickers": [[87.5, -1.6, 1.0, 20.0, 10.9]],
 		# Dummy A off centre mid-fairway, the gauntlet (group 0, neighbours
@@ -739,7 +749,9 @@ const GOLF_FU_COURSES := {
 		"path": [Vector2(-50, 10), Vector2(-42, 10), Vector2(-20, 10), Vector2(22, 10), Vector2(22, -24),
 			Vector2(58, -24), Vector2(58, 8)],
 		"width": 6.5, "bend": 10.0,
-		"stations": [Vector2(0, 6.5), Vector2(16, 6.5), Vector2(34, 4.5), Vector2(140, 4.5), Vector2(152, 5.5)],
+		"stations": [Vector2(0, 8.5), Vector2(16, 8.5), Vector2(26, 6.5), Vector2(40, 6.5), Vector2(50, 4.5),
+			Vector2(78, 4.5), Vector2(83, 3.5), Vector2(86.5, 3.5), Vector2(91.5, 4.5), Vector2(140, 4.5),
+			Vector2(150, 6.5)],
 		# The 0.6 m terrace climbs on the felt (s 30-70), not in the halls as
 		# the sketch had it: on lacquer that slope rolled resting balls back.
 		"heights": [0.0, 0.0, 0.0, 0.6, 0.6, 0.6, 0.6],
@@ -747,7 +759,7 @@ const GOLF_FU_COURSES := {
 		"rice": [[24.0, 30.0, 1.0, 4.4], [42.0, 48.0, -4.4, -1.4], [144.0, 147.0, -4.7, -3.0], [156.0, 158.5, -5.4, 5.4]],
 		"lacquer": [[62.0, 158.0, -4.4, 4.4]],
 		"magnets": [Vector3(153.0, 2.8, 4.5)],
-		"abacus": [[111.0, [-2.7, 0.0, 2.8], 1.0], [116.0, [-2.9, -0.1, 2.7], 1.0], [121.0, [-2.7, 0.1, 2.7], 1.0]]},
+		"abacus": [[109.5, [-2.7, 0.0, 2.8], 1.0], [116.0, [-2.9, -0.1, 2.7], 1.0], [122.5, [-2.7, 0.1, 2.7], 1.0]]},
 	# 4. Thunder Drums: a tight Z of three terraces (0, 1.2, 2.4 m) joined by
 	# two gong-wall hairpins, up a 0.5 m tier step to the drum dais. Drum A
 	# by the scrum throws balls onto the middle terrace; beat drum B throws
@@ -757,10 +769,11 @@ const GOLF_FU_COURSES := {
 		"path": [Vector2(-26, 18), Vector2(-18, 18), Vector2(-6, 18), Vector2(21, 18), Vector2(21, 0), Vector2(-24, 0),
 			Vector2(-24, -15), Vector2(-2, -15), Vector2(0, -15), Vector2(8, -15)],
 		"width": 6.5, "bend": 8.0,
-		"stations": [Vector2(0, 6.5), Vector2(16, 6.5), Vector2(34, 4.5), Vector2(122, 4.5), Vector2(134, 5.0)],
+		"stations": [Vector2(0, 8.5), Vector2(14, 8.5), Vector2(34, 4.5), Vector2(67, 4.5), Vector2(72, 3.5),
+			Vector2(84, 3.5), Vector2(89, 4.5), Vector2(122, 4.5), Vector2(132, 6.0)],
 		"heights": [0.0, 0.0, 0.0, 0.0, 1.2, 1.2, 2.4, 2.4, 2.9, 2.9],
-		"walls": [[2.0, 28.0, -1.0, "hedge"], [65.0, 91.0, 1.0, "hedge"], [76.0, 99.0, -1.0, "hedge"],
-			[125.0, 143.0, 1.0, "hedge"], [39.0, 65.0, 1.0, "balustrade"], [99.0, 119.0, -1.0, "balustrade"]],
+		"walls": [[0.0, 28.0, -1.0, "hedge"], [64.0, 91.0, 1.0, "hedge"], [76.0, 101.0, -1.0, "hedge"],
+			[125.0, 143.0, 1.0, "hedge"], [39.0, 64.0, 1.0, "balustrade"], [101.0, 119.0, -1.0, "balustrade"]],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(139, 0),
 			"bumpers": [Vector3(34, 1.5, 1.0), Vector3(74, 0, 1.1)],
 			"sliders": [[Vector2(130.5, -1.6), Vector2(130.5, 1.6), 0.9, 4.0, 0.0]]},
