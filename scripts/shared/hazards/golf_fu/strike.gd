@@ -99,3 +99,16 @@ static func legal_charge(animal: String, charge: float) -> float:
 		var below := Rules.PROJECTILE_CHARGE - clear
 		charge = below if charge < Rules.PROJECTILE_CHARGE and below >= least else Rules.PROJECTILE_CHARGE + clear
 	return charge
+
+
+## A charge clear of every animal's projectile window (for a family that
+## doesn't know the fighter's animal): up past the widest window, as a Swing
+## let go inside one fires a projectile instead and never plays the ball.
+static func clear_of_window(charge: float) -> float:
+	var shortest := INF
+	for animal: String in Rules.ANIMALS:
+		shortest = minf(shortest, stat(animal, "charge_time"))
+	var clear := (Rules.PROJECTILE_WINDOW + Rules.DT) / shortest if shortest > 0.0 and shortest < INF else 0.1
+	if absf(charge - Rules.PROJECTILE_CHARGE) < clear:
+		return Rules.PROJECTILE_CHARGE + clear
+	return charge

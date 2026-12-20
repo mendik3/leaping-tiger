@@ -565,6 +565,9 @@ const GOLF_FU_BEAD_BOT_SHORT := 3.0
 ## GOLF_FU_BEAD_BOT_OPEN m past the gap.
 const GOLF_FU_BEAD_BOT_PAST := 2.4
 const GOLF_FU_BEAD_BOT_OPEN := 14.0
+## Bots: how near (m) the planned spot a bot must stand to play its ball
+## through a gap.
+const GOLF_FU_BEAD_BOT_AT := 0.5
 ## How much of a ball's speed into a bead comes back: heavy wooden beads
 ## deaden a ball, so one off a shut rod doesn't skate far back down the
 ## lacquer.

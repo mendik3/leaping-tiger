@@ -86,7 +86,9 @@ func bot_shot(course: GolfFu, _id: int, ball: Vector2, _aim: Vector2, charge: fl
 	if not in_rice(course, ball):
 		return {}
 	# Harder, never quite a full charge (a bot holds that for ever).
-	return {"charge": minf(charge / Rules.GOLF_FU_RICE_PACE, maxf(charge, Rules.GOLF_FU_BOT_CHARGE_MAX))}
+	# (clear of the projectile window, where a Swing never plays the ball)
+	return {"charge": GolfFuStrike.clear_of_window(
+		minf(charge / Rules.GOLF_FU_RICE_PACE, maxf(charge, Rules.GOLF_FU_BOT_CHARGE_MAX)))}
 
 
 func leave(id: int) -> void:

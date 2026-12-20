@@ -42,4 +42,4 @@ func friction_mult(course: GolfFu, pos: Vector3) -> float:
 
 
 func bot_shot(course: GolfFu, _id: int, ball: Vector2, _aim: Vector2, charge: float) -> Dictionary:
-	return {"charge": charge * Rules.GOLF_FU_LACQUER_BOT_PACE} if on(course, ball) else {}
+	return {"charge": GolfFuStrike.clear_of_window(charge * Rules.GOLF_FU_LACQUER_BOT_PACE)} if on(course, ball) else {}

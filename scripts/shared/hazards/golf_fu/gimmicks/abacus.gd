@@ -23,6 +23,9 @@ var bead_v: Array[float] = []
 var last_vel: Dictionary = {}
 ## Fighter id -> animal (GolfFuStrike.note_animals), for the bot hooks.
 var animals: Dictionary = {}
+## Fighter id -> where it stood (x, z) at the end of the last tick, for the
+## bot hooks (bot_shot plays a ball through a gap only from the planned spot).
+var stood: Dictionary = {}
 
 
 ## test_abacus: a straight hall with three rods of three beads (Jade
@@ -72,6 +75,7 @@ func setup(course: GolfFu, _sim: RoundSim) -> void:
 	bead_v.clear()
 	last_vel.clear()
 	animals.clear()
+	stood.clear()
 	for b: Dictionary in beads(course.layout()):
 		bead_x.append(float(b["x0"]))
 		bead_v.append(0.0)
@@ -171,6 +175,7 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 	for id: int in sim.fighters:
 		var f: Fighter = sim.fighters[id]
 		last_vel[id] = Vector2(f.vel.x, f.vel.z)
+		stood[id] = Vector2(f.pos.x, f.pos.z)
 	_slide(spec, sim)
 
 
@@ -245,6 +250,7 @@ func ball_bumped(course: GolfFu, _sim: RoundSim, _id: int, shot: GongBall, solid
 func leave(id: int) -> void:
 	last_vel.erase(id)
 	animals.erase(id)
+	stood.erase(id)
 
 
 # --- Bots ---------------------------------------------------------------------
@@ -336,9 +342,15 @@ func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, charge: floa
 	var own := course.ball_for(id)
 	if own != null and Vector2(own.vel.x, own.vel.z).length() > 0.05:
 		return {"wait": true}
-	if not _bot_plan(course, id).is_empty():
-		return {"wait": true}
-	return _short_of_rod(course, id, ball, aim, room, charge)
+	var plan := _bot_plan(course, id)
+	if plan.is_empty():
+		return _short_of_rod(course, id, ball, aim, room, charge)
+	if float(plan[2]) > 0.0 and plan[1] == ball and stood.has(id) \
+			and (stood[id] as Vector2).distance_to(plan[0]) < Rules.GOLF_FU_BEAD_BOT_AT:
+		# A gap its ball fits, and it stands on the line: played through it,
+		# at the planned pace (else it waits while bot_goal walks it there).
+		return {"aim": (plan[0] as Vector2).direction_to(ball), "charge": float(plan[2])}
+	return {"wait": true}
 
 
 ## A shut rod further along the shot (within GOLF_FU_BEAD_BOT_LOOK m): a putt
