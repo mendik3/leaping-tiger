@@ -251,7 +251,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - The lane floor is polished lacquer, so a ball barely slows through it.
   - **The rhythm**, in a 4 s cycle:
     - Clack, clack, clack on the beats, then a temple-drum DONG.
-    - Dummy 1 lifts its arms for 1.6 s, dummy 2 opens 0.7 s later, dummy 3 0.7 s after that, so the open stretch travels down the line at about 5.7 m/s.
+    - Dummy 1 lifts its arms for 2 s, dummy 2 opens 0.7 s later, dummy 3 0.7 s after that, so the open stretch travels down the line at about 5.7 m/s.
     - **Fighters** walking in on the DONG get 0.45-0.54 s of slack: heavy (radius 0.7) to light, by the script's run of each size at 5.5 m/s. Sprinting gives about the same. The Front-runner can walk it.
     - **A ball:** the polished lacquer starts at the pace mark (s 78), so the approach barely slows a ball.
       - The softest Swings, charge 0.1-0.3, sit below every projectile window, including the mouse's (0.34-0.66) and the rabbit's (0.39-0.61).
@@ -696,7 +696,7 @@ Unchanged in look:
 - **Wooden dummy** (`mook_jong`): three arms, one turn per 4 s; a Hazard strike on fighters (knock 6, drain 12); a Parry reverses a lone dummy.
 - **Wooden dummy groups** (the gauntlet):
   - Dummies in a group share **one phase** (the sync rule). Dummy k is open from `cycle - 1 + k × lag` for `open` seconds.
-  - `GOLF_FU_GAUNTLET_CYCLE` 4 s, `GOLF_FU_GAUNTLET_OPEN` 1.6 s, `GOLF_FU_GAUNTLET_LAG` 0.7 s, spacing 4 m.
+  - `GOLF_FU_GAUNTLET_CYCLE` 4 s, `GOLF_FU_GAUNTLET_OPEN` 2 s (widened from 1.6 s so a ball on the cue has 0.3 s of slack), `GOLF_FU_GAUNTLET_LAG` 0.7 s, spacing 4 m.
   - A Parry on a grouped arm protects the fighter but never shifts the group.
 - **Rocket strip** (was "firecracker strip"; "Firecracker" is already a glossary term): +6 m/s to a ball, shoves fighters (a Shockwave), re-arms after 1.5 s (state: re-arm tick per strip).
 - **Plank:** a straight railless chord; a fall returns to the end stepped on from.

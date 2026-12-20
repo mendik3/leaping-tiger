@@ -471,6 +471,22 @@ func bot_shot(id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary
 	return out
 
 
+## Where bot plays its ball at `ball` to instead of `goal` (every family in turn).
+func bot_target(ball: Vector2, goal: Vector2) -> Vector2:
+	for g: GolfFuGimmick in gimmicks:
+		goal = g.bot_target(self, ball, goal)
+	return goal
+
+
+## A Swing bot `id` at `at` should make now at something not its ball ({}: none).
+func bot_swing(id: int, at: Vector2) -> Dictionary:
+	for g: GolfFuGimmick in gimmicks:
+		var say := g.bot_swing(self, id, at)
+		if not say.is_empty():
+			return say
+	return {}
+
+
 # --- Solids and gimmick families ------------------------------------------------
 
 ## Everything solid on the course at time t (GolfFuSolids): the furniture,
@@ -908,6 +924,11 @@ var _sanctioned: Dictionary = {}
 ## distance along the path without being rung out.
 func sanction_flight(id: int) -> void:
 	_sanctioned[id] = true
+
+
+## Ends fighter id's sanctioned flight early (struck in the air: it is on its own).
+func unsanction_flight(id: int) -> void:
+	_sanctioned.erase(id)
 
 
 ## Fighter f, having left the floor, has come down on it at `at`: on a winding
