@@ -85,10 +85,11 @@ func bot_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2, charge: flo
 	var spot := base + right * end
 	var need := sqrt(arrive * arrive + 2.0 * Rules.GONG_BALL_FRICTION * ball.distance_to(spot))
 	var roll := (need - arrive) / Rules.GONG_BALL_FRICTION
-	# The charge that sends it there (a Fighter's power taken as 1).
-	var span := Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN
-	var to := clampf((need - Rules.PROP_KICK_MIN) / span, 0.0, Rules.GOLF_FU_BOT_CHARGE_MAX)
+	# The bot plays it at that speed (its own charge for it), letting go as
+	# a Swing that sends it there at a power of 1 would (no softer than the
+	# softest a bot plays).
+	var to := clampf(Rules.golf_fu_charge_for_speed(need, 1.0), Rules.GOLF_FU_BOT_MIN_SWING, Rules.GOLF_FU_BOT_CHARGE_MAX)
 	var when := course.clock + Rules.golf_fu_bot_lead(to) + roll
 	if absf(across_at(spec, when) - end) > Rules.GOLF_FU_CUP_TRACK_BOT_TOL:
 		return {"wait": true}
-	return {"aim": ball.direction_to(spot), "charge": to, "timed": true}
+	return {"aim": ball.direction_to(spot), "speed": need, "timed": true}

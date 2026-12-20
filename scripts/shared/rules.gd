@@ -325,6 +325,8 @@ const GOLF_FU_BOT_CHARGE_MAX := 0.98
 const GOLF_FU_BOT_LEAD := 0.1
 const GOLF_FU_BOT_LEAD_PER_CHARGE := 1.2
 const GOLF_FU_BOT_LEAD_TAP := 0.35
+## The softest Swing (charge) a Golf-Fu bot plays.
+const GOLF_FU_BOT_MIN_SWING := 0.2
 ## Golf-Fu bots' long shots (BotBrain._golf_fu): aimed at the furthest point
 ## along the path a ball can roll to straight, up to GOLF_FU_BOT_SIGHT m on,
 ## charged for the ball to roll GOLF_FU_BOT_CARRY times that far (the rail
@@ -4812,6 +4814,13 @@ static func boss_of_arena(arena_id: String) -> Dictionary:
 ## bot's ball leaving, for a Swing let go at this charge.
 static func golf_fu_bot_lead(charge: float) -> float:
 	return GOLF_FU_BOT_LEAD_TAP if charge <= 0.0 else GOLF_FU_BOT_LEAD + charge * GOLF_FU_BOT_LEAD_PER_CHARGE
+
+
+## The charge a Swing (or a kick) is let go at for the ball to leave at
+## `speed` m/s, by a fighter of this power (Golf-Fu's ball: GolfFu.kick_ball).
+## Not clamped: below 0 no Swing is that soft.
+static func golf_fu_charge_for_speed(speed: float, power: float) -> float:
+	return (speed / sqrt(power) - PROP_KICK_MIN) / (PROP_KICK_SPIN - PROP_KICK_MIN)
 
 
 static func projectile_ready(charge: float, charge_time: float) -> bool:

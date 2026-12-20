@@ -230,10 +230,12 @@ func bot_goal(_course: GolfFu, _id: int, _at: Vector2, to: Vector2) -> Vector2:
 ## `charge` (0..1; 0 a tap). Return {} for no say, or any of: "wait": true
 ## (hold it for now: a door not lined up, a gate shut, a ball to carry),
 ## "aim": Vector2 (play it this way instead), "charge": float (this hard
-## instead: a lacquer putt, a kicker's pace), "timed": true (you timed it:
-## the ball leaves Rules.golf_fu_bot_lead(charge) s from now, whatever the
-## animal). A wait from any family holds; else the first family's aim and
-## charge are taken.
+## instead: a lacquer putt, a kicker's pace), "speed": float (the ball
+## leaving at this many m/s, whatever the animal's power: the bot works out
+## its charge; a power of 1's charge for it is what "timed" reckons with),
+## "timed": true (you timed it: the ball leaves Rules.golf_fu_bot_lead(charge)
+## s from now, whatever the animal). A wait from any family holds; else the
+## first family's aim, charge and speed are taken.
 func bot_shot(_course: GolfFu, _id: int, _ball: Vector2, _aim: Vector2, _charge: float) -> Dictionary:
 	return {}
 

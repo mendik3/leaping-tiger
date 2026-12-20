@@ -367,7 +367,11 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 	_walked = walk_vel
 	walk_vel = Vector2.ZERO
 	if smash_out and is_in() and state != State.KNOCKBACK:
-		_fling_out(arena_radius)  # nothing it was doing keeps a Smashed fighter in
+		# Nothing it was doing keeps a Smashed fighter in.
+		if hazard != null and hazard.smash_flies_through():
+			skip_out()  # Golf-Fu: rung out where it is
+		else:
+			_fling_out(arena_radius)
 	var swing_pressed := input.swing and not prev_swing
 	var dodge_pressed := input.dodge and not prev_dodge
 	var parry_pressed := input.parry and not prev_parry

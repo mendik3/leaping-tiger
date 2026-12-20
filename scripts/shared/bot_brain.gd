@@ -47,10 +47,21 @@ const GOLF_FU_PIECE_REACH := 2.0  ## m off a floor piece's side still walked to 
 ## that still drops (Rules.GOLF_FU_CUP_SPEED), never below GOLF_FU_MIN_SWING.
 const GOLF_FU_GREEN := 12.0
 const GOLF_FU_ARRIVE := 0.35
-const GOLF_FU_MIN_SWING := 0.2
+## The softest Swing a Golf-Fu bot plays (Rules.GOLF_FU_BOT_MIN_SWING).
 ## Where even that would run past too fast to drop (_golf_swing_too_fast:
 ## some animals' softest Swing is harder), a bot taps the ball on instead
 ## (its Combo's first hit), a short roll at a time.
+const GOLF_FU_MIN_SWING := Rules.GOLF_FU_BOT_MIN_SWING
+## The least ball drag (per s) a Golf-Fu bot reckons a shot's roll with.
+const GOLF_FU_DRAG_MIN := 0.5
+## A family's aim this far (rad) inside the edge of a bot's Swing arc counts
+## as reachable from where it stands.
+const GOLF_FU_ARC_MARGIN := 0.15
+## A fight on the way: it follows its rival to this share of its reach, swings
+## only at one within this height (m) of it and this far inside its reach.
+const GOLF_FU_FIGHT_KEEP := 0.8
+const GOLF_FU_FIGHT_HEIGHT := 0.5
+const GOLF_FU_FIGHT_INSIDE := 0.2
 ## How far along a bank shot (off the rail by the ball) a bot looks for a
 ## pond or a rail-less edge before playing it.
 const GOLF_FU_BANK_LOOK := 18.0
@@ -3152,9 +3163,9 @@ func _golf_power(me: Fighter, course: GolfFu, own_ball: GongBall, goal: Vector2,
 	var past := goal + ball.direction_to(goal) * Rules.GOLF_FU_BOT_PAST
 	dist *= Rules.GOLF_FU_BOT_SHORT if goal == course.cup() or course.risky_line(goal, past, Rules.GOLF_FU_BOT_ZONE_ROOM) \
 		else Rules.GOLF_FU_BOT_CARRY
-	var drag := maxf(0.5, Rules.GONG_BALL_FRICTION * course.ball_drag_mult(ball) + course.ball_drag(ball))
+	var drag := maxf(GOLF_FU_DRAG_MIN, Rules.GONG_BALL_FRICTION * course.ball_drag_mult(ball) + course.ball_drag(ball))
 	var speed := sqrt(2.0 * drag * dist)
-	var power := (speed / sqrt(me.stat("power")) - Rules.PROP_KICK_MIN) / (Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN)
+	var power := Rules.golf_fu_charge_for_speed(speed, me.stat("power"))
 	power = clampf(power + slope, GOLF_FU_MIN_SWING, Rules.GOLF_FU_BOT_CHARGE_MAX)
 	if gentle >= 0.0:
 		power = maxf(GOLF_FU_MIN_SWING, minf(gentle, 0.67) + slope)
@@ -3167,7 +3178,7 @@ func _golf_power(me: Fighter, course: GolfFu, own_ball: GongBall, goal: Vector2,
 func _golf_swing_too_fast(me: Fighter, course: GolfFu, ball: Vector2, dist: float) -> bool:
 	var least := _golf_swing_charge(me, GOLF_FU_MIN_SWING)
 	var speed := lerpf(Rules.PROP_KICK_MIN, Rules.PROP_KICK_SPIN, least) * sqrt(me.stat("power"))
-	var drag := maxf(0.5, Rules.GONG_BALL_FRICTION * course.ball_drag_mult(ball) + course.ball_drag(ball))
+	var drag := maxf(GOLF_FU_DRAG_MIN, Rules.GONG_BALL_FRICTION * course.ball_drag_mult(ball) + course.ball_drag(ball))
 	var arrive := sqrt(maxf(0.0, speed * speed - 2.0 * drag * dist))
 	return arrive > Rules.GOLF_FU_CUP_SPEED * Rules.GOLF_FU_BOT_PUTT_ARRIVE
 
@@ -3177,7 +3188,7 @@ func _golf_swing_too_fast(me: Fighter, course: GolfFu, ball: Vector2, dist: floa
 static func _golf_gentle(me: Fighter, dist: float) -> float:
 	var arrive := Rules.GOLF_FU_CUP_SPEED * GOLF_FU_ARRIVE
 	var speed := sqrt(arrive * arrive + 2.0 * Rules.GONG_BALL_FRICTION * dist)
-	return (speed / sqrt(me.stat("power")) - Rules.PROP_KICK_MIN) / (Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN)
+	return Rules.golf_fu_charge_for_speed(speed, me.stat("power"))
 
 
 ## Golf-Fu, walking: a bot that has not got GOLF_FU_UNSTICK_MOVE m anywhere in
@@ -3216,19 +3227,27 @@ func _golf_shot(me: Fighter, course: GolfFu, ball: Vector2, aim: Vector2, charge
 		return false
 	var said: Vector2 = say.get("aim", aim)
 	var to_ball := ball - Vector2(me.pos.x, me.pos.z)
-	var limit := deg_to_rad(Rules.SWING_ARC_DEG * me.mod("swing_arc") * 0.5) - 0.15
+	var limit := deg_to_rad(Rules.SWING_ARC_DEG * me.mod("swing_arc") * 0.5) - GOLF_FU_ARC_MARGIN
 	if charge > 0.0 and absf(said.angle_to(to_ball)) > limit:
 		if not rescue:
 			_golf_said_aim = said.normalized()
 			return false
 		said = to_ball.normalized().rotated(clampf(to_ball.angle_to(said), -limit, limit))
-	if say.has("charge") and charge > 0.0:
+	# A family that timed the shot (a door to pass) reckons it leaves
+	# Rules.golf_fu_bot_lead(charge) s from now: the bot keeps to that (for a
+	# "speed", the charge a power of 1 lets go at for it).
+	var lead := Rules.golf_fu_bot_lead(charge)
+	if charge > 0.0 and say.has("speed"):
+		var speed := float(say["speed"])
+		lead = Rules.golf_fu_bot_lead(clampf(Rules.golf_fu_charge_for_speed(speed, 1.0), GOLF_FU_MIN_SWING, Rules.GOLF_FU_BOT_CHARGE_MAX))
+		charge = Rules.golf_fu_charge_for_speed(speed, me.stat("power"))
+	elif charge > 0.0 and say.has("charge"):
+		charge = float(say["charge"])
+	if charge > 0.0:
 		# A Swing stays a Swing (a tap goes straight away from the bot, not
 		# along a family's aim): as soft as it gets, at the least.
-		charge = _golf_swing_charge(me, maxf(float(say["charge"]), GOLF_FU_MIN_SWING))
-	# A family that timed the shot (a door to pass) reckons it leaves
-	# Rules.golf_fu_bot_lead(charge) s from now: the bot keeps to that.
-	_golf_press(me, said, charge, f, 0, Rules.golf_fu_bot_lead(charge) if bool(say.get("timed", false)) else -1.0)
+		charge = _golf_swing_charge(me, maxf(charge, GOLF_FU_MIN_SWING))
+	_golf_press(me, said, charge, f, 0, lead if bool(say.get("timed", false)) else -1.0)
 	return true
 
 
@@ -3274,7 +3293,11 @@ func _golf_start(ticks: int, f: InputFrame) -> void:
 ## Knocked out of it, it gives the Swing up.
 func _golf_swinging(me: Fighter, ball: Vector2, at: Vector2, f: InputFrame) -> bool:
 	if _golf_defer > 0:
-		# Waiting to press, so a timed shot leaves when its family reckoned.
+		# Waiting to press, so a timed shot leaves when its family reckoned. A
+		# tap (it sends the ball straight away from the bot) faces the ball,
+		# wherever the bot's last steps carried it meanwhile.
+		if _golf_pending == 0 and _golf_fight == 0 and at.distance_to(ball) > 0.1:
+			_golf_charge_aim = at.direction_to(ball)
 		f.aim = _golf_charge_aim
 		_golf_defer -= 1
 		if _golf_defer == 0 and me.state == Fighter.State.NORMAL and me.combo_window <= 0.0:
@@ -3294,7 +3317,7 @@ func _golf_swinging(me: Fighter, ball: Vector2, at: Vector2, f: InputFrame) -> b
 		for o: Fighter in _golf_rival_fighters:
 			if o.id == _golf_fight:
 				target = Vector2(o.pos.x, o.pos.z)
-				keep = me.stat("reach") * 0.8
+				keep = me.stat("reach") * GOLF_FU_FIGHT_KEEP
 				_golf_charge_aim = at.direction_to(target) if at.distance_to(target) > 0.1 else _golf_charge_aim
 	f.aim = _golf_charge_aim
 	if _golf_hold > 0:
@@ -3323,10 +3346,10 @@ func _golf_fight_on_the_way(me: Fighter, course: GolfFu, ball: Vector2, at: Vect
 	if at.distance_to(ball) < reach + Rules.GOLF_FU_BOT_FIGHT_BALL_CLEAR or (resting and at.distance_to(ball) < GOLF_FU_STAND * 2.0):
 		return false
 	for o: Fighter in _golf_rival_fighters:
-		if o.state == Fighter.State.DODGE or o.respawn_protection > 0.0 or absf(o.pos.y - me.pos.y) > 0.5:
+		if o.state == Fighter.State.DODGE or o.respawn_protection > 0.0 or absf(o.pos.y - me.pos.y) > GOLF_FU_FIGHT_HEIGHT:
 			continue
 		var to := Vector2(o.pos.x, o.pos.z) - at
-		if to.length() > reach + o.stat("radius") - 0.2:
+		if to.length() > reach + o.stat("radius") - GOLF_FU_FIGHT_INSIDE:
 			continue
 		if _rng.randf() >= Rules.GOLF_FU_BOT_FIGHT_CHANCE * float(_golf_level()["fight"]):
 			return false

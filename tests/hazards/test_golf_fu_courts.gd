@@ -82,15 +82,17 @@ func test_a_smash_in_the_courtyard_always_rings_out() -> void:
 		f.balance = 0.0
 		f.apply_hit(dir, 0.3, Rules.GOLF_FU_KNOCK_MULT)
 		var out_at := -1.0
+		var furthest := 0.0
 		for i in ceili(6.0 / Rules.DT):
 			s.step({})
+			furthest = maxf(furthest, centre.distance_to(Vector2(f.pos.x, f.pos.z)))
 			if s.ringout_times.has(2):
 				out_at = i * Rules.DT
 				break
-		if out_at < 0.0 or out_at > 2.0:
+		if out_at < 0.0 or out_at > 2.0 or furthest < r + 1.0:
 			ok = false
-			worst = "Smashed toward %s: rung out at %.2f s" % [dir, out_at]
-	t.check(ok, "Smashed inside the courtyard, any way, it rings out within 2 s (%s)" % worst)
+			worst = "Smashed toward %s: rung out at %.2f s, %.1f m out" % [dir, out_at, furthest]
+	t.check(ok, "Smashed inside the courtyard, any way, it flies over the ring and rings out within 2 s (%s)" % worst)
 	t.done()
 
 

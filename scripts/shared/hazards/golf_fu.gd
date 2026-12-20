@@ -451,7 +451,7 @@ func bot_goal(id: int, at: Vector2, to: Vector2) -> Vector2:
 
 
 ## The families' say on bot `id`'s shot (GolfFuGimmick.bot_shot): {"wait":
-## true} if any holds it, else the first "aim" and "charge" given, and
+## true} if any holds it, else the first "aim", "charge" and "speed" given, and
 ## "timed" if any timed it (Rules.golf_fu_bot_lead).
 func bot_shot(id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary:
 	var out := {}
@@ -459,7 +459,7 @@ func bot_shot(id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary
 		var say := g.bot_shot(self, id, ball, aim, charge)
 		if bool(say.get("wait", false)):
 			return {"wait": true}
-		for k: String in ["aim", "charge"]:
+		for k: String in ["aim", "charge", "speed"]:
 			if say.has(k) and not out.has(k):
 				out[k] = say[k]
 		if bool(say.get("timed", false)):
