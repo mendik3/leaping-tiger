@@ -141,30 +141,60 @@ func test_the_back_sways_a_blind_walker_off_and_a_timed_one_crosses() -> void:
 	t.done()
 
 
-func test_the_mouth_drops_a_ball_from_its_tail_on_the_spine() -> void:
+## The tail drops the ball in front of the tongue's ramp, lined up with it
+## (on the approach side, clear of the ramp and the edge), so the next
+## stroke goes straight over it.
+func test_the_mouth_drops_a_ball_in_front_of_the_tongue() -> void:
 	var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
 	var course := s.hazard as GolfFu
 	var spec := course.layout()
 	GolfFuTestKit.put(s.fighters[1], spec["tee"])
 	var head: Array = (spec["mouth_heads"] as Array)[0]
-	var mouth: Vector2 = head[0]
+	var mouth: Vector2 = head[4]
 	var axis := mouth.direction_to(head[1] as Vector2)
 	while not GolfFuMouths.open(s.fight_time + 0.5):
 		s.step({})
 	var ball := course.ball_for(1)
-	var from := mouth - axis * 2.5
+	var from := mouth - axis * 3.0
 	ball.pos = Vector3(from.x, 0, from.y)
 	ball.vel = Vector3(axis.x, 0, axis.y) * 5.5
 	var swallowed := false
 	var spat := false
-	for i in roundi(5.0 / Rules.DT):
+	var kicked := false
+	for i in roundi(6.0 / Rules.DT):
 		s.step({})
 		for ev: Dictionary in s.events:
 			swallowed = swallowed or String(ev["t"]) == "golf_fu_mouths_swallow"
 			spat = spat or String(ev["t"]) == "golf_fu_mouths_spit"
-	var at := course.progress_at(Vector2(ball.pos.x, ball.pos.z))
-	t.check(swallowed and spat and at > 158.0 and at < 175.0,
-		"at 5.5 m/s into open jaws at s 84, out of the tail on the spine (s %.0f)" % at)
+			kicked = kicked or String(ev["t"]).begins_with("golf_fu_kickers")
+	var rest := Vector2(ball.pos.x, ball.pos.z)
+	var lip: Array = (spec["kicker_lips"] as Array)[0]
+	var d: Vector2 = lip[1]
+	var rel := rest - (lip[0] as Vector2)
+	var before := -rel.dot(d)  # m before the lip, on the approach side
+	var side := absf(rel.dot(d.orthogonal()))
+	t.check(swallowed and spat and not kicked and ball.vel.length() < 0.01,
+		"into open jaws at s 84, out of the tail, at rest, never touching the tongue")
+	t.check(before > Rules.GOLF_FU_KICKER_LENGTH + Rules.GONG_BALL_RADIUS and before < 4.0 and side < 0.3,
+		"it rests in front of the tongue's ramp, lined up with its lip (%.2f m before it, %.2f m to the side)" % [before, side])
+	t.check(GolfFuPath.edge_room(spec, rest) > 1.5, "with room to stand behind it (%.2f m)" % GolfFuPath.edge_room(spec, rest))
+	t.done()
+
+
+## From where the tail leaves it, a full Swing straight up the tongue jumps
+## the corner onto the last Leg, for the strongest and the weakest hitters.
+func test_a_full_swing_from_the_tail_spot_clears_the_tongue() -> void:
+	var spec := _spec()
+	var head: Array = (spec["mouth_heads"] as Array)[0]
+	var tail: Vector2 = head[2]
+	var lip: Array = (spec["kicker_lips"] as Array)[0]
+	var rest := tail + (head[3] as Vector2) * (Rules.GOLF_FU_MOUTH_OUT * Rules.GOLF_FU_MOUTH_OUT / (2.0 * Rules.GONG_BALL_FRICTION))
+	for animal: String in ["elephant", "mouse", "duck"]:
+		var r := GolfFuTestKit.swing(HOLE, animal, rest, lip[1], 1.0, 6.0)
+		var ev: Dictionary = r["events"]
+		var end: Vector2 = r["end"]
+		t.check(int(ev.get("golf_fu_kickers_launch", 0)) == 1 and not ev.has("golf_fu_dunk") and end.x > 205.0,
+			"a full %s Swing (%.1f m/s) from the tail's spot flies the tongue onto the last Leg (s %.0f)" % [animal, float(r["v0"]), end.x])
 	t.done()
 
 
@@ -216,14 +246,14 @@ func test_stopping_on_the_back_is_a_fall() -> void:
 func test_rollback_through_the_mouth_and_on_the_tiles() -> void:
 	var tiles := _tiles()
 	var head: Array = (_spec()["mouth_heads"] as Array)[0]
-	var mouth: Vector2 = head[0]
+	var mouth: Vector2 = head[4]
 	var axis := mouth.direction_to(head[1] as Vector2)
 	var poke := func(m: MatchSim, _tick: int) -> void:
 		var now := roundi(m.sim.fight_time / Rules.DT)
 		var course := m.sim.hazard as GolfFu
 		if now == 12:
 			var ball := course.ball_for(2)
-			var from := mouth - axis * 2.5
+			var from := mouth - axis * 3.0
 			ball.pos = Vector3(from.x, 0, from.y)
 			ball.vel = Vector3(axis.x, 0, axis.y) * 5.5
 		elif now == 240:

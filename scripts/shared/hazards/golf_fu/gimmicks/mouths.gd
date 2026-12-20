@@ -3,11 +3,11 @@ extends GolfFuGimmick
 ## The dragon mouth (glossary: Dragon mouth; docs/golf-fu-course.md): a stone
 ## dragon's head facing down the hole toward the tee. Its jaws are open
 ## Rules.GOLF_FU_MOUTH_OPEN s of every GOLF_FU_MOUTH_CYCLE s (a pure function
-## of the fight time); open, a ball meeting its mouth at GOLF_FU_MOUTH_MIN to
-## GOLF_FU_MOUTH_MAX m/s is swallowed, hidden GOLF_FU_MOUTH_RIDE s (it cannot
-## be struck), and comes out of the tail at GOLF_FU_MOUTH_OUT m/s along the
-## path. Too slow, too fast or shut, the mouth is a Bumper; the head behind
-## it is one always. Balls only. The stroke spot stays its own fighter's.
+## of the fight time); open, a ball rolling into its mouth at any pace (from
+## GOLF_FU_MOUTH_MIN m/s, a soft putt, to a full Swing) is swallowed, hidden
+## GOLF_FU_MOUTH_RIDE s (it cannot be struck), and comes out of the tail at
+## GOLF_FU_MOUTH_OUT m/s along the path. Shut, or met from too far off its
+## axis, the mouth is a Bumper; the head behind it is one always. Balls only. The stroke spot stays its own fighter's.
 ## Hole data "mouths": [[s, across, exit s, exit across], ...]. Its look:
 ## arena_views/golf_fu/mouths.gd. Events: golf_fu_mouths_swallow (id, k, x,
 ## z), golf_fu_mouths_spit (id, k, x, z, dx, dz, reloc: true).
@@ -21,15 +21,17 @@ static func test_holes() -> Dictionary:
 	return {"test_mouths": GolfFuZones.test_hole("Dragon mouth (test)", {"mouths": [[30.0, -1.5, 60.0, 1.0]]})}
 
 
-## Resolved "mouth_heads": [mouth (x, z), head (x, z), tail (x, z), out
-## (unit)] each.
+## Resolved "mouth_heads": [mouth disc centre (x, z), head (x, z), tail (x,
+## z), out (unit), mouth point, the jaw's lip (x, z)] each. The disc sits
+## back so its front is GOLF_FU_MOUTH_REACH m in front of the mouth point.
 func resolve(spec: Dictionary) -> void:
 	var out: Array = []
 	for entry: Array in spec.get(key, []):
 		var mouth := GolfFuPath.path_point(spec, float(entry[0]), float(entry[1]))
 		var d: Vector2 = GolfFuPath.path_at(spec, float(entry[0]))[1]
 		var tail := GolfFuPath.path_point(spec, float(entry[2]), float(entry[3]))
-		out.append([mouth, mouth + d * Rules.GOLF_FU_MOUTH_BACK, tail, GolfFuPath.path_at(spec, float(entry[2]))[1]])
+		var disc := mouth + d * (Rules.GOLF_FU_MOUTH_RADIUS - Rules.GOLF_FU_MOUTH_REACH)
+		out.append([disc, mouth + d * Rules.GOLF_FU_MOUTH_BACK, tail, GolfFuPath.path_at(spec, float(entry[2]))[1], mouth])
 	spec["mouth_heads"] = out
 
 
@@ -51,15 +53,16 @@ func solids(course: GolfFu, _t: float, out: Array) -> void:
 
 
 ## A ball about to meet an open mouth this tick (judged before it rolls, on
-## its own velocity): rolling into the mouth along its axis (its direction
-## within GOLF_FU_MOUTH_ALIGN of it), at GOLF_FU_MOUTH_MIN to MAX m/s, its
-## centre within the lip's half-width of the axis. Else the mouth is a Bumper.
+## its own velocity): rolling into the mouth roughly along its axis (its
+## direction within GOLF_FU_MOUTH_ALIGN of it), at GOLF_FU_MOUTH_MIN m/s or
+## more, its centre within the lip's half-width of the axis. Else the mouth
+## is a Bumper.
 func _swallows(course: GolfFu, t: float, shot: GongBall) -> int:
 	if not open(t) or not GolfFuZones.grounded(shot):
 		return -1
 	var v := Vector2(shot.vel.x, shot.vel.z)
 	var speed := v.length()
-	if speed < Rules.GOLF_FU_MOUTH_MIN or speed > Rules.GOLF_FU_MOUTH_MAX:
+	if speed < Rules.GOLF_FU_MOUTH_MIN:
 		return -1
 	var at := Vector2(shot.pos.x, shot.pos.z)
 	var heads: Array = course.layout().get("mouth_heads", [])

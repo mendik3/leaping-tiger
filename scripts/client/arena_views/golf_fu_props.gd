@@ -68,7 +68,7 @@ const TAIKO_RADIUS := 1.2
 const TAIKO_RAISE := 0.14
 ## The dragon head: the mouth's floor is this wide between the lower teeth, and
 ## the palate this high over it; the lower jaw's hinge, and the angle (rad) that shuts it.
-const DRAGON_MOUTH_WIDTH := 1.8
+const DRAGON_MOUTH_WIDTH := 2.9
 const DRAGON_MOUTH_OPEN := 1.6
 const DRAGON_HINGE := Vector3(0, 0.0, 0.5)
 const DRAGON_JAW_SHUT := 0.52

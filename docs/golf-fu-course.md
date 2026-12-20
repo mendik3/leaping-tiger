@@ -229,7 +229,7 @@ From the bench: everyone walks 5.5 m/s and sprints 7.4 m/s, a full Swing rolls a
 ### Ball flourishes (about one stroke each)
 - **Trap lanterns** (Lantern Banks) are the opposite of a flourish: a ball rolling under one is thrown back up the hole. The flourish is putting through a gap the lantern has just left.
 - **Kickers:** Bamboo Bend's ski-jump into the gauntlet (10.9 m/s or more at the lip), Thunder Drums' dais kicker (9.5 m/s or more) and Dragon Spine's dragon tongue (10.4 m/s or more, short is Dunked).
-- **The dragon mouth** (Dragon Spine): 4-7 m/s into open jaws, out at the tail 76 m on. With a stroke worth 1.6-2.3 s, it is a showpiece, not a gamble.
+- **The dragon mouth** (Dragon Spine): any pace into open jaws (a soft putt to a full Swing; the jaws' timing is the only skill), out at the tail about 77 m on, resting lined up in front of the dragon tongue. With a stroke worth 1.6-2.3 s, it is a showpiece, not a gamble. (It took only 4-7 m/s through a narrow lip at first: the user found it too hard and the speed rule unreadable.)
 - **Drums A and B and the war drum** throw balls.
 - **Streams** (Lantern Banks, Waterfall Run): the flow is a floor, not a brake. A ball in the stream never drops below the flow (6 m/s). The gamble is overshooting into the pool at its end. Waterfall Run's first stream is a **race** instead (12 m/s, `GOLF_FU_STREAMS_RACE`, no pool): a boost round the first bend.
 - **The pachinko board** (Waterfall Run) sorts the ball into one of four slots.
@@ -424,7 +424,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
   - The spine: a 7 m ridge, the highest Leg (3.2 m), with knobs.
   - A corner down 2 m to the last Leg and a bowl green.
 - **Gimmicks:**
-  - **The dragon mouth** (balls only): up a lip ramp at s 84; jaws open 2.6 s of every 4 s; takes a ball at 4-7 m/s and drops it from the tail on the spine (s 160).
+  - **The dragon mouth** (balls only): at s 84 (across -1.6), a wide mouth (2.9 m) with a glowing aim lane on the floor in front of its lip, as wide as the catch, bright while the jaws are open; jaws open 2.6 s of every 4 s (the eyes go hot 0.6 s before they shut); takes a ball at any pace from 0.5 m/s rolling in within about 60 degrees of the lane and 1.3 m of its middle, and drops it from the tail on the spine (s 161.4, across +1.5). It rolls 4.6 m and rests in front of the tongue's ramp, lined up with it (s 166, across +1.5, 3 m before the lip), so the next stroke is a full Swing straight over the tongue.
   - **The crumbling dragon's back** (the fighter's shortcut):
     - A 20 m bridge of basalt tiles (2 m each, 3 m wide, no rails) from the spine (s 156.4, before the tail and the tongue) straight across to the last Leg (s 231.8, 7 m short of the cup). It skips 75 m of path and saves 55 m (after the user's playtest note; it was s 174.5 to 214, saving 19 m).
     - A tile **crumbles** `GOLF_FU_TILE_CRUMBLE` 0.6 s after anything touches it, and **regrows** `GOLF_FU_TILE_REGROW` 8 s later.
@@ -709,7 +709,7 @@ Unchanged in look:
 ### Kept from before (brief)
 - **Koi pond and plunge pool:** a ball's centre in water is Dunked; a fighter in it is rung out and returns on the bank. `GOLF_FU_DUNK_TIME` 0.6 s.
 - **Stream channel:** a ball in it never drops below `GOLF_FU_STREAM_SPEED` 6 m/s along the flow (the flow is a floor, not a brake). A struck ball keeps any extra pace. Fighters are pushed at 2 m/s. Every stream ends in its pool.
-- **Dragon mouth** (balls only): jaws 2.6 s open, 1.4 s shut; swallows at 4-7 m/s; a 2.5 s ride; out of the tail at 5 m/s. A shut head is a Bumper.
+- **Dragon mouth** (balls only): jaws 2.6 s open, 1.4 s shut; swallows at any pace (0.5 m/s up) within `GOLF_FU_MOUTH_LIP` 1.3 m of its axis and `GOLF_FU_MOUTH_ALIGN` 0.5 of its line; a 2.5 s ride; out of the tail at 5 m/s. A shut head, or a ball well off its line, is a Bumper (`GOLF_FU_MOUTH_RADIUS` 1.4 m, its front 0.9 m before the lip). The aim lane on the floor shows the catch.
 - **Taiko drum and war drum:**
   - A ball on the skin above 3 m/s pops 16 m/s up along its throw line.
   - Fighters bounce in place, except on a beat drum (drum B), which throws a fighter on the skin at the BOOM along its throw line in a fixed arc.
@@ -957,7 +957,7 @@ Each was borrowed as a mechanic and re-dressed; no hole copies another game's la
 - **Tide shallows**: water that floods and drains on a cycle; balls float, fighters wade, nobody is rung out. _Avoid_: flood zone, river (for the rule).
 - **Stream channel**: running water along the fairway that carries balls at no less than its flow and pushes fighters. _Avoid_: conveyor.
 - **Trap lantern**: a paper lantern gliding on a wire across or along a Golf-Fu fairway; a ball rolling under it is thrown back up the Hole to its **exit** lantern. Balls only. _Avoid_: portal, teleporter, lantern pair.
-- **Dragon mouth**: a stone dragon's head that swallows a ball at the right pace while its jaws are open, and drops it from its tail. Balls only. _Avoid_: tunnel.
+- **Dragon mouth**: a stone dragon's head that swallows a ball at any pace while its jaws are open, and drops it from its tail. Balls only. _Avoid_: tunnel.
 - **Taiko drum**: a drum flush in the fairway that throws a rolling ball along its throw line; a **beat drum** also throws fighters on its drummer's beat. _Avoid_: trampoline, jump pad.
 - **Kicker**: a ramp with a lip that launches a ball hit hard enough; a slower ball rolls back. _Avoid_: jump, launcher.
 - **Gong wall**: a balustrade set with gongs that send a ball away faster. _Avoid_: bumper board.

@@ -392,25 +392,30 @@ const GOLF_FU_TRAP_BOT_RELEASES: Array[float] = [0.4, 0.8, 1.2]
 ## leave it be.
 const GOLF_FU_GROUNDED := 0.05
 ## The dragon mouth (GolfFuMouths): its jaws are open GOLF_FU_MOUTH_OPEN s of
-## every GOLF_FU_MOUTH_CYCLE s; open, it swallows a ball meeting its mouth
-## (GOLF_FU_MOUTH_RADIUS m) at GOLF_FU_MOUTH_MIN to GOLF_FU_MOUTH_MAX m/s; the
-## ball rides GOLF_FU_MOUTH_RIDE s and leaves the tail at GOLF_FU_MOUTH_OUT
-## m/s. The head behind the mouth is a GOLF_FU_MOUTH_HEAD m Bumper, set
-## GOLF_FU_MOUTH_BACK m back.
+## every GOLF_FU_MOUTH_CYCLE s; open, it swallows a ball rolling into its
+## mouth at any pace from GOLF_FU_MOUTH_MIN m/s up (a soft putt to a full
+## Swing: the jaws' timing is the only skill); the ball rides
+## GOLF_FU_MOUTH_RIDE s and leaves the tail at GOLF_FU_MOUTH_OUT m/s. The
+## mouth is a GOLF_FU_MOUTH_RADIUS m Bumper whose front reaches
+## GOLF_FU_MOUTH_REACH m in front of the mouth point (the jaw's lip); the
+## head behind it is a GOLF_FU_MOUTH_HEAD m Bumper, GOLF_FU_MOUTH_BACK m back.
+## (MIN is not 0 so a ball left resting against shut jaws is not inhaled as
+## they open.)
 const GOLF_FU_MOUTH_CYCLE := 4.0
 const GOLF_FU_MOUTH_OPEN := 2.6
-const GOLF_FU_MOUTH_RADIUS := 0.9
-const GOLF_FU_MOUTH_MIN := 4.0
-const GOLF_FU_MOUTH_MAX := 7.0
+const GOLF_FU_MOUTH_RADIUS := 1.4
+const GOLF_FU_MOUTH_REACH := 0.9
+const GOLF_FU_MOUTH_MIN := 0.5
 const GOLF_FU_MOUTH_RIDE := 2.5
 const GOLF_FU_MOUTH_OUT := 5.0
-const GOLF_FU_MOUTH_HEAD := 1.3
-const GOLF_FU_MOUTH_BACK := 1.6
-## A ball is swallowed only rolling in along the mouth's axis (the cosine of
-## its angle to it at least GOLF_FU_MOUTH_ALIGN), its centre within
-## GOLF_FU_MOUTH_LIP m of the axis (the lip's half-width less a little).
-const GOLF_FU_MOUTH_ALIGN := 0.8
-const GOLF_FU_MOUTH_LIP := 0.75
+const GOLF_FU_MOUTH_HEAD := 1.5
+const GOLF_FU_MOUTH_BACK := 1.9
+## A ball is swallowed rolling in roughly along the mouth's axis (the cosine
+## of its angle to it at least GOLF_FU_MOUTH_ALIGN, about 60 degrees), its
+## centre within GOLF_FU_MOUTH_LIP m of the axis (the lip's half-width less a
+## little; the aim lane on the floor is this wide).
+const GOLF_FU_MOUTH_ALIGN := 0.5
+const GOLF_FU_MOUTH_LIP := 1.3
 ## Kickers (GolfFuKickers): a ball crossing a kicker's lip forward at its gate
 ## speed or more (GOLF_FU_KICKER_MIN_SPEED unless its entry says) flies, given
 ## its lift (m/s up) and flagged in flight (over rails and the void) until it
@@ -1098,7 +1103,8 @@ const GOLF_FU_COURSES := {
 	# Hole 7: an inward coil on volcanic heights. The 13 m plaza, a bend up to
 	# the spine (a 7 m ridge, the highest Leg at 3.2 m, with knobs), a corner
 	# down 2 m to the last Leg and a bowl green. The dragon mouth swallows a
-	# ball at s 84 and drops it from the tail on the spine; the dragon-tongue
+	# ball at s 84 and drops it from the tail on the spine, in front of the
+	# tongue's ramp (lined up to shoot over it); the dragon-tongue
 	# kicker throws a hard ball across the last corner; the crumbling dragon's
 	# back is the fighters' big shortcut from the spine to the last Leg near
 	# the cup; the war drum at the
@@ -1115,7 +1121,7 @@ const GOLF_FU_COURSES := {
 		# (x -8) and comes down on the last Leg 7 m short of the cup: a 75 m
 		# skip of the spine's end, its corner and the last Leg, saving 55 m.
 		"crumbling_tiles": [[156.43, 231.84, 1.5, GOLF_FU_DRAGON_SWAY]],
-		"mouths": [[84.0, -2.2, 160.0, -2.0]],
+		"mouths": [[84.0, -1.6, 161.4, 1.5]],
 		"kickers": [[166.0, -1.5, 1.4, 19.0, GOLF_FU_KICKER_MIN_SPEED, "tongue", Vector2(222, 0)]],
 		# The war drum at the corner of Legs 2 and 3 throws a ball about 18 m
 		# on along the spine (balls; fighters bounce).
