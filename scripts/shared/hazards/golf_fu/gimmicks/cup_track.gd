@@ -61,7 +61,8 @@ func cup_at(course: GolfFu, _cup: Vector2) -> Vector2:
 ## Bots (GolfFuGimmick.bot_shot): near the cup, putt at the end of the
 ## groove nearer the ball, where the cup lingers, timed to arrive while it is
 ## there (within GOLF_FU_CUP_TRACK_BOT_TOL m of the end), charged for that
-## distance; till then, wait.
+## distance; till then, wait. Its shots are "timed": the ball leaves
+## Rules.golf_fu_bot_lead(charge) s after it says go.
 func bot_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary:
 	var spec := course.layout()
 	var d_cup := ball.distance_to(course.cup())
@@ -73,9 +74,9 @@ func bot_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2, charge: flo
 		# A tap (too near for a Swing; it goes straight on): wait until the cup
 		# will be on its line as it gets there.
 		var tap_roll := d_cup / maxf(arrive, 0.1)
-		var then := cup_spot(spec, course.clock + Rules.GOLF_FU_CUP_TRACK_BOT_TAP + tap_roll)
+		var then := cup_spot(spec, course.clock + Rules.golf_fu_bot_lead(0.0) + tap_roll)
 		var off := absf((then - ball).cross(aim.normalized()))
-		return {} if off < Rules.GOLF_FU_CUP_RADIUS * 0.5 else {"wait": true}
+		return {"timed": true} if off < Rules.GOLF_FU_CUP_RADIUS * 0.5 else {"wait": true}
 	var ends: Array[float] = [float(track[0]), float(track[1])]
 	var base: Vector2 = spec["cup"]
 	var d: Vector2 = GolfFuPath.path_at(spec, GolfFuPath.path_coords(spec, base).x)[1]
@@ -84,10 +85,11 @@ func bot_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2, charge: flo
 	var spot := base + right * end
 	var need := sqrt(arrive * arrive + 2.0 * Rules.GONG_BALL_FRICTION * ball.distance_to(spot))
 	var roll := (need - arrive) / Rules.GONG_BALL_FRICTION
-	# The charge that sends it there (a Fighter's power taken as 1).
-	var span := Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN
-	var to := clampf((need - Rules.PROP_KICK_MIN) / span, 0.0, Rules.GOLF_FU_BOT_CHARGE_MAX)
-	var when := course.clock + to * Rules.GOLF_FU_CUP_TRACK_BOT_CHARGE + roll
+	# The bot plays it at that speed (its own charge for it), letting go as
+	# a Swing that sends it there at a power of 1 would (no softer than the
+	# softest a bot plays).
+	var to := clampf(Rules.golf_fu_charge_for_speed(need, 1.0), Rules.GOLF_FU_BOT_MIN_SWING, Rules.GOLF_FU_BOT_CHARGE_MAX)
+	var when := course.clock + Rules.golf_fu_bot_lead(to) + roll
 	if absf(across_at(spec, when) - end) > Rules.GOLF_FU_CUP_TRACK_BOT_TOL:
 		return {"wait": true}
-	return {"aim": ball.direction_to(spot), "charge": to}
+	return {"aim": ball.direction_to(spot), "speed": need, "timed": true}

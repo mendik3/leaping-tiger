@@ -149,24 +149,15 @@ func test_a_ball_nudges_and_a_knocked_fighter_or_projectile_shoves() -> void:
 	t.done()
 
 
+## A lone bot, its inputs as late as in a Room (GolfFuSolo).
 func _solo(hole: String, animal: String, budget: float) -> float:
-	var s := RoundSim.new()
-	s.setup([{"id": 1, "animal": animal}], hole)
-	s.phase = RoundSim.Phase.FIGHT
-	var course := s.hazard as GolfFu
-	var brain := BotBrain.new(1)
-	for i in ceili(budget / Rules.DT):
-		var frame := brain.think_in_sim(s, 1)
-		s.step({1: InputFrame.unpack(frame.pack())})
-		if s.phase != RoundSim.Phase.FIGHT:
-			break
-	return s.fight_time if course.holed else INF
+	return GolfFuSolo.solo(hole, animal, budget)
 
 
 func test_bots_shove_a_lane_open_and_hole_out() -> void:
 	for animal: String in Rules.ANIMALS.keys():
-		var took := _solo(HOLE, animal, 150.0)
-		t.check(took < 150.0, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
+		var took := _solo(HOLE, animal, GolfFuSolo.BUDGET)
+		t.check(took < GolfFuSolo.BUDGET, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
 	t.done()
 
 

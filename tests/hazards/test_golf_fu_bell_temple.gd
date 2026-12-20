@@ -132,38 +132,3 @@ func test_rollback_with_a_bell_boom() -> void:
 	t.check(int(ev.get("golf_fu_temple_bells_boom", 0)) >= 1, "the rollback run saw the bell ring (%d)" % int(ev.get("golf_fu_temple_bells_boom", 0)))
 	t.check(int(ev.get("golf_fu_temple_bells_jolt", 0)) >= 1, "and shake a ball (%d)" % int(ev.get("golf_fu_temple_bells_jolt", 0)))
 	t.done()
-
-
-## A bot with its ball inside the courtyard by the exit times its putt from
-## its own animal and the shot's charge (GolfFuCourts.bot_arrival): every
-## archetype gets its ball out through the door without striking the wall.
-## (From further than GOLF_FU_COURT_BOT_NEAR it rolls up to the gate first.)
-func test_bots_putt_out_through_the_exit_door() -> void:
-	for case: Array in [["mouse", 132.0], ["rabbit", 132.0], ["tiger", 132.0], ["panda", 132.0], ["elephant", 132.0],
-			["rhino", 132.0], ["kangaroo", 132.0]]:
-		var animal: String = case[0]
-		var s := RoundSim.new()
-		s.setup([{"id": 1, "animal": animal}], HOLE)
-		s.phase = RoundSim.Phase.FIGHT
-		var course := s.hazard as GolfFu
-		var spec := course.layout()
-		var ring: Dictionary = spec["court_rings"][0]
-		var c: Vector2 = ring["centre"]
-		var spot := GolfFuPath.path_point(spec, float(case[1]), -2.0)
-		var b := course.ball_for(1)
-		b.pos = Vector3(spot.x, 0, spot.y)
-		b.vel = Vector3.ZERO
-		GolfFuTestKit.put(s.fighters[1], spot + (c - spot).normalized() * 2.0)
-		var brain := BotBrain.new(1)
-		var walls := 0
-		var out_at := INF
-		for i in ceili(30.0 / Rules.DT):
-			s.step({1: InputFrame.unpack(brain.think_in_sim(s, 1).pack())})
-			for ev: Dictionary in s.events:
-				walls += 1 if String(ev["t"]) == "golf_fu_courts_bump" and float(ev["speed"]) > 0.5 else 0
-			if GolfFuPath.path_coords(spec, Vector2(b.pos.x, b.pos.z)).x > 142.0:
-				out_at = s.fight_time
-				break
-		t.check(out_at < 25.0 and walls == 0, "a lone %s bot putts out of the courtyard from s %.0f (at %.1f s, %d wall hits)" % [
-			animal, float(case[1]), out_at, walls])
-	t.done()

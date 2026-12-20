@@ -79,23 +79,23 @@ static func shot_charge(animal: String, speed: float) -> float:
 	return clampf(c, 0.05, 1.0)
 
 
-## How long after a bot presses for a shot at `charge` its ball moves (s).
+## How long after a bot presses for a shot at `charge` its ball moves (s):
+## its counted ticks of Swing (Rules.golf_fu_bot_swing_ticks), the tick it
+## lets go, and the Room's input delay (a tap: its Combo hit's start-up).
 static func shot_delay(animal: String, charge: float) -> float:
 	var first: Dictionary = Rules.combo_hit(animal, 1)
 	if charge <= 0.0 and not first.is_empty():
-		return float(first["startup"]) + Rules.DT
-	return maxf(charge, 0.0) * stat(animal, "charge_time") + 2.0 * Rules.DT
+		return float(first["startup"]) + (1 + Rules.NET_INPUT_DELAY) * Rules.DT
+	var ticks := Rules.golf_fu_bot_swing_ticks(maxf(charge, 0.0), stat(animal, "charge_time"), Rules.combo_hits(animal) > 0)
+	return (ticks + 1 + Rules.NET_INPUT_DELAY) * Rules.DT
 
 
-## A charge a bot's Swing really lets go at (as BotBrain._golf_swing_charge):
-## long enough for a Swing, not a Combo tap, and clear of the projectile's
-## window.
+## The charge a bot's Swing really lets go at for about `charge` (as
+## BotBrain._golf_swing_charge): a whole number of ticks, two ticks clear of
+## a Combo tap, and clear of the projectile's window.
 static func legal_charge(animal: String, charge: float) -> float:
 	var time := stat(animal, "charge_time")
-	var least := (Rules.COMBO_TAP_TIME + 2.0 * Rules.DT) / time if Rules.combo_hits(animal) > 0 else 0.0
-	charge = maxf(charge, least)
-	var clear := (Rules.PROJECTILE_WINDOW + Rules.DT) / time if time > 0.0 else 0.1
-	if absf(charge - Rules.PROJECTILE_CHARGE) < clear:
-		var below := Rules.PROJECTILE_CHARGE - clear
-		charge = below if charge < Rules.PROJECTILE_CHARGE and below >= least else Rules.PROJECTILE_CHARGE + clear
-	return charge
+	var combo := Rules.combo_hits(animal) > 0
+	if combo:
+		charge = maxf(charge, (Rules.COMBO_TAP_TIME + 2.0 * Rules.DT) / time)
+	return Rules.golf_fu_bot_swing_ticks(charge, time, combo) * Rules.DT / time

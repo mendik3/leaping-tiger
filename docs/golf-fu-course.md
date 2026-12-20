@@ -194,7 +194,7 @@ Times corrected throughout:
   - A Dodge passes through all three.
   - A Parry reverses a lone wooden dummy.
 - **Walls:** balustrades, hedges and the gauntlet's bamboo walls are full-height walls in the simulation.
-  - A Smashed fighter against one bounces off and stays in. That changes the glossary's "a Smashed fighter always leaves the Arena" for Golf-Fu only. (Open question 2.)
+  - They hold every knock, but not a Smash: a Smashed fighter flies over them and is always rung out, coming back where it fell (decided 2026-12-20, open question 2).
 
 ## Fighter routes and ball flourishes
 
@@ -723,7 +723,7 @@ Unchanged in look:
 All of these live inside the Golf-Fu Hazard, `RoundSim`'s Golf-Fu branches, `Fighter.step`'s inputs and the view. Checked against the ADR titles:
 - Nothing here contradicts an ADR, as long as all new state stays in the rollback sim (ADR 0011).
 - The standard walk only overrides archetype speed inside one mode.
-- The Smash-against-a-wall change touches the glossary, not an ADR (open question 2).
+- A Smash in Golf-Fu always rings out, walls or not, as everywhere else (open question 2, decided).
 
 1. **Split `golf_fu.gd`** into a core (path, floor, progress, balls) and one module per gimmick family. Do this before the gimmicks, so builders can work in parallel without rewriting one file.
 2. **One floor interface** used by everything (height, slope, rails, progress, bot sight, the camera):
@@ -971,7 +971,7 @@ Each was borrowed as a mechanic and re-dressed; no hole copies another game's la
 1. **Signature speed boosts in Golf-Fu.**
    - **Recommend:** a timed walking-speed boost gives no speed there, but keeps its other effects. Dashes and glides stay; landing on another Leg is a Ring-out.
 2. **Smash against a wall in Golf-Fu.** The glossary says a Smashed fighter always leaves the Arena, but Golf-Fu's walls (balustrades, hedges, gauntlet, courtyard) are full height.
-   - **Recommend:** in Golf-Fu, a Smash into a wall bounces off and stays in, at zero Balance. That keeps walled places safe from Ring-outs, which is their point.
+   - **Decided (the user, 2026-12-20):** a Smash always rings out. A Smashed fighter flies over the walls and is rung out (coming back down on the course it is rung out where it lands), then comes back where it fell after the usual wait. Walls hold every other knock.
 3. **May fighters ride dragon boats?**
    - **Recommend:** yes. It gives the flood a fighter route, and knocking rivals overboard is the hole's brawl.
 4. **Carry: own ball only?**

@@ -187,12 +187,13 @@ func test_bots_never_travel_off_the_arena() -> void:
 	t.done()
 
 
-## Boss Rush, Golf-Fu, Gongball and Training's dummies keep the bots they had,
+## Boss Rush, Gongball and Training's dummies keep the bots they had,
 ## whatever the level: an Easy and a Hard bot give exactly the same inputs,
 ## tick for tick. (Not against the frozen bot: these modes' bots go on
-## changing in main.)
+## changing in main.) Golf-Fu's bot reads the level for how keen it is to
+## fight and how far it shoots (Rules.GOLF_FU_BOT_LEVELS, test_golf_fu_bots).
 func test_other_modes_keep_their_bots() -> void:
-	print("bots: Boss Rush, Golf-Fu, Gongball and the dummies play exactly as before the levels")
+	print("bots: Boss Rush, Gongball and the dummies play exactly as before the levels")
 	var cases: Array = []  # [name, MatchSim, MatchSim, dummy mode]
 	for boss: String in Rules.BOSS_ORDER:
 		var ma := MatchSim.new()
@@ -201,15 +202,12 @@ func test_other_modes_keep_their_bots() -> void:
 			m.setup([{"id": 1, "animal": "tiger"}, {"id": 2, "animal": "panda"}], "", false, false, 61, false, 3,
 				false, false, boss)
 		cases.append([boss, ma, mb, "fights"])
-	var golf := []
-	for course in [false, true]:
-		var ma := MatchSim.new()
-		var mb := MatchSim.new()
-		for m: MatchSim in [ma, mb]:
-			m.setup([{"id": 1, "animal": "tiger", "team": 0}, {"id": 2, "animal": "bear", "team": 1}], "", false, true, 62,
-				false, 3, not course, course)
-		golf.append(["golf_fu" if course else "gongball", ma, mb, "fights"])
-	cases.append_array(golf)
+	var ma_gong := MatchSim.new()
+	var mb_gong := MatchSim.new()
+	for m: MatchSim in [ma_gong, mb_gong]:
+		m.setup([{"id": 1, "animal": "tiger", "team": 0}, {"id": 2, "animal": "bear", "team": 1}], "", false, true, 62,
+			false, 3, true, false)
+	cases.append(["gongball", ma_gong, mb_gong, "fights"])
 	for dummy: String in Rules.DUMMY_MODES:
 		var pair: Array = []
 		for k in 2:

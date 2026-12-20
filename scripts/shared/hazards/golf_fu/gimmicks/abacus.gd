@@ -318,14 +318,24 @@ func _plan(spec: Dictionary, i: int, x: float) -> Array:
 
 
 ## A shot into a shut rod waits (the bot goes to open it: bot_goal and
-## bot_swing).
+## bot_swing); one that would reach a shut rod further on (a long Swing) is
+## played to stop GOLF_FU_ABACUS_BOT_SHORT m short of it instead.
 func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, _charge: float) -> Dictionary:
 	var spec := course.layout()
 	if rods(spec).is_empty() or not animals.has(id):
 		return {}
 	var room := maxf(Rules.GONG_BALL_RADIUS, GolfFuStrike.stat(animals[id], "radius")) + 0.15
 	var crossing := blocked_crossing(spec, ball, aim, room, 14.0)
-	if crossing.is_empty() or course.progress_at(ball) > float((rods(spec)[int(crossing[0])] as Dictionary)["s"]) - 0.2:
+	if crossing.is_empty():
+		var far := blocked_crossing(spec, ball, aim, Rules.GONG_BALL_RADIUS + 0.15, Rules.GOLF_FU_ABACUS_BOT_LOOK)
+		if far.is_empty() or course.progress_at(ball) > float((rods(spec)[int(far[0])] as Dictionary)["s"]) - 0.2:
+			return {}
+		var rod: Dictionary = rods(spec)[int(far[0])]
+		var into := maxf(aim.normalized().dot(rod["head"]), 0.1)
+		var to_rod := ((rod["centre"] as Vector2) - ball).dot(rod["head"]) / into
+		var roll := maxf(to_rod - Rules.GOLF_FU_ABACUS_BOT_SHORT, 1.0)
+		return {"speed": sqrt(2.0 * Rules.GONG_BALL_FRICTION * roll)}
+	if course.progress_at(ball) > float((rods(spec)[int(crossing[0])] as Dictionary)["s"]) - 0.2:
 		return {}
 	# Only while there is something to do about it (_bot_plan), else it plays.
 	return {"wait": true} if not _bot_plan(course, id).is_empty() else {}

@@ -1,17 +1,20 @@
 extends RefCounted
 ## Golf-Fu bots always finish: a hole ends only when a ball drops (there is no
 ## time limit), so a bot that never holes out would hang a Room of bots.
-## Inputs go through pack()/unpack(), as on the network.
+## Inputs go through pack()/unpack(), as on the network, and reach the fighter
+## Rules.NET_INPUT_DELAY ticks late, as in a Room (the bot thinks on what it
+## sees now).
 
 var t: RuleTests
 
-## A generous while for one bot alone on a hole (they take about 15-65 s).
-const SOLO_BUDGET := 150.0
+## A generous while for one bot alone on a hole (GolfFuSolo.BUDGET): a check
+## that it keeps playing and finishes, not of how fast.
+const SOLO_BUDGET := GolfFuSolo.BUDGET
 ## And for four bots over the whole course, waits between holes included.
 const COURSE_BUDGET := 900.0
-## From a random rest spot the bot first walks there from the tee (they take
-## up to about 120 s).
-const SPOT_BUDGET := 300.0
+## From a random rest spot the bot first walks there from the tee: a
+## generous limit (a check that it finishes, not of how fast).
+const SPOT_BUDGET := 600.0
 ## Holes built for skilled players' hard charged Swings, not tuned for bots
 ## (the user's rule): their bots only play them, as a crash check; how long
 ## they take is printed, not checked.
@@ -28,7 +31,8 @@ func _holes() -> Array:
 ## One bot alone on `hole`, mid-fight: the seconds it takes to hole out (INF
 ## if it does not within `budget`). `sprint` holds Sprint whenever it walks;
 ## a `spot` other than INF is where its ball starts, at rest.
-func _solo(hole: String, animal: String, budget: float, sprint := false, spot := Vector2.INF, seed_value := 1) -> float:
+func _solo(hole: String, animal: String, budget: float, sprint := false, spot := Vector2.INF, seed_value := 1,
+		delay := Rules.NET_INPUT_DELAY) -> float:
 	var s := RoundSim.new()
 	s.setup([{"id": 1, "animal": animal}], hole)
 	s.phase = RoundSim.Phase.FIGHT
@@ -39,11 +43,12 @@ func _solo(hole: String, animal: String, budget: float, sprint := false, spot :=
 		ball.pos.y = course.ground_height(ball.pos)
 		ball.vel = Vector3.ZERO
 	var brain := BotBrain.new(seed_value)
+	var late := GolfFuSolo.Late.new(delay)
 	for i in ceili(budget / Rules.DT):
 		var frame := brain.think_in_sim(s, 1)
 		if sprint and frame.move.length_squared() > 0.01:
 			frame.sprint = true
-		s.step({1: InputFrame.unpack(frame.pack())})
+		s.step({1: late.feed(frame)})
 		if s.phase != RoundSim.Phase.FIGHT:
 			break
 	return s.fight_time if course.holed else INF
@@ -61,6 +66,97 @@ func test_every_animal_alone_holes_out_on_every_hole() -> void:
 				slowest = took
 				where = "%s on %s" % [animal, hole]
 	print("  slowest lone bot: %s, %.0f s" % [where, slowest])
+	t.done()
+
+
+## The other tests play at a Room's usual input delay (Rules.NET_INPUT_DELAY).
+## This spot check also plays four animals on three holes with no delay and at
+## the longest a Room uses (Rules.NET_INPUT_DELAY_MAX): its Swings are held
+## for counted ticks, not until the fighter shows the charge, so they still
+## finish. It claims no more than that (at the longest delay some other
+## animals are slow on new_bamboo_bend).
+func test_four_bots_also_finish_with_no_and_the_longest_input_delay() -> void:
+	for delay: int in [0, Rules.NET_INPUT_DELAY_MAX]:
+		for hole: String in ["serpent_switchback", "proving_ground", "new_bamboo_bend"]:
+			for animal: String in ["mouse", "tiger", "rabbit", "elephant"]:
+				var took := _solo(hole, animal, SOLO_BUDGET, false, Vector2.INF, 1, delay)
+				t.check(took < SOLO_BUDGET, "input delay %d: a lone %s bot holes out on %s (took %.0f s)" % [delay, animal, hole, took])
+	t.done()
+
+
+## The bot plays its ball with real Swings, not taps: away from the cup no
+## shot is a Combo hit (once it pressed Swing for a tick and let go as the
+## fighter still looked unready, every shot was one, chaining into 3-hit
+## Combos), and down a long clear stretch it charges hard.
+func test_bots_swing_hard_and_do_not_tap_down_the_fairway() -> void:
+	for animal: String in ["tiger", "rabbit", "elephant"]:
+		var s := RoundSim.new()
+		s.setup([{"id": 1, "animal": animal}], "new_bamboo_bend")
+		s.phase = RoundSim.Phase.FIGHT
+		var course := s.hazard as GolfFu
+		var brain := BotBrain.new(1)
+		var late := GolfFuSolo.Late.new(Rules.NET_INPUT_DELAY)
+		var me: Fighter = s.fighters[1]
+		var far_taps := 0
+		var hardest := 0.0
+		for i in ceili(40.0 / Rules.DT):
+			var was := me.state
+			var charge := me.charge
+			s.step({1: late.feed(brain.think_in_sim(s, 1))})
+			me = s.fighters[1]
+			var ball := course.ball_for(1)
+			var left := Vector2(ball.pos.x, ball.pos.z).distance_to(course.cup())
+			if me.state == Fighter.State.COMBO and was != Fighter.State.COMBO and left > BotBrain.GOLF_FU_GREEN:
+				far_taps += 1
+			if was == Fighter.State.CHARGING and me.state == Fighter.State.SWING:
+				hardest = maxf(hardest, charge)
+			if s.phase != RoundSim.Phase.FIGHT:
+				break
+		t.check(far_taps == 0, "%s: no taps (Combo hits) away from the green (%d)" % [animal, far_taps])
+		t.check(hardest >= 0.85 and hardest < Rules.FULL_CHARGE,
+			"%s: down the long first stretch it charges hard, short of a spin (hardest %.2f)" % [animal, hardest])
+	t.done()
+
+
+## Four bots on a hole fight on the way now and then: they start charged
+## Swings at rivals (not only Combo taps), and blows land; an easy bot starts
+## fewer than a hard one.
+func test_bots_fight_rivals_on_the_way() -> void:
+	var starts := {}
+	for level: String in ["easy", "hard"]:
+		var m := MatchSim.new()
+		var entries: Array = []
+		for animal: String in ["panda", "tiger", "mouse", "duck"]:
+			entries.append({"id": entries.size() + 1, "animal": animal})
+		m.setup(entries, Rules.GOLF_FU_COURSES.keys()[0], false, false, 7, false, 1, false, true)
+		var brains := {}
+		var lates := {}
+		for id: int in m.ids():
+			brains[id] = BotBrain.new(id * 7919 + 3)
+			(brains[id] as BotBrain).level = level
+			lates[id] = GolfFuSolo.Late.new(Rules.NET_INPUT_DELAY)
+		var hits := 0
+		var charged := 0
+		var fights := 0
+		for i in ceili(240.0 / Rules.DT):
+			var frames := {}
+			for id: int in m.ids():
+				var brain := brains[id] as BotBrain
+				var was := brain._golf_fight
+				frames[id] = (lates[id] as GolfFuSolo.Late).feed(brain.think_in_sim(m.sim, id))
+				if brain._golf_fight != 0 and was == 0:
+					fights += 1
+			m.step(frames)
+			for ev: Dictionary in m.events:
+				if ev.get("t", "") == "hit" and m.ids().has(int(ev.get("to", -1))):
+					hits += 1
+					charged += 1 if float(ev.get("c", 0.0)) >= 0.5 else 0
+			if m.finished:
+				break
+		starts[level] = fights
+		t.check(fights >= 2 and hits >= 3 and charged * 2 >= hits,
+			"%s bots start %d charged Swings at rivals; %d blows land on fighters, %d of them charged" % [level, fights, hits, charged])
+	t.check(int(starts["easy"]) < int(starts["hard"]), "easy bots start fewer fights than hard ones (%d, %d)" % [starts["easy"], starts["hard"]])
 	t.done()
 
 
@@ -167,13 +263,15 @@ func test_four_bots_finish_a_full_course_match() -> void:
 		entries.append({"id": entries.size() + 1, "animal": animal})
 	m.setup(entries, Rules.GOLF_FU_COURSES.keys()[0], false, false, 7, false, 1, false, true)
 	var brains := {}
+	var lates := {}
 	for id: int in m.ids():
 		brains[id] = BotBrain.new(id * 7919 + 3)
+		lates[id] = GolfFuSolo.Late.new(Rules.NET_INPUT_DELAY)
 	var holed := 0
 	for i in ceili(COURSE_BUDGET / Rules.DT):
 		var frames := {}
 		for id: int in m.ids():
-			frames[id] = InputFrame.unpack((brains[id] as BotBrain).think_in_sim(m.sim, id).pack())
+			frames[id] = (lates[id] as GolfFuSolo.Late).feed((brains[id] as BotBrain).think_in_sim(m.sim, id))
 		m.step(frames)
 		for ev: Dictionary in m.events:
 			if ev.get("t", "") == "golf_fu_cup":

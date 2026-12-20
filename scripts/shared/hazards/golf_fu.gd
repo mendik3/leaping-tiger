@@ -369,18 +369,12 @@ func resolve_solid(pos: Vector3, radius: float) -> Vector3:
 	return Vector3(flat.x, pos.y, flat.y)
 
 
-## A Smash stopped by a wall stays in (Hazard.keeps_smashed): it lands
-## within Rules.GOLF_FU_SMASH_WALL_ROOM of one, past its own radius.
-func keeps_smashed(pos: Vector3, radius: float) -> bool:
-	var spec := layout()
-	if not winds(spec):
-		return false
-	if GolfFuWalls.near(spec, Vector2(pos.x, pos.z), radius + Rules.GOLF_FU_SMASH_WALL_ROOM):
-		return true
-	for g: GolfFuGimmick in gimmicks:
-		if g.keeps_smashed(self, pos, radius):
-			return true
-	return false
+## A Smash flies over the walls, and one that comes back down on the floor
+## is rung out where it lands (Hazard.smash_flies_through): a Smash always
+## rings out, and its fighter comes back at the footing it was Smashed from
+## (round_step keeps it through the flight), never further along.
+func smash_flies_through() -> bool:
+	return true
 
 
 func blocks_swing(from: Vector3, to: Vector3) -> bool:
@@ -459,16 +453,19 @@ func bot_goal(id: int, at: Vector2, to: Vector2) -> Vector2:
 
 ## The families' say on bot `id`'s shot (GolfFuGimmick.bot_shot): {"wait":
 ## true} (with its "still", if it asks the bot to stand still) if any holds
-## it, else the first "aim" and "charge" given.
+## it, else the first "aim", "charge" and "speed" given, and "timed" if any
+## timed it (Rules.golf_fu_bot_lead).
 func bot_shot(id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary:
 	var out := {}
 	for g: GolfFuGimmick in gimmicks:
 		var say := g.bot_shot(self, id, ball, aim, charge)
 		if bool(say.get("wait", false)):
 			return {"wait": true, "still": bool(say.get("still", false))}
-		for k: String in ["aim", "charge"]:
+		for k: String in ["aim", "charge", "speed"]:
 			if say.has(k) and not out.has(k):
 				out[k] = say[k]
+		if bool(say.get("timed", false)):
+			out["timed"] = true
 	return out
 
 
@@ -613,9 +610,18 @@ func round_step(sim: RoundSim) -> void:
 				_left_floor.erase(id)
 		else:
 			# Knocked along or through the air: still over the floor it went
-			# off from only until it first leaves it.
+			# off from only until it first leaves it. A Smashed fighter keeps
+			# the footing it was Smashed from, however far along it flies (a
+			# Smash never moves anyone on).
 			_stood.erase(id)
-			if not _left_floor.has(id):
+			if f.smash_out:
+				# Its first tick in the air: the spot it was Smashed from (back
+				# along its flight) is its footing, however briefly it stood there.
+				if f.state_time <= Rules.DT + 0.0001:
+					var from := at - Vector2(f.vel.x, f.vel.z) * f.state_time
+					if on_floor(from, Rules.GOLF_FU_HALF.y):
+						_take_footing(spec, id, from)
+			elif not _left_floor.has(id):
 				_take_footing(spec, id, at)
 	for g: GolfFuGimmick in gimmicks:
 		g.round_step(self, sim)
