@@ -414,3 +414,37 @@ func test_bots_chase_and_flee() -> void:
 	t.check(sim.twists.bot_avoid(Vector2(-6, 0), sim.arena_radius) == Vector2.ZERO, "far off, no steer")
 	other.think_in_sim(sim, 3)
 	t.done()
+
+
+func test_a_bot_holds_it_like_anyone() -> void:
+	print("hot bao: bots have negative ids, and a bot holding the bun still holds it")
+	var sim := RoundSim.new()
+	sim.setup([{"id": 1, "animal": "panda", "team": Rules.NO_TEAM},
+		{"id": -1001, "animal": "panda", "team": Rules.NO_TEAM}])
+	var you: Fighter = sim.fighters[1]
+	var bot: Fighter = sim.fighters[-1001]
+	you.pos = Vector3(4, 0, 4)
+	bot.pos = Vector3(0, 0, 0)
+	you.balance = Rules.BALANCE_MAX - 10.0
+	sim.phase = RoundSim.Phase.FIGHT
+	sim.twists.enabled = true
+	sim.twists.next_at = 1000.0
+	sim.twists.seed_with(7)
+	sim.twists.begin(sim, "bao")
+	var blast: Array = []
+	var ticks := 0
+	var mid := false
+	while blast.is_empty() and ticks < int((Rules.BAO_WARN + Rules.BAO_FUSE + 1.0) * Rules.TICK_RATE):
+		you.pos = Vector3(4, 0, 4)
+		you.vel = Vector3.ZERO
+		bot.pos = Vector3.ZERO
+		bot.vel = Vector3.ZERO
+		sim.step({})
+		ticks += 1
+		if sim.twists.bao_phase == Twists.BaoPhase.FUSE and sim.twists.bao_progress() > 0.5:
+			mid = mid or (sim.twists.kind == "bao" and sim.twists.bao_holder == -1001 and sim.twists.bao_holding(-1001))
+		blast = _of(sim.events, "bao_blast")
+	t.check(mid, "mid-fuse the bot (id -1001) still holds the bun")
+	t.check(blast.size() == 1 and int(blast[0]["id"]) == -1001, "the bun goes off on the bot")
+	t.check(bot.is_stunned() and not you.is_stunned(), "the bot alone is Stunned")
+	t.done()

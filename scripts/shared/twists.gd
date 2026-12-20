@@ -365,7 +365,7 @@ func bot_avoid(p: Vector2, arena_radius := 0.0) -> Vector2:
 ## keeping in from the edge wins. The holder itself and its teammates are left
 ## out by the bot (BotBrain), as Twists does not know who asks.
 func _bao_avoid(p: Vector2, arena_radius: float) -> Vector2:
-	if bao_holder < 0 or bao_phase == BaoPhase.AFTER:
+	if bao_holder == -1 or bao_phase == BaoPhase.AFTER:
 		return Vector2.ZERO
 	var away := p - bao_at
 	var d := away.length()
@@ -411,7 +411,7 @@ func _bao_begin(sim: RoundSim) -> void:
 	bao_wait = Rules.BAO_WARN
 	bao_fuse = Rules.BAO_FUSE
 	bao_holder = _most_balance(sim)
-	if bao_holder < 0:
+	if bao_holder == -1:
 		time_left = 0.0
 		return
 	_bao_mark(sim)
@@ -424,7 +424,7 @@ func _bao(sim: RoundSim) -> void:
 		var h: Fighter = sim.fighters.get(bao_holder)
 		if h == null or not h.is_in():
 			_bao_hop(sim)
-			if bao_holder < 0:
+			if bao_holder == -1:
 				return  # nobody left to take it: the Twist ends, no blast
 		_bao_mark(sim)
 	match bao_phase:
@@ -456,7 +456,7 @@ func _bao_mark(sim: RoundSim) -> void:
 func _bao_hop(sim: RoundSim) -> void:
 	var old := bao_holder
 	bao_holder = _most_balance(sim)
-	if bao_holder < 0:
+	if bao_holder == -1:
 		bao_from = old
 		time_left = 0.0
 		return
@@ -497,7 +497,7 @@ func strike_landed(sim: RoundSim, by: Fighter, to: Fighter) -> void:
 
 ## Whether fighter id holds the bun now (the warning included).
 func bao_holding(id: int) -> bool:
-	return kind == "bao" and bao_phase != BaoPhase.AFTER and bao_holder == id and id >= 0
+	return kind == "bao" and bao_phase != BaoPhase.AFTER and bao_holder == id and id != -1
 
 
 ## How far the fuse has burnt, 0 (lit, or still falling) to 1 (the blast).
