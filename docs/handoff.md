@@ -18,8 +18,11 @@ New face and clubs, wet skin, defeat glitch into green digits, curling wave, oil
 Follow-ups (done 2026-12-19, in main): the octopus countdown banner sits lower (`OCTOPUS_BANNER_Y`, other Bosses unchanged) with an up-to-date hint; the monocle flings off the .glb (its bone hidden by `OctopusBodyTouch`); the grab coil flushes in Rage and lets go over 0.25 s; the putter stands upright to the tilted deck; no recoil on a goalie swat; `boss_hit` carries `"part"` (`Boss.struck_part()`); the model has a real tongue (TongueOut/TongueLoll on their own player) and is 41k triangles (was 48k); the screenshot clock skips stalls.
 Still open, small: the grab stub has no taper (a taper would meet a thick tentacle at the rail); the putter is not joined to a tentacle tip (its curl reads as holding it).
 
+### Hot Bao Twist (in main 2026-12-20)
+A steaming bun lands on the Fighter with the most Balance; a landed strike passes it on (not a Parried or Dodged one); whoever holds it when the fuse runs out is Stunned 2.75 s (`BAO_STUN`, tuned by playtest), and a Stun blocks Recovery. Spec `docs/twist-hot-bao.md`; bun model `art/blender/props/hot_bao.py`, size `BUN_SCALE` in `bao_fx.gd`. Open: the spec's HUD icons (bun by the holder's portrait, dizzy icon); a Stun still waiting (ledge hang) shows dizzy stars in the client. `-- --twist bao` to playtest.
+
 ### Twists: Firecracker String + shaking Earthquake (done 2026-12-18, in main)
-The Firecracker String (a little Nian, two runs) joined the Twists, and the Earthquake now shakes Fighters about instead of draining Balance, with ink-brush cracks. ADR 0005 rewritten (Twists may change movement). `-- --twist ID` forces one Twist every 10 s for playtesting. Open: no `twist_firecrackers` stinger yet (falls back to `twist`); smoke test not run.
+The Firecracker String (a little Nian, two runs) joined the Twists, and the Earthquake now shakes Fighters about instead of draining Balance, with ink-brush cracks. ADR 0005 rewritten (Twists may change movement). `-- --twist ID` forces one Twist every 10 s for playtesting. The `twist_firecrackers` stinger came with Hot Bao.
 
 ### Marionette Nian (in main, 2026-12-19)
 In `main` and on the Boss Rush ladder (`BOSS_ORDER` is `["boar","octopus","dragon","nian","ai"]`). Spec: `docs/boss-nian.md`; Fable review and its fixes: `.claude/worktrees/nian/build/review/NOTES.md`. test_rules and smoke.sh passed; four bots win 10/16. Merged at the user's request before they had played the final version.

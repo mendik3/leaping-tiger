@@ -8,10 +8,13 @@ extends Control
 ##             along it and popping them one by one; red-gold lettering; 鞭炮
 ##   quake     stone-grey letters that shudder, cracks running out; 地震
 ##   gong      a bronze gong with ripples behind red lettering; 怒
+##   bao       a bamboo steamer rattles, its lid pops off and steam billows
+##             out across the title as an angry bun peeks up; cream lettering
+##             with a brown ink edge that puffs; 包子
 ## Call play(kind, title).
 
 const LIFE := 2.2
-const GLYPHS := {"peach": "仙桃", "coconuts": "椰子", "firecrackers": "鞭炮", "quake": "地震", "gong": "怒"}
+const GLYPHS := {"peach": "仙桃", "coconuts": "椰子", "firecrackers": "鞭炮", "quake": "地震", "gong": "怒", "bao": "包子"}
 
 var _t: float = LIFE
 var _kind: String = ""
@@ -69,6 +72,8 @@ func _draw() -> void:
 			_draw_quake(c, unit, fade)
 		"gong":
 			_draw_gong(c, unit, fade)
+		"bao":
+			_draw_bao(c, unit, fade)
 	_draw_title(c, unit, scale_in, fade)
 
 
@@ -101,6 +106,12 @@ func _draw_title(c: Vector2, unit: float, s: float, fade: float) -> void:
 		"gong":
 			fill = Color("ff5a3c").lerp(Color("ffd0a0"), 0.3 + 0.3 * sin(_t * 12.0))
 			edge = Color("3a0b05")
+		"bao":
+			fill = Color("fffaf0").lerp(Color("ffd8cc"), 0.5 + 0.5 * sin(_t * 8.0))
+			edge = Color("5a2e1e")
+			# The letters puff up as the steam bursts out, then settle.
+			if _t > BAO_CUE_LID_OFF:
+				jolt = Vector2(0.0, -absf(sin((_t - BAO_CUE_LID_OFF) * 9.0)) * 6.0 * maxf(0.0, 1.0 - (_t - BAO_CUE_LID_OFF)))
 	var size_t := font.get_string_size(_title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 	var at := c + jolt + Vector2(-size_t.x * 0.5, fs * 0.35)
 	draw_string_outline(font, at, _title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(6, fs / 7), Color(edge, fade))
@@ -277,6 +288,116 @@ func _draw_gong(c: Vector2, unit: float, fade: float) -> void:
 	for k in 3:
 		draw_arc(c + wob, gr * (0.35 + k * 0.18), 0.0, TAU, 48, Color("8a4e15", 0.6 * fade), 2.0, true)
 	draw_circle(c + wob, gr * 0.28, Color("d99a3a", 0.7 * fade))
+
+
+## The Hot Bao cue: when the steamer's lid pops off (s), and its steam puffs.
+const BAO_CUE_LID_OFF := 0.32
+const BAO_CUE_PUFFS := 16
+
+
+func _draw_bao(c: Vector2, unit: float, fade: float) -> void:
+	var grow := UiStyle.slam(clampf(_t / 0.3, 0.0, 1.0))
+	var bw := unit * 0.11 * grow          # the basket's half width
+	var eh := bw * 0.28                   # the half height of its round rim, seen a little from above
+	var bh := unit * 0.075 * grow         # the basket's side
+	var ink := Color(UiStyle.INK, fade)
+	var line := maxf(2.5, unit * 0.006)
+	var since := _t - BAO_CUE_LID_OFF
+	var rattle := Vector2(sin(_t * 75.0) * 3.0, 0.0) if since < 0.0 else Vector2.ZERO
+	var rim := c + Vector2(0, -unit * 0.185) + rattle   # the middle of the basket's rim
+	# Steam: puffs billowing up out of the basket and rolling out to both sides behind the title.
+	if since > 0.0:
+		for i in BAO_CUE_PUFFS:
+			var age := since - float(i) * 0.05
+			if age < 0.0:
+				continue
+			age = fmod(age, 1.0)
+			var side := 1.0 if i % 2 == 0 else -1.0
+			var spread := (0.25 + 0.75 * float(i % 5) / 4.0) * side
+			var at := rim + Vector2(spread * unit * 0.4 * ease(age, 0.6), -unit * 0.07 * sin(age * PI) + unit * 0.09 * age)
+			var pr := unit * (0.018 + 0.045 * ease(age, 0.6))
+			var a := (1.0 - age) * 0.85 * fade
+			draw_circle(at, pr, Color(1.0, 0.99, 0.96, a))
+			draw_arc(at, pr, 0.0, TAU, 24, Color(UiStyle.INK, a * 0.3), maxf(1.5, unit * 0.004), true)
+	# The opening: the dark inside of the basket.
+	_ellipse(rim, bw * 0.94, eh * 0.9, Color("5a3d1c", fade))
+	# An angry bun peeking up out of it once the lid is off.
+	if since > 0.0:
+		var peek := UiStyle.slam(clampf(since / 0.3, 0.0, 1.0))
+		var bob := sin(_t * 10.0) * unit * 0.004
+		var br := bw * 0.62
+		var bc := rim + Vector2(0, br * 0.55 - peek * br * 0.75 + bob)
+		draw_circle(bc, br, Color(1.0, 0.98, 0.93, fade))
+		draw_arc(bc, br, PI, TAU, 24, ink, line, true)
+		for k in 3:  # pleats to the knot
+			var a := PI * (1.3 + 0.2 * k)
+			draw_line(bc + Vector2(cos(a), sin(a)) * br * 0.95, bc + Vector2(0, -br * 0.75), Color(UiStyle.INK, 0.6 * fade), 2.0, true)
+		var eye := br * 0.32
+		for sx: float in [-1.0, 1.0]:
+			draw_line(bc + Vector2(sx * eye * 1.5, -br * 0.22), bc + Vector2(sx * eye * 0.4, -br * 0.05), ink, line, true)
+			draw_circle(bc + Vector2(sx * eye, br * 0.1), br * 0.08, ink)
+	# The basket's front: woven bamboo, rounded at the bottom, two lashed bands, an ink outline.
+	var front := PackedVector2Array()
+	for k in 13:
+		var a := PI * float(k) / 12.0
+		front.append(rim + Vector2(cos(a) * bw, sin(a) * eh))
+	for k in 13:
+		var a := PI - PI * float(k) / 12.0
+		front.append(rim + Vector2(cos(a) * bw, sin(a) * eh + bh))
+	draw_colored_polygon(front, Color("d9b56a", fade))
+	for band in 2:
+		var y := bh * (0.3 + 0.45 * band)
+		var pts := PackedVector2Array()
+		for k in 13:
+			var a := PI * float(k) / 12.0
+			pts.append(rim + Vector2(cos(a) * bw, sin(a) * eh + y))
+		draw_polyline(pts, Color("9c7434", fade), maxf(3.0, bh * 0.16), true)
+	for k in 9:  # the weave's slats
+		var a := PI * (float(k) + 0.5) / 9.0
+		var x := cos(a) * bw
+		var y0 := sin(a) * eh
+		draw_line(rim + Vector2(x, y0 + bh * 0.05), rim + Vector2(x, y0 + bh * 0.2), Color("b48d48", 0.8 * fade), 1.5)
+		draw_line(rim + Vector2(x, y0 + bh * 0.85), rim + Vector2(x, y0 + bh * 0.95), Color("b48d48", 0.8 * fade), 1.5)
+	front.append(front[0])
+	draw_polyline(front, ink, line, true)
+	var ring := PackedVector2Array()
+	for k in 33:
+		var a := TAU * float(k) / 32.0
+		ring.append(rim + Vector2(cos(a) * bw, sin(a) * eh))
+	draw_polyline(ring, ink, line, true)
+	# The lid: on and rattling, then popped off, tipping up and away.
+	var lc := rim
+	var spin := 0.0
+	var la := 1.0
+	if since > 0.0:
+		lc += Vector2(unit * 0.16 * since, -unit * 0.22 * since + unit * 0.3 * since * since)
+		spin = minf(since * 2.2, 0.8)
+		la = clampf(1.0 - (since - 0.3) / 0.25, 0.0, 1.0)
+	if la > 0.0:
+		draw_set_transform(lc, spin, Vector2.ONE)
+		var dome := PackedVector2Array()
+		for k in 17:
+			var a := PI + PI * float(k) / 16.0
+			dome.append(Vector2(cos(a) * bw * 1.05, sin(a) * bw * 0.55))
+		for k in 9:
+			var a := PI * float(k) / 8.0
+			dome.append(Vector2(cos(a) * bw * 1.05, sin(a) * eh * 0.9))
+		draw_colored_polygon(dome, Color("e0bf78", la * fade))
+		for k in 5:
+			var x := (float(k) / 4.0 - 0.5) * bw * 1.4
+			draw_line(Vector2(x, eh * 0.4), Vector2(x * 0.3, -bw * 0.5), Color("a17a38", la * fade), 1.5, true)
+		draw_circle(Vector2(0, -bw * 0.55), bw * 0.08, Color("9c7434", la * fade))
+		dome.append(dome[0])
+		draw_polyline(dome, Color(UiStyle.INK, la * fade), line, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _ellipse(at: Vector2, rx: float, ry: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for k in 32:
+		var a := TAU * float(k) / 32.0
+		pts.append(at + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_colored_polygon(pts, col)
 
 
 func _sparkle(at: Vector2, s: float, col: Color) -> void:

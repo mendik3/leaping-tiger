@@ -201,6 +201,8 @@ const QUAKE_LURCH := 0.3
 const QUAKE_TREMBLE := 0.06
 ## --screenshot: shots this many seconds into each Twist (its Telegraph, mid-run, the pops).
 const TWIST_SHOT_TIMES: Array[float] = [0.6, 1.9, 3.4]
+const BAO_SHOTS_MAX := 40
+var _bao_shots_queued: int = 0
 var _twist_shot_from: float = -1.0
 var _twist_shots: int = 0
 ## Boss Rush screenshots (--screenshot): [match time due, file tag], taken a
@@ -257,6 +259,7 @@ var _boss_cam_at := Vector3.ZERO
 var _boss_cam_zoom := 1.4
 var _views: Dictionary = {}  ## id -> Node3D
 var _fx: Fx
+var _bao_fx: BaoFx  ## the Hot Bao Twist's bun, steam, ring, POMF and dizzy stars, and its sounds
 var _sig_fx: SigFx  ## each Signature's look: glyph, Shockwave, dust, ink, trails
 var _cut_fx: FlashCutFx  ## the Flash Cut's look: afterimages, ink slash, sliced flashes
 var _hair_clone := HairCloneFx.new()  ## the Monkey's Hair Clone: decoys, and hiding it from opponents
@@ -364,6 +367,9 @@ func _ready() -> void:
 	_fx = Fx.new()
 	_fx.name = "Fx"
 	_world.add_child(_fx)
+	_bao_fx = BaoFx.new()
+	_bao_fx.name = "BaoFx"
+	_world.add_child(_bao_fx)
 	_sig_fx = SigFx.new()
 	_sig_fx.name = "SigFx"
 	_world.add_child(_sig_fx)
@@ -1570,6 +1576,21 @@ func _twist_fx(ev: Dictionary) -> void:
 		"peach":
 			_fx.sparks(Vector3(float(ev["x"]), 0.6, float(ev["z"])), Color(1.0, 0.8, 0.4), 40, 7.0)
 			_sfx.play("signature_ready", 0.0 if int(ev["id"]) == my_id else -6.0)
+		"bao_drop", "bao_land", "bao_pass", "bao_hop", "bao_blast":
+			_juice(_bao_fx.on_event(ev, _views))  # the Hot Bao (BaoFx)
+			_bao_shots(String(ev["k"]))
+
+
+## --screenshot: frames across the Hot Bao's moments (its fall, the fuse and
+## the panic, the first passes and the blast), until BAO_SHOTS_MAX are taken.
+func _bao_shots(k: String) -> void:
+	if not opts.has("screenshot") or _bao_shots_queued >= BAO_SHOTS_MAX:
+		return
+	var plan: Dictionary = {"bao_drop": [0.3, 0.7], "bao_land": [0.06, 1.5, 4.0, 6.15, 7.0, 7.7],
+		"bao_pass": [0.1, 0.22], "bao_hop": [0.2], "bao_blast": [0.04, 0.15, 0.4, 0.8, 1.3]}
+	for at: float in plan.get(k, []):
+		_bao_shots_queued += 1
+		_boss_shots.append([_match_time + at, "bao_%02d_%s" % [_bao_shots_queued, k]])
 
 
 ## The own fighter as the local simulation has it this tick (ADR 0011: it
@@ -1974,6 +1995,11 @@ func _process(delta: float) -> void:
 	if _arena_view != null:
 		_fx.floor_parent = _arena_view.floor_node()
 	_fx.update_twist(_twists)
+	var stunned: Array = []  # [view, Stun left] for each Stunned Fighter (Fighter.stun_left)
+	for fa: Array in latest["f"]:
+		if fa.size() > 26 and float(fa[26]) > 0.0 and _views.has(int(fa[0])):
+			stunned.append([_views[int(fa[0])], float(fa[26])])
+	_bao_fx.update(_twists, _views, stunned, anim_delta, delta)
 	# An earthquake rumbles before it strikes, then the stage itself lurches
 	# with each jolt (look only: the jolt's shove is in the simulation).
 	_rumble = (0.25 if _twists.quake_shaking() else 0.12) if _twists.kind == "quake" else 0.0

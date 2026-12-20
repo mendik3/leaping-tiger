@@ -34,6 +34,19 @@ var runs_left: int = 0             ## Firecracker String: runs still to come aft
 var quake_dir: float = 0.0
 var quake_wave: float = 0.0
 var quake_time: float = 0.0
+## Hot Bao (docs/twist-hot-bao.md): who holds the bun (a fighter id, -1 none),
+## who last passed it (or was blasted, for the aftermath; -1 none), which part
+## of the run it is in (BaoPhase), seconds of fuse left (never reset by a
+## pass), seconds of pass lock left, seconds left of the warning or the
+## aftermath, and where the holder stood at the end of the last tick (bots).
+enum BaoPhase { WARN, FUSE, AFTER }
+var bao_holder: int = -1
+var bao_from: int = -1
+var bao_phase: int = BaoPhase.WARN
+var bao_fuse: float = 0.0
+var bao_lock: float = 0.0
+var bao_wait: float = 0.0
+var bao_at: Vector2 = Vector2.ZERO
 
 var _rng := RandomNumberGenerator.new()
 var _last: String = ""
@@ -66,6 +79,8 @@ func round_step(sim: RoundSim) -> void:
 			_quake(sim)
 		"peach":
 			_peach(sim)
+		"bao":
+			_bao(sim)
 	# Sudden death ends a twist early: the round's finale belongs to the arena.
 	if time_left <= 0.0 or sim.sudden_death:
 		_end(sim)
@@ -73,6 +88,12 @@ func round_step(sim: RoundSim) -> void:
 
 func _start(sim: RoundSim) -> void:
 	var pool: Array = Rules.TWISTS.keys() if only == "" else [only]
+	if sim.hazard is GongGolf or sim.hazard is GolfFu:
+		for k: String in Rules.TWISTS_NOT_IN_BALL_GAMES:
+			pool.erase(k)
+	if pool.is_empty():
+		next_at = sim.fight_time + Rules.TWIST_GAP_MAX  # nothing that fits this mode
+		return
 	if pool.size() > 1:
 		pool.erase(_last)
 	began_at = sim.fight_time
@@ -108,6 +129,8 @@ func begin(sim: RoundSim, k: String) -> void:
 			runs_left = Rules.FC_RUNS - 1
 			_random_lane(sim, false)
 	sim.events.append({"t": "twist", "k": kind})
+	if kind == "bao":
+		_bao_begin(sim)
 
 
 ## Firecracker String: a random chord across the arena. With come_back, it
@@ -144,6 +167,7 @@ func set_lane(a: Vector2, b: Vector2) -> void:
 func _end(sim: RoundSim) -> void:
 	kind = ""
 	drops.clear()
+	_bao_clear()
 	next_at = sim.fight_time + _rng.randf_range(Rules.TWIST_GAP_MIN, Rules.TWIST_GAP_MAX)
 	if only != "":  # debug (--twist): one every DEMO_TWIST_EVERY seconds
 		next_at = maxf(sim.fight_time, began_at + Rules.DEMO_TWIST_EVERY)
@@ -313,6 +337,8 @@ func _pop(sim: RoundSim, i: int, side: Vector2) -> void:
 ## string behind it. In an Earthquake: inward, from the outer part of the
 ## Arena (arena_radius), harder the nearer the edge.
 func bot_avoid(p: Vector2, arena_radius := 0.0) -> Vector2:
+	if kind == "bao":
+		return _bao_avoid(p, arena_radius)
 	if kind == "quake":
 		var out := p.length() / maxf(arena_radius, 0.001) - Rules.QUAKE_BOT_KEEP_IN
 		if arena_radius <= 0.0 or out <= 0.0:
@@ -334,6 +360,27 @@ func bot_avoid(p: Vector2, arena_radius := 0.0) -> Vector2:
 	return (side if off >= 0.0 else -side) * (width - absf(off)) / width
 
 
+## Hot Bao: away from the bun's holder within BAO_BOT_FLEE_RADIUS, harder in
+## the panic; never outward once past BAO_BOT_FLEE_KEEP_IN of the radius, so
+## keeping in from the edge wins. The holder itself and its teammates are left
+## out by the bot (BotBrain), as Twists does not know who asks.
+func _bao_avoid(p: Vector2, arena_radius: float) -> Vector2:
+	if bao_holder == -1 or bao_phase == BaoPhase.AFTER:
+		return Vector2.ZERO
+	var away := p - bao_at
+	var d := away.length()
+	if d >= Rules.BAO_BOT_FLEE_RADIUS or d < 0.001:
+		return Vector2.ZERO
+	var push := away / d * (1.0 - d / Rules.BAO_BOT_FLEE_RADIUS) * Rules.BAO_BOT_FLEE_WEIGHT \
+		* (Rules.BAO_BOT_FLEE_PANIC if bao_panic() else 1.0)
+	if arena_radius > 0.0 and p.length() > arena_radius * Rules.BAO_BOT_FLEE_KEEP_IN:
+		var out := p.normalized()
+		var o := push.dot(out)
+		if o > 0.0:
+			push -= out * o
+	return push
+
+
 func _peach(sim: RoundSim) -> void:
 	for f: Fighter in _alive(sim):
 		if f.pos.y > Rules.PEACH_MAX_Y or f.is_untouchable():
@@ -344,6 +391,147 @@ func _peach(sim: RoundSim) -> void:
 			sim.events.append({"t": "twist_fx", "k": "peach", "id": f.id, "x": peach.x, "z": peach.y})
 			time_left = 0.0
 			return
+
+
+# --- Hot Bao ----------------------------------------------------------------
+
+func _bao_clear() -> void:
+	bao_holder = -1
+	bao_from = -1
+	bao_phase = BaoPhase.WARN
+	bao_fuse = 0.0
+	bao_lock = 0.0
+	bao_wait = 0.0
+
+
+## The bun picks its first holder and starts to fall (BAO_WARN). With nobody
+## in play, the Twist ends quietly.
+func _bao_begin(sim: RoundSim) -> void:
+	_bao_clear()
+	bao_wait = Rules.BAO_WARN
+	bao_fuse = Rules.BAO_FUSE
+	bao_holder = _most_balance(sim)
+	if bao_holder == -1:
+		time_left = 0.0
+		return
+	_bao_mark(sim)
+	sim.events.append({"t": "twist_fx", "k": "bao_drop", "id": bao_holder})
+
+
+func _bao(sim: RoundSim) -> void:
+	bao_lock = maxf(0.0, bao_lock - Rules.DT)
+	if bao_phase != BaoPhase.AFTER:
+		var h: Fighter = sim.fighters.get(bao_holder)
+		if h == null or not h.is_in():
+			_bao_hop(sim)
+			if bao_holder == -1:
+				return  # nobody left to take it: the Twist ends, no blast
+		_bao_mark(sim)
+	match bao_phase:
+		BaoPhase.WARN:
+			bao_wait -= Rules.DT
+			if bao_wait <= 0.0001:
+				bao_phase = BaoPhase.FUSE
+				bao_wait = 0.0
+				sim.events.append({"t": "twist_fx", "k": "bao_land", "id": bao_holder})
+		BaoPhase.FUSE:
+			bao_fuse -= Rules.DT
+			if bao_fuse <= 0.0001:
+				_bao_blast(sim)
+		BaoPhase.AFTER:
+			bao_wait -= Rules.DT
+			if bao_wait <= 0.0001:
+				time_left = 0.0
+
+
+func _bao_mark(sim: RoundSim) -> void:
+	var h: Fighter = sim.fighters.get(bao_holder)
+	if h != null:
+		bao_at = Vector2(h.pos.x, h.pos.z)
+
+
+## The holder was rung out (or left): the bun hops to the Fighter in play with
+## the most Balance, under the pass lock; the fuse runs on. Nobody in play:
+## the Twist ends quietly.
+func _bao_hop(sim: RoundSim) -> void:
+	var old := bao_holder
+	bao_holder = _most_balance(sim)
+	if bao_holder == -1:
+		bao_from = old
+		time_left = 0.0
+		return
+	bao_from = old
+	bao_lock = Rules.BAO_PASS_LOCK
+	sim.events.append({"t": "twist_fx", "k": "bao_hop", "from": old, "id": bao_holder})
+
+
+## The fuse ran out: the holder is Stunned. Nobody else is touched, and the
+## blast itself neither knocks back nor drains Balance.
+func _bao_blast(sim: RoundSim) -> void:
+	var h: Fighter = sim.fighters[bao_holder]
+	h.stun(Rules.BAO_STUN)
+	sim.events.append({"t": "twist_fx", "k": "bao_blast", "id": h.id, "x": h.pos.x, "z": h.pos.z})
+	bao_from = bao_holder
+	bao_holder = -1
+	bao_fuse = 0.0
+	bao_phase = BaoPhase.AFTER
+	bao_wait = Rules.BAO_AFTER
+
+
+## RoundSim._strike: by's strike landed on to (to was hit: not Parried,
+## Dodged, untouchable or a teammate). If by holds the bun, the fuse is
+## running and the pass lock is over, the bun passes to to. Several landed
+## strikes in one tick go in RoundSim's fixed strike order, and the pass lock
+## stops it coming straight back.
+func strike_landed(sim: RoundSim, by: Fighter, to: Fighter) -> void:
+	if kind != "bao" or bao_phase != BaoPhase.FUSE or by.id != bao_holder or bao_lock > 0.0 or to == by:
+		return
+	if sim.fighters.get(to.id) != to or sim.is_ally(by, to):
+		return  # a ball, a prop or a decoy, not a Fighter
+	bao_from = by.id
+	bao_holder = to.id
+	bao_lock = Rules.BAO_PASS_LOCK
+	bao_at = Vector2(to.pos.x, to.pos.z)
+	sim.events.append({"t": "twist_fx", "k": "bao_pass", "from": by.id, "id": to.id})
+
+
+## Whether fighter id holds the bun now (the warning included).
+func bao_holding(id: int) -> bool:
+	return kind == "bao" and bao_phase != BaoPhase.AFTER and bao_holder == id and id != -1
+
+
+## How far the fuse has burnt, 0 (lit, or still falling) to 1 (the blast).
+func bao_progress() -> float:
+	if kind != "bao":
+		return 0.0
+	if bao_phase == BaoPhase.WARN:
+		return 0.0
+	if bao_phase == BaoPhase.AFTER:
+		return 1.0
+	return clampf(1.0 - bao_fuse / Rules.BAO_FUSE, 0.0, 1.0)
+
+
+## In the last BAO_PANIC s of the fuse: the bun's warning turns frantic.
+func bao_panic() -> bool:
+	return kind == "bao" and bao_phase == BaoPhase.FUSE and bao_fuse <= Rules.BAO_PANIC
+
+
+## The Fighter in play with the most Balance (fighters in spawn order; a tie
+## goes to the seeded RNG), or -1 if nobody is in play.
+func _most_balance(sim: RoundSim) -> int:
+	var best: Array[int] = []
+	var top := -INF
+	for f: Fighter in _alive(sim):
+		if f.balance > top:
+			top = f.balance
+			best = [f.id]
+		elif f.balance == top:
+			best.append(f.id)
+	if best.is_empty():
+		return -1
+	if best.size() == 1:
+		return best[0]
+	return best[_rng.randi_range(0, best.size() - 1)]
 
 
 func _alive(sim: RoundSim) -> Array:
@@ -363,21 +551,27 @@ func _random_spot(max_r: float) -> Vector2:
 
 # --- Sync -----------------------------------------------------------------
 
+## How many entries of to_array() come before the coconuts.
+const SYNC_FIXED := 19
+
+
 ## [kind, time_left, peach x, peach z, lane from x, z, lane to x, z,
-## firecracker time, crackers popped, quake heading, wave and time, then x, z,
-## t for each coconut].
+## firecracker time, crackers popped, quake heading, wave and time, the Hot
+## Bao's holder, from, phase, fuse, lock and wait, then x, z, t for each
+## coconut].
 func to_array() -> Array:
 	var a: Array = [kind, time_left, peach.x, peach.y, lane_from.x, lane_from.y, lane_to.x, lane_to.y, fc_time, popped,
-		quake_dir, quake_wave, quake_time]
+		quake_dir, quake_wave, quake_time, bao_holder, bao_from, bao_phase, bao_fuse, bao_lock, bao_wait]
 	for d: Array in drops:
 		a.append_array(d)
 	return a
 
 
 func apply_array(a: Array) -> void:
-	if a.size() < 13:
+	if a.size() < SYNC_FIXED:
 		kind = ""
 		drops.clear()
+		_bao_clear()
 		return
 	kind = String(a[0])
 	time_left = float(a[1])
@@ -389,8 +583,14 @@ func apply_array(a: Array) -> void:
 	quake_dir = float(a[10])
 	quake_wave = float(a[11])
 	quake_time = float(a[12])
+	bao_holder = int(a[13])
+	bao_from = int(a[14])
+	bao_phase = int(a[15])
+	bao_fuse = float(a[16])
+	bao_lock = float(a[17])
+	bao_wait = float(a[18])
 	drops.clear()
-	var i := 13
+	var i := SYNC_FIXED
 	while i + 2 < a.size():
 		drops.append([float(a[i]), float(a[i + 1]), float(a[i + 2])])
 		i += 3

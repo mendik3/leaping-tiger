@@ -39,6 +39,13 @@ var dodge_cooldown: float = 0.0
 var parry_cooldown: float = 0.0
 ## Remaining lockout after an attack is turned back by a Parry.
 var parry_stun_left: float = 0.0
+## Stunned (glossary), by the Hot Bao: seconds left. While it holds, the
+## fighter can't walk, Swing, charge, Parry, Dodge, Recover or use its
+## Signature, and is struck as normal. It waits while the fighter is
+## untouchable or rooted (a Signature's untouchable or rooted part, a ledge
+## hang), then holds. Set from Twists through stun(), never by another
+## Fighter's step().
+var stun_left: float = 0.0
 ## Seconds until another ledge grab is available after climbing.
 var ledge_grab_cooldown: float = 0.0
 var respawn_protection := 0.0
@@ -326,6 +333,30 @@ func flash_cut_caught() -> void:
 		_enter(State.NORMAL)
 
 
+## Stunned (glossary) for `seconds`, by the Hot Bao (Twists). A charge in hand
+## is dropped and a Parry ends. A Signature in progress ends too, unless this
+## part of it is untouchable or rooted: then the Stun waits for it to end
+## (step() does it). Called from the simulation, not another Fighter's step().
+func stun(seconds: float) -> void:
+	stun_left = maxf(stun_left, seconds)
+	if state == State.CHARGING or state == State.PARRY:
+		charge = 0.0
+		_enter(State.NORMAL)
+	elif state == State.SIGNATURE and not is_untouchable() and not is_rooted():
+		end_signature()
+
+
+## Whether the Stun holds this tick: set, and the fighter neither untouchable
+## nor rooted (it waits through those). A Boss has its own Stunned (Boss
+## overrides this); step() reads _stun_holds(), which no Boss changes.
+func is_stunned() -> bool:
+	return _stun_holds()
+
+
+func _stun_holds() -> bool:
+	return stun_left > 0.0 and not is_untouchable() and not is_rooted()
+
+
 ## This fighter's parry caught a swing: it is free to act straight away.
 func parry_succeeded() -> void:
 	parry_cooldown = 0.0
@@ -383,6 +414,22 @@ func step(input: InputFrame, dt: float, arena_radius: float, hazard: Hazard = nu
 	prev_dribble = input.dribble
 	dribble_held = dribble_held + dt if input.dribble else 0.0
 	prev_signature = input.signature
+	if _stun_holds():
+		# Stunned (Hot Bao): every button and the stick go dead; it still
+		# slides and falls. The buttons' last state is kept above, so one
+		# held through the Stun does not fire the moment it ends.
+		stun_left = maxf(0.0, stun_left - dt)
+		input = InputFrame.new()
+		swing_pressed = false
+		dodge_pressed = false
+		parry_pressed = false
+		sig_pressed = false
+		dribble_pressed = false
+		if state == State.CHARGING or state == State.PARRY:
+			charge = 0.0
+			_enter(State.NORMAL)
+		elif state == State.SIGNATURE:
+			end_signature()  # its untouchable or rooted part is over: the Stun lands
 	state_time += dt
 	since_hit += dt
 	dodge_cooldown = maxf(0.0, dodge_cooldown - dt)
@@ -627,7 +674,7 @@ func to_array() -> Array:
 	return [id, pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, facing.x, facing.y,
 		state, state_time, charge, balance, since_hit, dodge_cooldown, flags, parry_cooldown,
 		sig_cooldown, sig_buff, slow_time, recovery_time, combo_hit, combo_window, parry_stun_left, ledge_grab_cooldown,
-		respawn_protection]
+		respawn_protection, stun_left]
 
 
 func apply_array(a: Array) -> void:
@@ -660,6 +707,7 @@ func apply_array(a: Array) -> void:
 	parry_stun_left = float(a[23]) if a.size() > 23 else 0.0
 	ledge_grab_cooldown = float(a[24]) if a.size() > 24 else 0.0
 	respawn_protection = float(a[25]) if a.size() > 25 else 0.0
+	stun_left = float(a[26]) if a.size() > 26 else 0.0
 
 
 func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_pressed: bool, parry_pressed: bool, sig_pressed: bool, hz: Hazard) -> void:
