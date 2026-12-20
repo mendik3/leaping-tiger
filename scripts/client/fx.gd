@@ -56,6 +56,14 @@ var _crack_grow: float = 0.0
 var _crack_open: float = 0.0       ## how wide the jolts are pulling the cracks right now
 var _look_rng := RandomNumberGenerator.new()
 const QUAKE_CRACKS := 7
+## Hot Bao, placeholder look until the bun's model and effects come: a white
+## sphere over the holder's head that falls in during the warning, swells and
+## reddens as the fuse burns, and shakes in the panic; little spheres circle a
+## Stunned Fighter's head.
+const BAO_DROP_HEIGHT := 9.0
+var _bao: MeshInstance3D
+var _bao_mat: StandardMaterial3D
+var _dizzy: Array[MeshInstance3D] = []
 const CRACK_INK := Color(0.09, 0.06, 0.05, 0.94)   ## the brush's ink
 const CRACK_LIP := Color(0.97, 0.91, 0.79, 0.3)     ## the pale broken edge beside it
 const CRACK_Y := 0.035   ## above the sand, ice and lava-crack layers of the Arena floors
@@ -101,6 +109,17 @@ func _ready() -> void:
 	_peach.visible = false
 	add_child(_peach)
 	_build_firecrackers()
+	_bao = MeshInstance3D.new()
+	var bun := SphereMesh.new()
+	bun.radius = 0.32
+	bun.height = 0.5
+	_bao.mesh = bun
+	_bao_mat = StandardMaterial3D.new()
+	_bao_mat.albedo_color = Color("fbf6ea")
+	_bao_mat.roughness = 0.35
+	_bao.material_override = _bao_mat
+	_bao.visible = false
+	add_child(_bao)
 
 
 ## An expanding ring on the ground that fades out.
@@ -262,6 +281,43 @@ func update_twist(tw: Twists) -> void:
 		_peach.position = Vector3(tw.peach.x, 0.6 + 0.15 * sin(_clock * 4.0), tw.peach.y)
 		_peach.rotation.y = _clock * 2.0
 	_update_firecrackers(tw)
+
+
+## Hot Bao (placeholder): the bun over its holder's head (holder: the
+## holder's view, or null), and dizzy spheres over each Stunned Fighter
+## (stunned: views of the Fighters Stunned now).
+func update_bao(tw: Twists, holder: Node3D, stunned: Array) -> void:
+	var on := holder != null and tw.bao_holding(tw.bao_holder) and holder.visible
+	_bao.visible = on
+	if on:
+		var head := float(holder.get_meta("head_top", 1.8)) + 0.3
+		var fall := 0.0
+		if tw.bao_phase == Twists.BaoPhase.WARN:
+			var k := clampf(tw.bao_wait / Rules.BAO_WARN, 0.0, 1.0)
+			fall = BAO_DROP_HEIGHT * k * k
+		var burn := tw.bao_progress()
+		var shake := Vector3.ZERO
+		if tw.bao_panic():
+			shake = Vector3(sin(_clock * 47.0), 0.0, cos(_clock * 53.0)) * 0.06
+		_bao.global_position = holder.global_position + Vector3(0, head + fall + 0.05 * sin(_clock * 6.0), 0) + shake
+		_bao.scale = Vector3.ONE * lerpf(1.0, 1.45, burn)
+		_bao_mat.albedo_color = Color("fbf6ea").lerp(Color("ff5a4a"), burn * burn)
+	while _dizzy.size() < stunned.size() * 3:
+		var dot := MeshInstance3D.new()
+		var ball := SphereMesh.new()
+		ball.radius = 0.08
+		ball.height = 0.16
+		dot.mesh = ball
+		dot.material_override = _unshaded(Color("ffe08a"), true)
+		add_child(dot)
+		_dizzy.append(dot)
+	for i in _dizzy.size():
+		var v: Node3D = stunned[i / 3] if i / 3 < stunned.size() else null
+		_dizzy[i].visible = v != null and v.visible
+		if _dizzy[i].visible:
+			var ang := _clock * 5.0 + TAU * float(i % 3) / 3.0
+			_dizzy[i].global_position = v.global_position \
+				+ Vector3(cos(ang) * 0.45, float(v.get_meta("head_top", 1.8)) + 0.25, sin(ang) * 0.45)
 
 
 ## Dust thrown up at a Fighter's feet as the Earthquake jolts it along dir.

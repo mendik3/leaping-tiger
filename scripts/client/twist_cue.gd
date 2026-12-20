@@ -11,7 +11,7 @@ extends Control
 ## Call play(kind, title).
 
 const LIFE := 2.2
-const GLYPHS := {"peach": "仙桃", "coconuts": "椰子", "firecrackers": "鞭炮", "quake": "地震", "gong": "怒"}
+const GLYPHS := {"peach": "仙桃", "coconuts": "椰子", "firecrackers": "鞭炮", "quake": "地震", "gong": "怒", "bao": "包子"}
 
 var _t: float = LIFE
 var _kind: String = ""

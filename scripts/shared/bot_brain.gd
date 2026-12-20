@@ -296,6 +296,10 @@ var _drops: Array = []
 var _peach: Vector2 = Vector2.INF
 var _fury: bool = false
 var _my_stocks: int = 1
+## Hot Bao, set by think_in_sim: whether this bot holds the bun (BaoHold:
+## chasing someone to tag, or backing off during the pass lock).
+enum BaoHold { NONE, CHASE, LOCKED }
+var _bao_hold: int = BaoHold.NONE
 ## The Round (its RoundSim's instance id, a plain int) it last thought in:
 ## a new one starts its Brawl memory afresh.
 var _round_id: int = 0
@@ -607,8 +611,15 @@ func think_in_sim(sim: RoundSim, id: int) -> InputFrame:
 			"charge_time": o.stat("charge_time"), "reach": o.stat("reach"), "radius": o.stat("radius"),
 			"speed": o.stat("speed"), "balance": o.balance, "stocks": int(sim.stocks.get(oid, 1)),
 			"animal": o.animal, "parry_window": o.parry_window(), "untouchable": o.is_untouchable(),
-			"facing": o.facing})
+			"facing": o.facing, "stunned": o.stun_left > 0.0})
 	_twist_away = sim.twists.bot_avoid(Vector2(me.pos.x, me.pos.z), sim.arena_radius) if sim.twists.enabled else Vector2.ZERO
+	_bao_hold = BaoHold.NONE
+	if sim.twists.enabled and sim.twists.kind == "bao":
+		var holder: Fighter = sim.fighters.get(sim.twists.bao_holder)
+		if holder == me or (holder != null and sim.is_ally(me, holder)):
+			_twist_away = Vector2.ZERO  # its own bun, or a teammate's, which it can never be passed
+		if sim.twists.bao_holding(id) and sim.twists.bao_phase == Twists.BaoPhase.FUSE:
+			_bao_hold = BaoHold.LOCKED if sim.twists.bao_lock > 0.0 else BaoHold.CHASE
 	_shots = []
 	for shot: Dictionary in sim.projectiles:
 		var owner: Fighter = sim.fighters.get(int(shot["owner"]))
@@ -758,6 +769,9 @@ func _brawl(me: Fighter, targets: Array, arena_radius: float, f: InputFrame, haz
 		return
 	if _defend(me, views, arena_radius, hazard, f, lv):
 		return
+	if _bao_hold == BaoHold.LOCKED:
+		_plan = Plan.NONE
+		return  # it just took the Hot Bao: no tagging during the pass lock, it backs off
 	_attack(me, tv, views, arena_radius, hazard, f, lv, pe)
 
 
@@ -771,7 +785,7 @@ static func _view(t: Dictionary, i: int) -> Dictionary:
 		"speed": float(t.get("speed", 5.5)), "balance": float(t.get("balance", Rules.BALANCE_MAX)),
 		"stocks": int(t.get("stocks", 1)), "animal": String(t.get("animal", "")),
 		"parry_window": float(t.get("parry_window", Rules.PARRY_WINDOW)), "untouchable": bool(t.get("untouchable", false)),
-		"facing": t.get("facing", Vector2.ZERO) as Vector2}
+		"facing": t.get("facing", Vector2.ZERO) as Vector2, "stunned": bool(t.get("stunned", false))}
 
 
 ## Records what it sees of an opponent this tick and moves its delayed view
@@ -848,7 +862,9 @@ func _may_answer(views: Array) -> bool:
 
 
 ## The nearest opponent still in it (sticking with the last one unless
-## another is clearly nearer), or {} if none is.
+## another is clearly nearer; a Stunned one seems nearer still, a free hit),
+## or {} if none is. Holding the Hot Bao, only one it can tag: not untouchable
+## or Stunned.
 func _pick_target(me: Fighter, views: Array) -> Dictionary:
 	var at := Vector2(me.pos.x, me.pos.z)
 	var best: Dictionary = {}
@@ -857,7 +873,11 @@ func _pick_target(me: Fighter, views: Array) -> Dictionary:
 		var st := int(tv["state"])
 		if st == Fighter.State.FALLING or st == Fighter.State.OUT:
 			continue
-		var d := at.distance_to(tv["p"]) - (1.0 if int(tv["id"]) == _target_id else 0.0)
+		var stunned := bool(tv["stunned"])
+		if _bao_hold != BaoHold.NONE and (stunned or bool(tv["untouchable"])):
+			continue
+		var d := at.distance_to(tv["p"]) - (1.0 if int(tv["id"]) == _target_id else 0.0) \
+			- (Rules.BOT_STUNNED_PULL if stunned else 0.0)
 		if d < best_d:
 			best_d = d
 			best = tv
@@ -1222,6 +1242,10 @@ func _spacing(me: Fighter, tv: Dictionary, views: Array, arena_radius: float, ha
 		want = minf(want, Rules.FLASH_CUT_DISTANCE * 0.5) if me.charge >= Rules.FULL_CHARGE else want
 	elif plan == Plan.SHOT:
 		want = clampf(dist, Rules.BOT_SHOT_MIN + 0.3, Rules.BOT_SHOT_MAX - 0.5)
+	if _bao_hold == BaoHold.CHASE and not striking:
+		want = (_my_reach(me) + float(tv["radius"])) * float(pe.get("tip", 0.8))  # in close to tag
+	elif _bao_hold == BaoHold.LOCKED:
+		want = maxf(want, float(tv["reach"]) * Rules.SPIN_REACH_MULT + me.stat("radius") + Rules.BAO_BOT_BACK_OFF)
 	var backing := _ans == Answer.BACK and _t_land < INF
 	if backing or (_seen(tv) == Fighter.State.CHARGING and not striking and float(pe["patience"]) >= Rules.BOT_PATIENT):
 		want = maxf(want, float(tv["reach"]) * Rules.SPIN_REACH_MULT + me.stat("radius") + 0.6)
@@ -1389,6 +1413,8 @@ func _attack(me: Fighter, tv: Dictionary, views: Array, arena_radius: float, haz
 	var aggro := float(pe["aggro"]) * float(lv["aggro"]) * (Rules.BOT_LOW_AGGRO if low else 1.0)
 	if sst == Fighter.State.NORMAL:
 		aggro *= 1.0 - float(pe["patience"]) * Rules.BOT_PATIENCE_DAMP  # a patient bot waits for them to commit
+	if _bao_hold == BaoHold.CHASE:
+		aggro = 1.0  # holding the Hot Bao: it goes in to tag every time
 	# Its Signature, at a good moment (or a poor one, now and then).
 	var moment := _sig_moment(me, tv, views, arena_radius, hazard, f)
 	if moment == 2 and _brng.randf() < float(pe["sig"]) or moment == 1 and _brng.randf() < float(lv["sig_waste"]):
@@ -1441,6 +1467,8 @@ func _tempo_ticks(lv: Dictionary) -> int:
 func _start_plan(kind: int, charge: float, whiff: bool, f: InputFrame) -> void:
 	_after = After.NONE
 	_plan = kind
+	if _bao_hold != BaoHold.NONE and (kind == Plan.SWING or kind == Plan.QUICK):
+		charge = minf(charge, Rules.BAO_BOT_CHASE_CHARGE)  # a quick tag passes the Hot Bao as well as a big one
 	_plan_charge = charge
 	_plan_whiff = whiff
 	_plan_since = _tick

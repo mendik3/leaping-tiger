@@ -4053,7 +4053,12 @@ const TWISTS := {
 	"peach": {"title": "Golden Peach", "time": 8.0},
 	"gong": {"title": "Gong of Fury", "time": 8.0},
 	"quake": {"title": "Earthquake", "time": 4.2},
+	"bao": {"title": "Hot Bao", "time": 10.0},  ## BAO_WARN + BAO_FUSE + BAO_AFTER
 }
+## Twists never picked in these modes (Twists._start): Hot Bao stays out of
+## Gongball and Golf-Fu (docs/twist-hot-bao.md), on top of MatchSim keeping
+## every Twist out of them.
+const TWISTS_NOT_IN_BALL_GAMES := ["bao"]
 # Coconut Storm: coconuts drop one after another; a shadow warns where.
 const COCONUT_COUNT := 6
 const COCONUT_SPACING := 0.45  ## seconds between drops
@@ -4106,6 +4111,25 @@ const PEACH_REACH := 0.5       ## pickup distance beyond the fighter's radius
 const PEACH_SPAWN_FRAC := 0.6  ## spawns within this share of the arena radius
 # Gong of Fury: every strike knocks back this much harder, parry push-backs too.
 const GONG_KNOCK_MULT := 1.35
+# Hot Bao (docs/twist-hot-bao.md): a steaming bun drops onto the Fighter in
+# play with the most Balance (ties: the Twists' seeded RNG). Once it lands, its
+# one fuse runs, never reset. Any strike its holder lands on another Fighter
+# (not one that is Parried or Dodged, nor on a teammate) passes it on; whoever
+# holds it when the fuse runs out is Stunned (Fighter.stun_left). A holder rung
+# out passes it to the Fighter in play with the most Balance.
+const BAO_WARN := 1.0        ## s the bun falls and the first holder is marked; nothing passes yet
+const BAO_FUSE := 8.0        ## s from landing to the blast, never reset by a pass
+const BAO_PASS_LOCK := 0.6   ## s after a pass or hop before the bun can move on again
+const BAO_STUN := 1.5        ## s the holder is Stunned at the blast
+const BAO_AFTER := 1.0       ## s the empty steamer and flour cloud linger before the Twist ends
+const BAO_PANIC := 2.0       ## s before the blast when the bun's warning turns frantic (client and bots)
+const BAO_BOT_CHASE_CHARGE := 0.35  ## the most a holder bot charges a Swing, so it tags fast
+const BAO_BOT_FLEE_RADIUS := 4.0    ## m within which other bots steer away from the holder
+const BAO_BOT_FLEE_PANIC := 1.6     ## how much harder they flee once BAO_PANIC begins
+const BAO_BOT_FLEE_WEIGHT := 0.3    ## the flee's strength next to the holder (times BOT_TWIST_WEIGHT)
+const BAO_BOT_FLEE_KEEP_IN := 0.65  ## past this share of the radius, the flee never points outward
+const BAO_BOT_BACK_OFF := 1.5       ## m beyond a spin's reach a holder bot backs off to during the pass lock
+const BOT_STUNNED_PULL := 3.0       ## m nearer a Stunned opponent seems to a bot choosing whom to go for
 
 const ARCHETYPES := {
 	"heavy": {"weight": 1.4, "speed": 4.5, "reach": 2.3, "charge_time": 1.1, "radius": 0.7, "power": 1.1},

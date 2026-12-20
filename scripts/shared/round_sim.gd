@@ -455,7 +455,8 @@ func _step_projectiles() -> void:
 				events.append({"t": "projectile_parry", "by": target.id, "x": end.x, "z": end.y})
 				continue
 			_strike(owner, target, dir, Rules.PROJECTILE_HIT_CHARGE, float(shot["power"]),
-				Rules.PROJECTILE_HIT_DRAIN * drain_boost, Rules.PROJECTILE_HIT_LIFT, false)
+				Rules.PROJECTILE_HIT_DRAIN * drain_boost, Rules.PROJECTILE_HIT_LIFT, false,
+				Vector2.ZERO, 1.0, PARRY_TURNS, boosts == 0)
 			blocked = true
 		shot["left"] = float(shot["left"]) - travel
 		shot["pos"] = at + dir * travel
@@ -748,9 +749,11 @@ func flash_cut_through(at: Vector3, radius: float) -> Array[Fighter]:
 ## (it stops the strike, unhurt, but turns nothing back: the Hair Clone's
 ## decoy poke) or PARRY_NONE (it goes through: the decoy's spin). Only
 ## PARRY_TURNS is turned back by a Lotus Dance; the others glance off it.
+## passes: whether a landed strike can pass the Hot Bao on (a projectile sent
+## back by a Parry cannot: a Parry's turn-back never passes it).
 ## Returns PARRIED, STRUCK or "" (o could not be hit).
 func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain: float, lift: float, sig: bool,
-		back := Vector2.ZERO, parry_power_mult := 1.0, parry := PARRY_TURNS) -> String:
+		back := Vector2.ZERO, parry_power_mult := 1.0, parry := PARRY_TURNS, passes := true) -> String:
 	if is_ally(f, o):
 		return ""  # a teammate's strike passes through: no hit, no parry
 	if o is Boss:
@@ -788,6 +791,8 @@ func _strike(f: Fighter, o: Fighter, dir: Vector2, c: float, power: float, drain
 		events.append({"t": "hit", "by": f.id, "to": o.id, "c": c, "sig": sig, "smash": o.smashed})
 		if o.is_armored():
 			(events.back() as Dictionary)["armor"] = true  # it took the hit and carried on
+		if passes:
+			twists.strike_landed(self, f, o)  # the Hot Bao passes on a landed strike
 		return STRUCK
 	return ""
 

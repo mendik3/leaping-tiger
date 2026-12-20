@@ -1570,6 +1570,13 @@ func _twist_fx(ev: Dictionary) -> void:
 		"peach":
 			_fx.sparks(Vector3(float(ev["x"]), 0.6, float(ev["z"])), Color(1.0, 0.8, 0.4), 40, 7.0)
 			_sfx.play("signature_ready", 0.0 if int(ev["id"]) == my_id else -6.0)
+		"bao_blast":
+			# Hot Bao, placeholder until its own effects and sounds: a flour puff.
+			var at := Vector3(float(ev["x"]), 0.0, float(ev["z"]))
+			_fx.ring(at, Color(1.0, 0.97, 0.9, 0.9), 2.2, 0.4)
+			_fx.sparks(at + Vector3(0, 1.8, 0), Color(1.0, 0.98, 0.92), 40, 5.0)
+			_sfx.play("impact_thud", 0.0 if int(ev["id"]) == my_id else -4.0, 0.7)
+			_shake = maxf(_shake, 0.4)
 
 
 ## The own fighter as the local simulation has it this tick (ADR 0011: it
@@ -1974,6 +1981,11 @@ func _process(delta: float) -> void:
 	if _arena_view != null:
 		_fx.floor_parent = _arena_view.floor_node()
 	_fx.update_twist(_twists)
+	var stunned: Array = []
+	for fa in latest["f"]:
+		if (fa as Array).size() > 26 and float(fa[26]) > 0.0 and _views.has(int(fa[0])):
+			stunned.append(_views[int(fa[0])])
+	_fx.update_bao(_twists, _views.get(_twists.bao_holder) as Node3D, stunned)
 	# An earthquake rumbles before it strikes, then the stage itself lurches
 	# with each jolt (look only: the jolt's shove is in the simulation).
 	_rumble = (0.25 if _twists.quake_shaking() else 0.12) if _twists.kind == "quake" else 0.0

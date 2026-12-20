@@ -89,8 +89,12 @@ A small floating platform that fighters fight on, with its own theme and one haz
 _Avoid_: Ring, map, level, stage, island
 
 **Twist**:
-A random happening during a round that every fighter has to deal with, such as a storm of falling coconuts, a golden peach to grab, or the Firecracker String: a little Nian runs in panic straight across the arena, bumping whoever is in its lane, and the firecracker string tied to its tail pops cracker by cracker behind it, or an Earthquake: after a rumble the ground jolts back and forth and throws everyone standing on it about, without striking anyone, so the danger is the edge. One runs at a time, none in sudden death, and a room can switch them off: the Room's switch for them is called "Wacko mode". Part of the Match simulation on every peer (ADR 0005).
+A random happening during a round that every fighter has to deal with, such as a storm of falling coconuts, a golden peach to grab, or the Firecracker String: a little Nian runs in panic straight across the arena, bumping whoever is in its lane, and the firecracker string tied to its tail pops cracker by cracker behind it, or an Earthquake: after a rumble the ground jolts back and forth and throws everyone standing on it about, without striking anyone, so the danger is the edge, or the Hot Bao: a steaming bun lands on the fighter with the most Balance, any strike its holder lands (not one that is Parried or Dodged) passes it on, and whoever holds it when its fuse runs out is Stunned for a moment. One runs at a time, none in sudden death, and a room can switch them off: the Room's switch for them is called "Wacko mode". Part of the Match simulation on every peer (ADR 0005).
 _Avoid_: Event (in code, events are what the round reports to clients), random event, modifier
+
+**Hot Bao**:
+The Twist of the steaming bun passed on by landed strikes; whoever holds it when the fuse runs out is Stunned. Its holder is the fighter carrying it.
+_Avoid_: Hot potato, bomb
 
 **Hazard**:
 An area of the arena that changes how fighters move or fight there, such as sand that slows them down. Some can be cut down mid-Round, like the Bamboo Grove's stalks, which fall after a few cuts and stand again next Round. The Jade Server Shrine's is the arena itself changing as the Giant AI's phases go by: outer tiles deleted (gone floor, a Ring-out like the edge) and Firewalls.
@@ -465,7 +469,7 @@ A solid bundle of cut bamboo on the Bamboo Grove Shrine, part of its Hazard. Fig
 _Avoid_: Obstacle, pillar, cover (it is bait)
 
 **Stunned**:
-A Boss dazed after crashing (the boar into a Stump; the Pearl Dragon lying as a Bridge, until she lifts off), or the Giant Octopus hit in the face by a returned shot (its head flops onto the deck) or for a moment after a Club clash: for a few seconds it does nothing and every Swing, projectile, Signature and Shockwave deals its full damage, the team's opening. Outside it, strikes barely scratch it.
+A Boss dazed after crashing (the boar into a Stump; the Pearl Dragon lying as a Bridge, until she lifts off), or the Giant Octopus hit in the face by a returned shot (its head flops onto the deck) or for a moment after a Club clash: for a few seconds it does nothing and every Swing, projectile, Signature and Shockwave deals its full damage, the team's opening. Outside it, strikes barely scratch it. A Fighter can be Stunned too, by the Hot Bao: for a moment it cannot move, swing, parry, dodge or use its Signature, and is struck as normal.
 _Avoid_: Vulnerable, weak point, stagger; a fighter turned back by a Parry is "stunned" only in code (parry_stun_left)
 
 **Sudden death**:

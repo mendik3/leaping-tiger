@@ -148,6 +148,64 @@ func test_determinism_every_arena_and_animal() -> void:
 	t.done()
 
 
+## The Hot Bao (docs/twist-hot-bao.md) on every arena (--twist bao: every
+## Twist is the Hot Bao, the first early), bots passing it and Stunned at its
+## blast: two simulations agree tick by tick, and a state saved mid-fuse (and
+## restored through the network form) carries on exactly like the original.
+func test_determinism_hot_bao_every_arena() -> void:
+	print("rollback: the Hot Bao gives the same checksum every tick on every arena, and restores mid-fuse")
+	var animals: Array = Rules.ANIMALS.keys()
+	var arenas: Array = Rules.ARENAS.keys()
+	var differ := 0
+	var restored_ok := true
+	var passes := 0
+	var blasts := 0
+	var saves := 0
+	for ai in arenas.size():
+		var picks: Array = []
+		for k in 4:
+			picks.append(animals[(ai * 4 + k + 2) % animals.size()])
+		var a := make_match(picks, arenas[ai], 500 + ai)
+		var b := make_match(picks, arenas[ai], 500 + ai)
+		a.use_demo_twist("bao")
+		b.use_demo_twist("bao")
+		var brains := brains_for(a, 60 + ai)
+		var saved: Array = []
+		var after_save: Array[int] = []
+		var replay: Array[Dictionary] = []
+		for i in 1100:
+			if a.finished:
+				break
+			var inp := bot_inputs(a, brains)
+			var tw := a.sim.twists
+			if saved.is_empty() and tw.kind == "bao" and tw.bao_phase == Twists.BaoPhase.FUSE and tw.bao_fuse < Rules.BAO_FUSE - 2.0:
+				saved = SimState.from_bytes(SimState.to_bytes(SimState.capture(a)))
+				saves += 1
+			a.step(frames_of(inp))
+			b.step(frames_of(inp))
+			if sum_of(a) != sum_of(b):
+				differ += 1
+			if not saved.is_empty() and replay.size() < 240:
+				replay.append(inp)
+				after_save.append(sum_of(a))
+			for ev: Dictionary in a.events:
+				if String(ev["t"]) == "twist_fx" and String(ev["k"]) == "bao_pass":
+					passes += 1
+				elif String(ev["t"]) == "twist_fx" and String(ev["k"]) == "bao_blast":
+					blasts += 1
+		if not saved.is_empty():
+			var c := SimState.restore(saved) as MatchSim
+			for i in replay.size():
+				c.step(frames_of(replay[i]))
+				if sum_of(c) != after_save[i]:
+					restored_ok = false
+	t.check(differ == 0, "%d arenas, checksums never differ (%d ticks did)" % [arenas.size(), differ])
+	t.check(saves == arenas.size(), "saved mid-fuse on every arena (%d of %d)" % [saves, arenas.size()])
+	t.check(restored_ok, "restored mid-fuse, it carries on exactly like the original")
+	t.check(passes > 0 and blasts > 0, "bots passed the bun (%d) and it went off (%d)" % [passes, blasts])
+	t.done()
+
+
 ## Boss Rush (ADR 0014): the Boss is simulated on every peer, so a Boss Rush
 ## must be as deterministic as any Round. Every Boss in BOSS_ORDER, with every
 ## animal among its challengers (four a run, bots playing), fed the same
