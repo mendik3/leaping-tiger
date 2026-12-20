@@ -10,14 +10,16 @@ extends RefCounted
 
 
 ## Whether this fighter can be struck now (in, not dodging, not protected).
-static func can_strike(f: Fighter) -> bool:
-	return f.is_in() and f.state != Fighter.State.DODGE and not f.is_untouchable()
+## `dodge_too`: a strike from the floor itself (Bell Temple's bamboo spikes)
+## catches a Dodge's roll too.
+static func can_strike(f: Fighter, dodge_too: bool = false) -> bool:
+	return f.is_in() and (dodge_too or f.state != Fighter.State.DODGE) and not f.is_untouchable()
 
 
 ## Strikes f along dir (x, z) at `knock` m/s, draining `drain`. Returns
 ## whether it landed (false: dodged, protected, rooted or armoured past it).
-static func hit(sim: RoundSim, f: Fighter, dir: Vector2, knock: float, drain: float) -> bool:
-	if not can_strike(f):
+static func hit(sim: RoundSim, f: Fighter, dir: Vector2, knock: float, drain: float, dodge_too: bool = false) -> bool:
+	if not can_strike(f, dodge_too):
 		return false
 	var d := dir.normalized() if not dir.is_zero_approx() else f.facing * -1.0
 	var smash := f.balance <= 0.0 and not f.is_rooted()

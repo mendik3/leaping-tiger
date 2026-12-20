@@ -59,6 +59,25 @@ func test_a_knock_into_the_bell_rings_it_and_shakes_resting_balls() -> void:
 	t.done()
 
 
+## The fighter knocked into the bell is Stunned GOLF_FU_BELL_STUN s (its
+## buttons dead), and nobody else is; then it acts again.
+func test_the_fighter_knocked_into_it_is_stunned() -> void:
+	var got := _knock(11.0, 0.3)
+	var s: RoundSim = got[0]
+	var f: Fighter = s.fighters[1]
+	var other: Fighter = s.fighters[2]
+	t.check(int(got[1]) == 1 and f.is_stunned(), "rung, the fighter is Stunned (%.2f s left)" % f.stun_left)
+	t.check(f.stun_left > Rules.GOLF_FU_BELL_STUN - 0.35 and f.stun_left <= Rules.GOLF_FU_BELL_STUN,
+		"for GOLF_FU_BELL_STUN s (%.2f left)" % f.stun_left)
+	t.check(not other.is_stunned(), "nobody else is")
+	while s.fight_time < 0.3 + Rules.GOLF_FU_BELL_STUN + 0.1:
+		s.step({})
+	t.check(not f.is_stunned(), "after GOLF_FU_BELL_STUN s it is free again")
+	t.check(int(_knock(4.0)[1]) == 0 and not ((_knock(4.0)[0] as RoundSim).fighters[1] as Fighter).is_stunned(),
+		"a soft knock that does not ring it does not Stun")
+	t.done()
+
+
 func test_a_soft_knock_or_a_walk_does_not_ring_it() -> void:
 	t.check(int(_knock(4.0)[1]) == 0, "a knock under GOLF_FU_BELL_KNOCK does not")
 	t.check(int(_knock(0.0, 1.0, true)[1]) == 0, "sprinting into it does not")

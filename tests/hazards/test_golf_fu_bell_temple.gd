@@ -22,6 +22,46 @@ func test_shape() -> void:
 	t.done()
 
 
+## The bell hangs at the courtyard's dead centre and blocks nothing: the
+## straight line between the gates, and the path's arc, pass clear of it
+## and its frame's posts for the heaviest fighter.
+func test_the_bell_hangs_at_the_courtyard_centre() -> void:
+	var spec := GolfFuPath.course(HOLE)
+	var ring: Dictionary = (spec["court_rings"] as Array)[0]
+	var c: Vector2 = ring["centre"]
+	var b: Dictionary = GolfFuTempleBells.bells(spec)[0]
+	t.check((b["at"] as Vector2).distance_to(c) < 0.001, "the bell is at the centre (%s, %s)" % [b["at"], c])
+	var heavy := GolfFuStrike.stat("elephant", "radius")
+	var g0 := c + Vector2.from_angle(float(ring["gates"][0])) * float(ring["radius"])
+	var g1 := c + Vector2.from_angle(float(ring["gates"][1])) * float(ring["radius"])
+	var clear := INF
+	var solids: Array[Vector2] = [b["at"]]
+	solids.append_array(GolfFuTempleBells.posts(b))
+	for k in solids.size():
+		var size := Rules.GOLF_FU_BELL_SOLID if k == 0 else Rules.GOLF_FU_BELL_POST
+		var near := Geometry2D.get_closest_point_to_segment(solids[k], g0, g1)
+		clear = minf(clear, near.distance_to(solids[k]) - size - heavy)
+		for s in range(int(ring["s_in"]), int(ring["s_out"]) + 1):
+			clear = minf(clear, GolfFuPath.path_point(spec, s, 0.0).distance_to(solids[k]) - size - heavy)
+	t.check(clear > 0.2, "an elephant walking gate to gate passes the bell and its posts with %.2f m to spare" % clear)
+	t.done()
+
+
+## Bamboo spikes guard the carry stair's steps (not the chute), out of step.
+func test_spikes_on_the_stair() -> void:
+	var spec := GolfFuPath.course(HOLE)
+	var rows := GolfFuBambooSpikes.rows(spec)
+	t.check(rows.size() >= 3, "%d rows of spikes on the stair" % rows.size())
+	var phases := {}
+	for r: Dictionary in rows:
+		var s := float(r["s"])
+		t.check(s > 85.5 and s < 108.0 and GolfFuCarry.zone_at(spec, r["mid"]) >= 0, "a row at s %.0f is on the stair in the carry zone" % s)
+		t.check(not GolfFuBambooSpikes.over(r, GolfFuPath.path_point(spec, s, 3.35), 0.0), "and leaves the chute clear")
+		phases[float(r["phase"])] = true
+	t.check(phases.size() == rows.size(), "every row on its own beat")
+	t.done()
+
+
 func test_bot_gate() -> void:
 	GolfFuHoleChecks.gate(t, HOLE, STROKES)
 	t.done()
@@ -84,7 +124,7 @@ func test_bots_from_the_stair_chute_and_courtyard() -> void:
 	var limit := GolfFuHoleChecks.budget(HOLE, STROKES)
 	GolfFuHoleChecks.from_spot(t, HOLE, "panda", 96.0, -2.0, limit)  # half way up the stair
 	GolfFuHoleChecks.from_spot(t, HOLE, "mouse", 93.0, 3.4, limit)  # in the chute
-	GolfFuHoleChecks.from_spot(t, HOLE, "tiger", 124.0, -8.0, limit, 3)  # in the courtyard, beside the bell
+	GolfFuHoleChecks.from_spot(t, HOLE, "tiger", 124.0, -9.0, limit, 3)  # in the courtyard, beside the bell
 	GolfFuHoleChecks.from_spot(t, HOLE, "duck", 132.0, 0.0, limit, 5)  # inside the ring by the exit gate (a ball resting against the wall just beside a gate can still stall a bot: docs/handoff.md)
 	t.done()
 

@@ -365,6 +365,10 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - In this **carry zone**, walking over your own ball (resting, or slower than 2 m/s) picks it up.
     - Carrying, you walk at `GOLF_FU_CARRY_WALK` 0.75x and can't sprint. Swing sets the ball down in front of you, Dodge and Parry keep it.
     - Any hit knocks it loose and it bounces back down the stair. Leaving the zone sets it down at the edge.
+    - **Bamboo spikes** (added after the user's playtest: "make some moving things in it you need to dodge"): four rows across the steps (s 90, 95, 100, 105; not the chute), each on its own beat of a `GOLF_FU_SPIKE_CYCLE` 2.4 s cycle: down, a 0.6 s tell (the tips peek out and tremble, the frame glows red, a wooden rattle), then 0.7 s up.
+      - Up, a row strikes anyone on it on the floor, a Dodge's roll too (they come out of the floor; only a leap over passes): knocked 7 m/s back down the stair, 12 Balance (at none, a Smash), and a carried ball knocked loose. Once a rise. Balls pass over.
+      - The rows are out of step, so walking straight up gets you caught (every start time, in the test); waiting below each row until it drops gets you up untouched. And a rival can knock you onto a rising row.
+      - Bots stop short of a row that would rise before they are over it, and go when it drops.
   - **The monks' chute:** a polished stone ramp beside the stair, climbing the full 3.2 m. Balls only: fighters are held back at its foot and slide down it if knocked on. Only a full Swing (by its launch speed for the animal, 0.95 of a charge) on its true line (a lane 0.5 m wide, about 1 degree either way from a few metres below the foot) climbs it, the same for every animal; anything softer slips back, and stone lips scrub the pace off a ball off the line. A miss rolls all the way back past the stair's foot.
   - **The turning courtyard** at the top (radius 11 m):
     - A fixed round floor with a ring wall that turns once per `GOLF_FU_COURT_TURN` 20 s.
@@ -372,13 +376,13 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - The doors are set apart by the gates' angle plus a walker's crossing: 21.5 m between gates, 3.9 s at 5.5 m/s, about 70° of turn, so about 226°. Whoever comes in by the gold door and walks straight across meets the plain door at the exit. A sprinter waits about a second.
     - Whoever comes in by the plain door waits about 9 s for the gold door to come round. Each door lines up with a gate for about 1.5 s.
     - Inside there are no Ring-outs: the wall keeps everyone in.
-  - **The temple bell** hangs at the courtyard's centre.
-    - A fighter knocked into it at `GOLF_FU_BELL_KNOCK` 5 m/s or more rings it: a BOOM that shakes every resting ball within `GOLF_FU_BELL_RADIUS` 10 m by `GOLF_FU_BELL_SHAKE` 4 m/s.
+  - **The temple bell** hangs at the courtyard's dead centre (over the lotus medallion), clear of the path's arc and the straight line between the gates (an elephant passes with room to spare).
+    - A fighter knocked into it at `GOLF_FU_BELL_KNOCK` 5 m/s or more rings it: a BOOM that shakes every resting ball within `GOLF_FU_BELL_RADIUS` 10 m by `GOLF_FU_BELL_SHAKE` 4 m/s, and the fighter who rang it is Stunned `GOLF_FU_BELL_STUN` 1 s.
     - Each ball's direction comes from the Match's seeded generator, drawn in fighter-index order.
     - `GOLF_FU_BELL_COOLDOWN` 4 s.
     - Balls waiting by the exit gate get scattered.
 - **Way out of the scrum:** the quiet lane outside the stone-lantern row, ending at a Slider.
-- **Fighting:** the scrum; the stair (knock the carrier, watch the ball tumble down); the courtyard (a waiting room with a bell to knock rivals into).
+- **Fighting:** the scrum; the stair (knock the carrier onto a rising row of spikes, watch the ball tumble down); the courtyard (a waiting room with a bell to knock rivals into, Stunning them).
 - **Bots:**
   - Carry up the stair at first; never the chute.
   - In the courtyard, wait by the exit gate and go when the next door lines up (pure clock).
@@ -386,7 +390,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
 - **As built (holes-2 branch):**
   - The tee is 16 m wide, and the high Leg narrows to 6.4 m at s 146-152.
   - The stair (and the chute, which climbs the full 3.2 m) runs s 85-107 on the straight past the bend, because a ramp inside a bend breaks the ball's slope.
-  - The bell hangs 3.5 m off the courtyard's centre, off the line between the gates.
+  - The bell now hangs at the courtyard's centre (the user's call; it hung 3.5 m off it before).
 
 ### 6. River Festival: 219 m
 - **Mood:** lantern-festival night on the river. Dragon boats with drummers, paper lanterns floating, fireworks over a market quay, reflections everywhere.

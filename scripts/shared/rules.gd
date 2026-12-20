@@ -586,6 +586,8 @@ const GOLF_FU_BELL_REST := 0.3
 const GOLF_FU_BELL_RADIUS := 10.0
 const GOLF_FU_BELL_SHAKE := 4.0
 const GOLF_FU_BELL_COOLDOWN := 4.0
+## The fighter whose knock rings the bell is Stunned (Fighter.stun) this long.
+const GOLF_FU_BELL_STUN := 1.0
 ## Fighters higher than this (m) fly past the bell without ringing it.
 const GOLF_FU_BELL_TOP := 2.0
 # (water wheels)
@@ -752,6 +754,26 @@ const GOLF_FU_CARRY_WALK := 0.75
 const GOLF_FU_CARRY_KNOCK := 3.0
 const GOLF_FU_CARRY_HEIGHT := 1.1  ## m above the floor a carried ball rides
 const GOLF_FU_CARRY_SET_GAP := 0.1  ## m between a fighter and the ball it sets down in front
+## Bamboo spikes (GolfFuBambooSpikes, hole data "bamboo_spikes"): rows across
+## Bell Temple's carry stair. Each GOLF_FU_SPIKE_CYCLE s: down, a
+## GOLF_FU_SPIKE_TELL s tell (tips out GOLF_FU_SPIKE_PEEK of the way, a
+## rattle), then GOLF_FU_SPIKE_UP s up. Up, a row GOLF_FU_SPIKE_DEPTH m deep
+## strikes fighters on the floor on it (below GOLF_FU_SPIKE_TOP m; a Dodge
+## too) once a rise: GOLF_FU_SPIKE_KNOCK m/s back down the stair,
+## GOLF_FU_SPIKE_DRAIN Balance. Bots wait within GOLF_FU_SPIKE_BOT_NEAR m of
+## a row until it will stay down long enough to cross at
+## GOLF_FU_SPIKE_BOT_PACE m/s with GOLF_FU_SPIKE_BOT_MARGIN m to spare.
+const GOLF_FU_SPIKE_CYCLE := 2.4
+const GOLF_FU_SPIKE_TELL := 0.6
+const GOLF_FU_SPIKE_UP := 0.7
+const GOLF_FU_SPIKE_PEEK := 0.2
+const GOLF_FU_SPIKE_DEPTH := 1.2
+const GOLF_FU_SPIKE_TOP := 0.5
+const GOLF_FU_SPIKE_KNOCK := 7.0
+const GOLF_FU_SPIKE_DRAIN := 12.0
+const GOLF_FU_SPIKE_BOT_NEAR := 0.8
+const GOLF_FU_SPIKE_BOT_PACE := 3.0
+const GOLF_FU_SPIKE_BOT_MARGIN := 0.5
 ## Stairs (gimmicks/stairs.gd, Bell Temple): on a "steps" zone a grounded
 ## ball moving uphill is stopped dead at the next step edge (it can't be
 ## putted up), and where the stair is steeper than GOLF_FU_STAIRS_TUMBLE_GRADE
@@ -999,8 +1021,13 @@ const GOLF_FU_COURSES := {
 		"heights": [0.0, 0.0, 0.0, 0.0, 0.0, 3.2, 3.2, 3.2, 3.2],
 		"carry": [[76.0, 108.0, -4.5, 4.5]],
 		"stairs": [[85.5, 108.0, -4.5, 1.6, "steps"], [85.5, 108.0, 2.2, 4.5, "chute"]],
+		# Bamboo spike rows across the stair's steps (not the chute), out of
+		# step: wait below each for it to drop.
+		"bamboo_spikes": [[90.0, -4.5, 1.6, 0.0], [95.0, -4.5, 1.6, 0.3], [100.0, -4.5, 1.6, 0.65],
+			[105.0, -4.5, 1.6, 0.35]],
 		"courts": [[124.0, -6.0, 11.0, 0.0, -1.0]],
-		"temple_bells": [[121.0, -3.0]],
+		# The bell hangs at the courtyard's dead centre.
+		"temple_bells": [[124.0, -6.0]],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(180, 0),
 			"bumpers": [Vector3(12, 2.5, 1.0), Vector3(18, 2.5, 1.0), Vector3(24, 2.5, 1.0), Vector3(165, 1.8, 1.0)],
 			"sliders": [[Vector2(50, -1.5), Vector2(50, 1.5), 0.9, 4.6, 0.0]],
@@ -1118,6 +1145,7 @@ const GOLF_FU_COURSES := {
 			"sliders": [[Vector2(135, -1.5), Vector2(135, 1.5), 0.9, 4.5, 0.0], [Vector2(196, 1.5), Vector2(196, -1.5), 0.9, 4.5, 2.0]],
 			"sand": [Rect2(108, 1.0, 7, 2.4)]}}
 }
+
 
 ## Holes that are never in the course (not in the Room's hole list, nor the
 ## full course) but load like any other: for tests and for trying the engine's

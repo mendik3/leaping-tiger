@@ -227,6 +227,10 @@ _Avoid_: dribble zone
 **Carry stair**:
 In Golf-Fu, Bell Temple's stone stair: its step edges stop a ball rolling up, so it must be carried up in the Carry zone over it.
 
+**Bamboo spikes**:
+In Golf-Fu, rows of sharpened bamboo across Bell Temple's Carry stair that pop up out of the floor on a beat, after a tell, knocking anyone on them back down the stair and their ball loose.
+_Avoid_: spike trap
+
 **Monks' chute**:
 In Golf-Fu, the polished stone ramp beside the Carry stair. Only a full Swing on its true line climbs it; a miss rolls back past the stair's foot.
 _Avoid_: ramp, kicker
@@ -236,7 +240,7 @@ In Golf-Fu, a round court whose ring wall turns, lining its doors up with the wa
 _Avoid_: rotating platform
 
 **Temple bell**:
-In Golf-Fu, a great bell rung by knocking a fighter into it; its boom shakes resting balls nearby loose.
+In Golf-Fu, a great bell rung by knocking a fighter into it; its boom shakes resting balls nearby loose and Stuns the fighter who rang it.
 _Avoid_: alarm
 
 **Kickoff**:

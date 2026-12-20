@@ -5,7 +5,8 @@ extends GolfFuGimmick
 ## GOLF_FU_BELL_KNOCK m/s or more (walking never rings it) rings it: a BOOM
 ## that gives every ball resting within GOLF_FU_BELL_RADIUS m a push of
 ## GOLF_FU_BELL_SHAKE m/s, each ball's way drawn in turn (by fighter id) from
-## a generator seeded from the Round. Then it rests GOLF_FU_BELL_COOLDOWN s.
+## a generator seeded from the Round. The fighter knocked into it is Stunned
+## GOLF_FU_BELL_STUN s (Fighter.stun). Then it rests GOLF_FU_BELL_COOLDOWN s.
 ## Nearby fighters only hear it.
 ## Hole data "temple_bells": [[s, across], ...]. Resolved:
 ## spec["temple_bells_at"], {at, along} each (along: the frame's beam).
@@ -99,6 +100,8 @@ func _boom(course: GolfFu, sim: RoundSim, i: int, by: int) -> void:
 	var c: Vector2 = (bells(course.layout())[i] as Dictionary)["at"]
 	ready_at[i] = sim.fight_time + Rules.GOLF_FU_BELL_COOLDOWN
 	sim.events.append({"t": "golf_fu_temple_bells_boom", "i": i, "by": by, "x": c.x, "z": c.y})
+	if sim.fighters.has(by):
+		(sim.fighters[by] as Fighter).stun(Rules.GOLF_FU_BELL_STUN)  # rung like a bell itself
 	var ids: Array = course.balls.keys()
 	ids.sort()
 	for id: int in ids:
