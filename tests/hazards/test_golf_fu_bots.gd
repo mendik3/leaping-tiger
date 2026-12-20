@@ -49,9 +49,12 @@ func test_every_animal_alone_holes_out_on_every_hole() -> void:
 	var slowest := 0.0
 	var where := ""
 	for hole: String in _holes():
+		# (the long course holes get their spec's gate, docs/golf-fu-course.md)
+		var budget := maxf(SOLO_BUDGET, GolfFuHoleChecks.budget(hole, 10)) if Rules.GOLF_FU_COURSES.has(hole) \
+			and GolfFu.winds(Rules.GOLF_FU_COURSES[hole]) else SOLO_BUDGET
 		for animal: String in Rules.ANIMALS:
-			var took := _solo(hole, animal, SOLO_BUDGET)
-			t.check(took < SOLO_BUDGET, "a lone %s bot holes out on %s within %.0f s (took %.0f s)" % [animal, hole, SOLO_BUDGET, took])
+			var took := _solo(hole, animal, budget)
+			t.check(took < budget, "a lone %s bot holes out on %s within %.0f s (took %.0f s)" % [animal, hole, budget, took])
 			if took > slowest:
 				slowest = took
 				where = "%s on %s" % [animal, hole]

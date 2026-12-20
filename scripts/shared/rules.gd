@@ -228,6 +228,8 @@ const GOLF_FU_PONDS_BOT_LOOK := 2.0
 ## charge steps, at most GOLF_FU_PONDS_BOT_EASE_MAX.
 const GOLF_FU_PONDS_BOT_STEP_TIME := 0.05
 const GOLF_FU_PONDS_BOT_MARGIN := 0.3
+const GOLF_FU_PONDS_BOT_BANK := 0.9  ## m past a stream's bank a bot standing in it steps out to
+const GOLF_FU_PONDS_BOT_SAMPLES := 8  ## points along a bot's walk checked for a stream it would cut across
 const GOLF_FU_PONDS_BOT_TAP := 3.2
 const GOLF_FU_PONDS_BOT_EASE := 0.05
 const GOLF_FU_PONDS_BOT_EASE_MAX := 0.4

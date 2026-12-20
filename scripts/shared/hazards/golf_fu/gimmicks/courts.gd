@@ -195,7 +195,12 @@ func bot_goal(course: GolfFu, id: int, at: Vector2, to: Vector2) -> Vector2:
 		if ball_in and at.distance_to(centre) < r and d_to < r + Rules.GOLF_FU_COURT_DEPTH + Rules.GOLF_FU_COURT_BOT_WAIT:
 			return centre + (to - centre) / d_to * (r - Rules.GOLF_FU_COURT_BOT_INSIDE)
 		var phi := (cross - centre).angle()
-		var g := 0 if _off(phi, float(ring["gates"][0])) <= _off(phi, float(ring["gates"][1])) else 1
+		var g := gate_at(ring, phi)
+		if g < 0:
+			# Through the wall, not a gate (the fairway's corner reaches past
+			# the ring): the gate ahead if going on along the path, else the
+			# one behind (nearest by angle could be either, and flip).
+			g = 1 if course.progress_at(to) > course.progress_at(at) else 0
 		var way := Vector2.from_angle(float(ring["gates"][g]))
 		var inside := at.distance_to(centre) < r
 		var wait := centre + way * (r - Rules.GOLF_FU_COURT_BOT_WAIT if inside \
