@@ -381,7 +381,7 @@ static func _across(spec: Dictionary, course: GolfFu, to: Vector2) -> bool:
 
 
 ## The docked boat (upstream) a bot should board now, or -1: the nearest one
-## with at least GOLF_FU_TIDE_BOT_BOARD s before it leaves.
+## with at least `slack` s before it leaves.
 static func _boardable(spec: Dictionary, at: Vector2, t: float, slack: float) -> int:
 	var best := -1
 	var near := INF
@@ -419,18 +419,34 @@ func _bot_goal(course: GolfFu, id: int, at: Vector2, to: Vector2) -> Vector2:
 	if _landing(spec, at) and (deck_at(spec, at, t) < 0 or int(boat(spec, deck_at(spec, at, t), t)[5]) == ARRIVED):
 		# Off at the far dock: ashore first, straight up the slipway.
 		var pc_land := GolfFuPath.path_coords(spec, at)
-		return GolfFuPath.path_point(spec, float(tide["to"]) + Rules.GOLF_FU_TIDE_BOT_BANK, clampf(pc_land.y, -3.0, 3.0))
+		return GolfFuPath.path_point(spec, float(tide["to"]) + Rules.GOLF_FU_TIDE_BOT_BANK, clampf(pc_land.y, -Rules.GOLF_FU_TIDE_BOT_SHORE_SPREAD, Rules.GOLF_FU_TIDE_BOT_SHORE_SPREAD))
 	var k := deck_at(spec, at, t)
 	if k >= 0:
 		var b := boat(spec, k, t)
-		var with_ball := rides.has(id) and int(rides[id][0]) == k
-		if int(b[5]) != ARRIVED and (with_ball or _across(spec, course, to) and course.progress_at(to) > float(b[3]) + 1.0):
+		var held := course.ball_for(id)
+		var with_ball := (rides.has(id) and int(rides[id][0]) == k) or (held != null and held.pos.y > 0.5
+			and Vector2(held.pos.x, held.pos.z).distance_to(at) < Rules.GOLF_FU_TIDE_BOT_HELD)  # riding, or in its arms
+		if int(b[5]) != ARRIVED and (with_ball or _across(spec, course, to) and course.progress_at(to) > float(b[3]) + Rules.GOLF_FU_TIDE_BOT_STERN):
 			return b[1]
 		return to
-	if not _across(spec, course, to) or course.progress_at(at) > float(tide["to"]):
-		return to
 	var shot := course.ball_for(id)
-	if shot != null and not rides.has(id) and in_zone(spec, Vector2(shot.pos.x, shot.pos.z)) \
+	var in_arms := shot != null and shot.pos.y > 0.5 and Vector2(shot.pos.x, shot.pos.z).distance_to(at) < Rules.GOLF_FU_TIDE_BOT_HELD
+	var s_at := course.progress_at(at)
+	if in_arms and s_at >= float(tide["to"]) - Rules.GOLF_FU_BOAT_LENGTH \
+			and s_at < float(tide["to"]) + Rules.GOLF_FU_TIDE_BOT_SET_DOWN and deck_at(spec, at, t) < 0:
+		# Carried across: on up the dock, out of the carry zone, to set it down.
+		return GolfFuPath.path_point(spec, float(tide["to"]) + Rules.GOLF_FU_TIDE_BOT_SET_DOWN + 0.5,
+			clampf(GolfFuPath.path_coords(spec, at).y, -Rules.GOLF_FU_TIDE_BOT_SHORE_SPREAD,
+			Rules.GOLF_FU_TIDE_BOT_SHORE_SPREAD))
+	# Carrying its ball (it walked over it on the bank): take it aboard a
+	# docked boat, or hold it where it is until one docks.
+	var carrying := shot != null and shot.pos.y > 0.5 and Vector2(shot.pos.x, shot.pos.z).distance_to(at) < Rules.GOLF_FU_TIDE_BOT_HELD \
+		and course.progress_at(at) < float(tide["from"]) and course.progress_at(at) > float(tide["from"]) - Rules.GOLF_FU_TIDE_BOT_PUTT
+	if not carrying and (not _across(spec, course, to) or course.progress_at(at) > float(tide["to"])):
+		return to
+	if carrying and _boardable(spec, at, t, Rules.GOLF_FU_TIDE_BOT_SLACK) < 0:
+		return at
+	if shot != null and not carrying and not rides.has(id) and in_zone(spec, Vector2(shot.pos.x, shot.pos.z)) \
 			and shot.pos.y < 0.5 and deck_at(spec, Vector2(shot.pos.x, shot.pos.z), t) < 0:
 		return wait  # its ball is in the current: it comes back to the bank
 	var j := _boardable(spec, at, t, Rules.GOLF_FU_TIDE_BOT_SLACK)
@@ -443,9 +459,9 @@ func _bot_goal(course: GolfFu, id: int, at: Vector2, to: Vector2) -> Vector2:
 	var bj := boat(spec, j, t)
 	var line := float(tide["boats"][j][0])
 	var pc := GolfFuPath.path_coords(spec, at)
-	if pc.x >= from_s - 0.2 or absf(pc.y - line) <= Rules.GOLF_FU_TIDE_BOT_LINE:
+	if pc.x >= from_s - Rules.GOLF_FU_TIDE_BOT_STEP_ON or absf(pc.y - line) <= Rules.GOLF_FU_TIDE_BOT_LINE:
 		return bj[1]
-	return GolfFuPath.path_point(spec, from_s - 1.0, line)
+	return GolfFuPath.path_point(spec, from_s - Rules.GOLF_FU_TIDE_BOT_STERN, line)
 
 
 ## A bot's ball on the bank, the cup across the river: played onto a docked
@@ -458,8 +474,9 @@ func bot_shot(course: GolfFu, id: int, ball: Vector2, _aim: Vector2, _charge: fl
 	var spec := course.layout()
 	if boat_count(spec) == 0:
 		return {}
-	if rides.has(id):
-		return {"wait": true}
+	var held := course.ball_for(id)
+	if rides.has(id) or (held != null and held.pos.y > 0.5):
+		return {"wait": true}  # riding, or in its arms: carried aboard and ashore, not played
 	var t := course.clock
 	if in_zone(spec, ball) and deck_at(spec, ball, t) < 0:
 		return {"wait": true}
@@ -473,8 +490,8 @@ func bot_shot(course: GolfFu, id: int, ball: Vector2, _aim: Vector2, _charge: fl
 	var b := boat(spec, j, t)
 	# Into the stern, on the ball's side of the deck's middle.
 	var line := float(tide["boats"][j][0])
-	var side := clampf(GolfFuPath.path_coords(spec, ball).y - line, -0.4, 0.4)
-	var onto := GolfFuPath.path_point(spec, float(b[3]) - Rules.GOLF_FU_BOAT_LENGTH * 0.5 + 1.0, line + side)
+	var side := clampf(GolfFuPath.path_coords(spec, ball).y - line, -Rules.GOLF_FU_TIDE_BOT_AIM_SIDE, Rules.GOLF_FU_TIDE_BOT_AIM_SIDE)
+	var onto := GolfFuPath.path_point(spec, float(b[3]) - Rules.GOLF_FU_BOAT_LENGTH * 0.5 + Rules.GOLF_FU_TIDE_BOT_STERN, line + side)
 	var d := ball.distance_to(onto)
 	var aim := ball.direction_to(onto)
 	var animal: String = animals[id]

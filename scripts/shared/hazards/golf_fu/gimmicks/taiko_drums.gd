@@ -30,7 +30,8 @@ extends GolfFuGimmick
 ## acts only on stepping on), and the fighters a throw carries.
 ## Look: arena_views/golf_fu/taiko_drums.gd.
 
-## Fighter or ball id -> true: a ball flying from a drum (by its fighter id).
+## Fighter id -> the line (unit) a ball flying from a drum lands rolling
+## along (Vector2.ZERO: a plain pop, rolling on as it lands).
 var flying: Dictionary = {}
 ## Fighter id -> index of the drum it stands on (it bounced or was thrown
 ## stepping on).
@@ -85,7 +86,7 @@ func setup(_course: GolfFu, _sim: RoundSim) -> void:
 static func glance(d: Dictionary, at: Vector2, heading: Vector2) -> float:
 	var c: Vector2 = d["at"]
 	var r := float(d["radius"])
-	if heading.length() < 0.05:
+	if heading.length() < Rules.GOLF_FU_DRUM_STILL:
 		return clampf(at.distance_to(c) / r, 0.0, 1.0)
 	return clampf(absf(heading.normalized().cross(c - at)) / r, 0.0, 1.0)
 
@@ -143,7 +144,6 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 			continue
 		if f.pos.y > 0.001 or on_skin.get(id, -1) == i:
 			continue  # in the air over a skin, or on it already: no new throw until it leaves
-		on_skin[id] = i
 		var d: Dictionary = list[i]
 		if bool(d["throws"]):
 			var walking := f.state == Fighter.State.NORMAL or f.state == Fighter.State.CHARGING
@@ -151,12 +151,14 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 			var g := glance(d, at, heading)
 			var to := landing(d, at, g)
 			var v := throw_velocity(at, to)
-			if f.launch(v):
+			if f.launch(v):  # (refused, e.g. just back with respawn protection: tried again next tick)
+				on_skin[id] = i
 				course.sanction_flight(id)
 				thrown[id] = Vector2(v.x, v.z)
 				sim.events.append({"t": "golf_fu_taiko_drums_throw", "i": i, "id": id, "x": at.x, "z": at.y,
 					"glance": g})
 			continue
+		on_skin[id] = i
 		if f.state != Fighter.State.KNOCKBACK and f.launch(Vector3(0.0, Rules.GOLF_FU_DRUM_BOUNCE, 0.0)):
 			sim.events.append({"t": "golf_fu_taiko_drums_bounce", "i": i, "id": id, "x": at.x, "z": at.y})
 

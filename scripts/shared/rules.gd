@@ -684,6 +684,7 @@ const GOLF_FU_DRUM_THROW_TIME := 1.0
 const GOLF_FU_DRUM_THROW_MIN := 1.0
 const GOLF_FU_DRUM_GLANCE := 0.6
 const GOLF_FU_DRUM_LAND_ROLL := 1.0
+const GOLF_FU_DRUM_STILL := 0.05  ## m/s: slower than this, a fighter comes on with no heading
 const GOLF_FU_BLOCK_B_END := 0  ## (marks the end of builder B's block)
 # Builder C (moving floor): GOLF_FU_<FAMILY>_... below.
 ## Wind dragon (gimmicks/winds.gd): every GOLF_FU_WIND_CYCLE s it inhales
@@ -851,6 +852,14 @@ const GOLF_FU_TIDE_BOT_BANK := 2.0
 const GOLF_FU_TIDE_BOT_PUTT := 12.0
 const GOLF_FU_TIDE_BOT_ARRIVE := 2.0
 const GOLF_FU_TIDE_BOT_THERE := 0.5  ## m from a deck's middle or its bank spot a bot stands still
+## A bot that carried its ball across walks it this far past the far dock
+## (out of River Festival's carry zone, s 174) to set it down and play on.
+const GOLF_FU_TIDE_BOT_SET_DOWN := 5.0
+const GOLF_FU_TIDE_BOT_SHORE_SPREAD := 3.0  ## m either side of the path a bot keeps going ashore
+const GOLF_FU_TIDE_BOT_HELD := 1.5  ## m: a ball up this near a bot is in its arms
+const GOLF_FU_TIDE_BOT_STERN := 1.0  ## m in from a boat's stern a bot lines up and aims
+const GOLF_FU_TIDE_BOT_STEP_ON := 0.2  ## m before the water's edge a bot steps straight aboard
+const GOLF_FU_TIDE_BOT_AIM_SIDE := 0.4  ## m either side of a deck's line a bot's putt may aim
 const GOLF_FU_BLOCK_C_END := 0  ## (marks the end of builder C's block)
 ## Optional keys for every winding hole (GolfFu.course resolves them once):
 ## - widths: the half-width at each waypoint (at a bend, its middle), eased
