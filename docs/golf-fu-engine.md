@@ -60,6 +60,8 @@ Override only what you need (`gimmick.gd` documents each). Each is handed the `G
 | `solids(course, t, out)` | collisions | `GolfFuSolids.disc` / `segment` with `owner = key`, a `tag` and your own `bounce` |
 | `fighter_drift`, `move_mult`, `friction_mult` | inside `Fighter.step` | pure functions of your state and `course.clock` |
 | `walk_mult(course, id, pos)`, `sprint_ok(course, id, pos)` | inside `Fighter.step` (Hazard's per-fighter hooks) | **the** per-fighter surface API: anything that slows one fighter (a carried ball 0.75x, wading) or stops it sprinting; the course multiplies every family's `walk_mult` and needs every `sprint_ok` |
+| `grip(course, id, pos)` | inside `Fighter.step` (Hazard's per-fighter hook) | how fast (m/s per second) the walk follows the stick: a skid on lacquer; 0 sure-footed; the surest positive grip wins |
+| `ball_hidden(course, id)` | `course.is_lost(id)` | a ball riding inside something (a trap lantern, the dragon): it can't be struck; hide it in your view |
 | `hold(course, at, y, radius)` | inside `Fighter.step` (`resolve_solid`, after the walls) | your own tall walls, held at any height (the courtyard ring) |
 | `keeps_smashed(course, pos, radius) -> bool` | a Smash lands (`Hazard.keeps_smashed`) | true where one of your `hold` walls stopped it: it stays in, at zero Balance, as at edge walls (else it is flung on, caught again, forever) |
 | `bot_keep_off`, `bot_goal`, `bot_shot` (and `bot_target`, `bot_swing`) | the Golf-Fu bot | the bot API, see "Bots" below |

@@ -215,6 +215,188 @@ const GOLF_FU_PIECE_LINES := 5
 # --- Golf-Fu gimmick tunables, one block per builder (docs/golf-fu-engine.md):
 # add yours just below your own heading, so parallel work never meets.
 # Builder A (ball surfaces): GOLF_FU_<FAMILY>_... below.
+## Koi ponds (GolfFuPonds): lost-ball zones (a ball on the ground in one is
+## Dunked, sinking) where a fighter whose centre comes down in the water is
+## rung out, to come back on the bank (GolfFu.return_spot steps out of them).
+## Bots walk round the water GOLF_FU_PONDS_BOT_KEEP m clear of its edge,
+## turning aside within GOLF_FU_PONDS_BOT_LOOK m of it.
+const GOLF_FU_PONDS_BOT_KEEP := 1.1
+const GOLF_FU_PONDS_BOT_LOOK := 2.0
+## A bot's putt that would run into the water (checked every
+## GOLF_FU_PONDS_BOT_STEP_TIME s of its roll, GOLF_FU_PONDS_BOT_MARGIN m clear;
+## a tap taken as GOLF_FU_PONDS_BOT_TAP m/s) is eased by GOLF_FU_PONDS_BOT_EASE
+## charge steps, at most GOLF_FU_PONDS_BOT_EASE_MAX.
+const GOLF_FU_PONDS_BOT_STEP_TIME := 0.05
+const GOLF_FU_PONDS_BOT_MARGIN := 0.3
+const GOLF_FU_PONDS_BOT_TAP := 3.2
+const GOLF_FU_PONDS_BOT_EASE := 0.05
+const GOLF_FU_PONDS_BOT_EASE_MAX := 0.4
+## Stream channels (GolfFuStreams): a ball on the ground in one never runs
+## slower than GOLF_FU_STREAMS_SPEED m/s along the flow (the flow is a floor,
+## not a brake; it keeps any extra pace), eased in at GOLF_FU_STREAMS_GRIP
+## m/s per s; fighters in it drift GOLF_FU_STREAMS_PUSH m/s downstream.
+const GOLF_FU_STREAMS_SPEED := 6.0
+const GOLF_FU_STREAMS_GRIP := 30.0
+const GOLF_FU_STREAMS_PUSH := 2.0
+## Lacquer (GolfFuLacquer): balls roll at GOLF_FU_LACQUER_FRICTION of the
+## felt's drag; a fighter's walk follows the stick over GOLF_FU_LACQUER_GRIP s
+## from standstill to its walk (a skid), and knockback slides
+## GOLF_FU_LACQUER_KNOCK times as far (friction divided by it).
+const GOLF_FU_LACQUER_FRICTION := 0.25
+const GOLF_FU_LACQUER_GRIP := 0.4
+const GOLF_FU_LACQUER_KNOCK := 1.5
+## Bots putt softer on lacquer: this much of the charge.
+const GOLF_FU_LACQUER_BOT_PACE := 0.6
+## Sticky rice (GolfFuRice): a ball entering it keeps GOLF_FU_RICE_KEEP of its
+## speed, then rolls at GOLF_FU_RICE_FRICTION times the felt's drag; struck out
+## of it, it leaves at GOLF_FU_RICE_PACE. Fighters in it walk at
+## GOLF_FU_RICE_WALK and can't sprint.
+const GOLF_FU_RICE_KEEP := 0.2
+const GOLF_FU_RICE_FRICTION := 8.0
+const GOLF_FU_RICE_PACE := 0.6
+const GOLF_FU_RICE_WALK := 0.6
+const GOLF_FU_RICE_SQUELCH_SPEED := 0.5  ## m/s a ball must enter rice at to squelch
+## Gong walls (GolfFuGongWalls): gongs every GOLF_FU_GONG_WALLS_SPACING m on a
+## bend's outer rail, each a GOLF_FU_GONG_WALLS_RADIUS m disc standing
+## GOLF_FU_GONG_WALLS_DEPTH m into the fairway. A ball off one rebounds at
+## GOLF_FU_GONG_WALLS_BOUNCE times its speed (at most PROP_SPEED_MAX); a gong
+## then rests GOLF_FU_GONG_WALLS_REST s (an ordinary bounce). A knocked fighter
+## hitting one is bounced back at GOLF_FU_GONG_WALLS_KNOCK m/s, nothing more.
+const GOLF_FU_GONG_WALLS_SPACING := 5.0
+const GOLF_FU_GONG_WALLS_RADIUS := 0.7
+const GOLF_FU_GONG_WALLS_DEPTH := 0.4
+const GOLF_FU_GONG_WALLS_BOUNCE := 1.25
+const GOLF_FU_GONG_WALLS_REST := 0.3
+const GOLF_FU_GONG_WALLS_KNOCK := 4.0
+## Magnet jade (GolfFuMagnets): within its radius a rolling ball is pulled
+## toward the charm at GOLF_FU_MAGNETS_PULL m/s² x (1 - distance / radius); the
+## charm is a GOLF_FU_MAGNETS_CHARM m Bumper.
+const GOLF_FU_MAGNETS_PULL := 6.0
+const GOLF_FU_MAGNETS_CHARM := 0.7
+## The pull acts square to a ball's way only, faded in from
+## GOLF_FU_MAGNETS_MOVING m/s (none slower: a resting ball stays put) to the
+## whole of it at GOLF_FU_MAGNETS_FULL m/s.
+const GOLF_FU_MAGNETS_MOVING := 1.0
+const GOLF_FU_MAGNETS_FULL := 3.0
+## Bots near a charm try GOLF_FU_MAGNETS_BOT_TURNS turns of
+## GOLF_FU_MAGNETS_BOT_STEP rad each way, for a putt arriving at
+## GOLF_FU_MAGNETS_BOT_ARRIVE of the cup's speed.
+const GOLF_FU_MAGNETS_BOT_TURNS := 8
+const GOLF_FU_MAGNETS_BOT_STEP := 0.05
+const GOLF_FU_MAGNETS_BOT_ARRIVE := 0.6
+## Bots roll a trial putt at most this many ticks; a snap event needs a ball
+## striking the charm faster than GOLF_FU_MAGNETS_SNAP_SPEED m/s.
+const GOLF_FU_MAGNETS_BOT_TICKS := 240
+const GOLF_FU_MAGNETS_SNAP_SPEED := 1.0
+## The moving cup (GolfFuCupTrack): it slides between its groove's two ends
+## as a sine of the hole's clock, one period there and back. Bots aim where it
+## Bots within GOLF_FU_CUP_TRACK_BOT_NEAR m putt at the nearer end of the
+## groove, timed to arrive (at GOLF_FU_CUP_TRACK_BOT_ARRIVE of the cup's
+## speed, after a charge of about GOLF_FU_CUP_TRACK_BOT_CHARGE s at full)
+## while the cup is within GOLF_FU_CUP_TRACK_BOT_TOL m of that end.
+const GOLF_FU_CUP_TRACK_BOT_NEAR := 20.0
+const GOLF_FU_CUP_TRACK_BOT_ARRIVE := 0.35
+const GOLF_FU_CUP_TRACK_BOT_CHARGE := 0.9
+const GOLF_FU_CUP_TRACK_BOT_TOL := 0.3
+const GOLF_FU_CUP_TRACK_BOT_TAP := 0.3  ## s from a bot's tap decision to the ball moving
+## A ball slower than GOLF_FU_CUP_TRACK_PARKED m/s is parked: the sliding cup
+## pushes it GOLF_FU_CUP_TRACK_RIM m beyond its edge instead of holing it.
+const GOLF_FU_CUP_TRACK_PARKED := 0.05
+const GOLF_FU_CUP_TRACK_RIM := 0.1
+## Trap lanterns (GolfFuTraps): a ball on the ground within GOLF_FU_TRAP_RADIUS
+## of a lantern's floor point is caught, hidden GOLF_FU_TRAP_RIDE s, then drops
+## at rest on its exit (or GOLF_FU_TRAP_FALLBACK m further toward the
+## centreline, each time, while a ball rests there). Bots keep
+## GOLF_FU_TRAP_BOT_ROOM m more clear, plan the ball's path in
+## GOLF_FU_TRAP_BOT_STEP s steps, and try waits every GOLF_FU_TRAP_BOT_WAIT s.
+const GOLF_FU_TRAP_RADIUS := 0.9
+const GOLF_FU_TRAP_RIDE := 0.8
+const GOLF_FU_TRAP_FALLBACK := 1.4
+const GOLF_FU_TRAP_FALLBACKS := 4
+const GOLF_FU_TRAP_BOT_ROOM := 0.4
+## A bot's lane plan applies from GOLF_FU_TRAP_BOT_BEFORE m before a lantern's
+## wire and aims GOLF_FU_TRAP_BOT_PAST m past it.
+const GOLF_FU_TRAP_BOT_BEFORE := 1.0
+const GOLF_FU_TRAP_BOT_PAST := 2.0
+## Builder A's bots: how far (m, at most) bot_shot plans a putt along its aim,
+## and the highest charge a family's say may ask for (a full one is held for ever).
+const GOLF_FU_BOT_REACH := 30.0
+const GOLF_FU_BOT_CHARGE_MAX := 0.98
+const GOLF_FU_TRAP_BOT_STEP := 0.1
+const GOLF_FU_TRAP_BOT_WAIT := 0.2
+## When (s after deciding) a bot's planned putt may leave, while it charges:
+## each must be clear of every lantern.
+const GOLF_FU_TRAP_BOT_RELEASES: Array[float] = [0.4, 0.8, 1.2]
+## A ball seen below this height (m over the floor) is on the ground: in
+## flight above it (a kicker, a drum), lanterns, rice, ponds and rockets
+## leave it be.
+const GOLF_FU_GROUNDED := 0.05
+## The dragon mouth (GolfFuMouths): its jaws are open GOLF_FU_MOUTH_OPEN s of
+## every GOLF_FU_MOUTH_CYCLE s; open, it swallows a ball meeting its mouth
+## (GOLF_FU_MOUTH_RADIUS m) at GOLF_FU_MOUTH_MIN to GOLF_FU_MOUTH_MAX m/s; the
+## ball rides GOLF_FU_MOUTH_RIDE s and leaves the tail at GOLF_FU_MOUTH_OUT
+## m/s. The head behind the mouth is a GOLF_FU_MOUTH_HEAD m Bumper, set
+## GOLF_FU_MOUTH_BACK m back.
+const GOLF_FU_MOUTH_CYCLE := 4.0
+const GOLF_FU_MOUTH_OPEN := 2.6
+const GOLF_FU_MOUTH_RADIUS := 0.9
+const GOLF_FU_MOUTH_MIN := 4.0
+const GOLF_FU_MOUTH_MAX := 7.0
+const GOLF_FU_MOUTH_RIDE := 2.5
+const GOLF_FU_MOUTH_OUT := 5.0
+const GOLF_FU_MOUTH_HEAD := 1.3
+const GOLF_FU_MOUTH_BACK := 1.6
+## A ball is swallowed only rolling in along the mouth's axis (the cosine of
+## its angle to it at least GOLF_FU_MOUTH_ALIGN), its centre within
+## GOLF_FU_MOUTH_LIP m of the axis (the lip's half-width less a little).
+const GOLF_FU_MOUTH_ALIGN := 0.8
+const GOLF_FU_MOUTH_LIP := 0.75
+## Kickers (GolfFuKickers): a ball crossing a kicker's lip forward at its gate
+## speed or more (GOLF_FU_KICKER_MIN_SPEED unless its entry says) flies, given
+## its lift (m/s up) and flagged in flight (over rails and the void) until it
+## lands; slower, it rolls back off the ramp keeping GOLF_FU_KICKER_BACK of
+## its speed. Its ramp runs GOLF_FU_KICKER_LENGTH m back from the lip. A
+## flying ball that meets a Leg more than GOLF_FU_KICKER_RAIL_TOP m below its
+## floor is Dunked, not popped up onto it.
+const GOLF_FU_KICKER_MIN_SPEED := 8.0
+const GOLF_FU_KICKER_BACK := 0.6
+const GOLF_FU_KICKER_LENGTH := 2.0
+const GOLF_FU_KICKER_RAIL_TOP := 0.3
+## A launched ball leaves from the lip's height (m), as the ramp is drawn.
+const GOLF_FU_KICKER_LIP := 0.55
+## Rocket strips (GolfFuRocketStrips): a ball on an armed strip gets
+## GOLF_FU_ROCKET_BOOST m/s along it (at most GOLF_FU_ROCKET_SPEED_MAX), a
+## fighter on it is shoved GOLF_FU_ROCKET_SHOVE m/s along it (draining
+## GOLF_FU_ROCKET_DRAIN Balance); then it re-arms after GOLF_FU_ROCKET_REARM s.
+const GOLF_FU_ROCKET_BOOST := 6.0
+const GOLF_FU_ROCKET_SPEED_MAX := 18.0
+const GOLF_FU_ROCKET_SHOVE := 8.0
+const GOLF_FU_ROCKET_DRAIN := 0.0
+const GOLF_FU_ROCKET_LIFT := 0.15  ## the shove's upward share
+const GOLF_FU_ROCKET_REARM := 1.5
+## Pachinko pegs (GolfFuPegs): GOLF_FU_PEGS_RADIUS m posts in staggered rows,
+## the first GOLF_FU_PEGS_TOP m down the board and none past
+## GOLF_FU_PEGS_FOOT m before its foot, at least GOLF_FU_PEGS_MARGIN m in from
+## its sides; a ball keeps GOLF_FU_PEGS_BOUNCE of its speed into one.
+## The slot dividers are GOLF_FU_PEGS_WALL m either side of their line.
+const GOLF_FU_PEGS_RADIUS := 0.15
+const GOLF_FU_PEGS_TOP := 1.0
+const GOLF_FU_PEGS_FOOT := 0.5
+const GOLF_FU_PEGS_MARGIN := 0.7
+const GOLF_FU_PEGS_BOUNCE := 0.1
+const GOLF_FU_PEGS_WALL := 0.25
+## The felt's drag on the board is GOLF_FU_PEGS_DRAG of the usual, so balls
+## tumble down it; a peg pings when struck faster than GOLF_FU_PEGS_PING_SPEED m/s.
+const GOLF_FU_PEGS_DRAG := 0.3
+## On the board a ball is pulled GOLF_FU_PEGS_FALL m/s² down it, and keeps at
+## least GOLF_FU_PEGS_GLANCE of its speed into a peg going round it.
+const GOLF_FU_PEGS_FALL := 7.0
+const GOLF_FU_PEGS_GLANCE := 0.6
+const GOLF_FU_PEGS_PING_SPEED := 0.5
+## Bots within GOLF_FU_PEGS_BOT_REACH m of a board aim down it at a slant,
+## GOLF_FU_PEGS_BOT_SKEW m across from the ball's line at its foot.
+const GOLF_FU_PEGS_BOT_REACH := 25.0
+const GOLF_FU_PEGS_BOT_SKEW := 1.3
 const GOLF_FU_BLOCK_A_END := 0  ## (marks the end of builder A's block)
 # Builder B (strikers): GOLF_FU_<FAMILY>_... below.
 ## Hazard strikes (GolfFuStrike: the dummy's arms, the wheel's paddles, the

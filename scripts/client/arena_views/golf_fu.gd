@@ -54,6 +54,8 @@ const SLAB := 1.4  ## m: how thick a winding hole's fairway slab is
 const PILLAR_STEP := 9.0  ## m along the path between the pillars under it
 
 var _flag: Node3D
+## The fixed cup's hole and rim (a moving cup's view hides them with _flag).
+var _cup_mark: Node3D
 var _hole_skin: Color
 var _course := ""
 var _style := ""
@@ -257,8 +259,9 @@ func _green(cup: Vector2, line: Material, trim: Material, dark: Material) -> voi
 
 ## The cup and its flag (the green itself is drawn by _green or the terrain).
 func _green_flag(hole: Vector3, line: Material, trim: Material, dark: Material) -> void:
-	ModelKit.part(self, ModelKit.cyl(Rules.GOLF_FU_CUP_RADIUS, Rules.GOLF_FU_CUP_RADIUS, 0.043), dark, hole + Vector3.UP * 0.015)
-	_circle(Rules.GOLF_FU_CUP_RADIUS + 0.05, line, hole + Vector3.UP * 0.036)
+	_cup_mark = ModelKit.pivot(self, hole)
+	ModelKit.part(_cup_mark, ModelKit.cyl(Rules.GOLF_FU_CUP_RADIUS, Rules.GOLF_FU_CUP_RADIUS, 0.043), dark, Vector3.UP * 0.015)
+	_circle(Rules.GOLF_FU_CUP_RADIUS + 0.05, line, Vector3.UP * 0.036, _cup_mark)
 	_flag = ModelKit.pivot(self, hole)
 	ModelKit.part(_flag, ModelKit.cyl(0.031, 0.032, 2.65), line, Vector3(0, 1.31, 0))
 	ModelKit.part(_flag, ModelKit.sphere(0.07), ModelKit.metal(Color("d9a441")), Vector3(0, 2.66, 0))
@@ -1123,18 +1126,34 @@ func on_event(ev: Dictionary) -> void:
 		"golf_fu_lift":
 			_play("pingpong_pok", -6.0, 0.7)
 		"golf_fu_dunk":  # a lost ball: into the water, or away into the void
-			_play("splash", -4.0, 1.25 if bool(ev.get("void", false)) else 1.0)
-			_dunk_ring(Vector3(float(ev["x"]), float(ev.get("y", 0.0)), float(ev["z"])))
+			var void_dunk := bool(ev.get("void", false))
+			_play("golf_fu_dunk_void" if void_dunk else "golf_fu_dunk_ball", -4.0)
+			var at := Vector3(float(ev["x"]), float(ev.get("y", 0.0)), float(ev["z"]))
+			_dunk_ring(at)
+			if void_dunk:
+				_dunk_fx().poof(at + Vector3.UP * Rules.GONG_BALL_RADIUS)
 		"golf_fu_skip":
 			# Came down on another Leg: rung out in a puff of smoke where it lands
 			# (the "ringout" event follows; both only once their tick is confirmed).
 			_play("dragon_puff", -4.0, 0.9)
 			_skip_puff(_lift(Vector3(float(ev["x"]), 0.0, float(ev["z"]))))
 		"golf_fu_return":
-			_play("pingpong_pok", -8.0, 1.3)
-			_dunk_ring(_lift(Vector3(float(ev["x"]), 0.0, float(ev["z"]))))
+			_play("golf_fu_dunk_return", -6.0)
+			var back := _lift(Vector3(float(ev["x"]), 0.0, float(ev["z"])))
+			_dunk_ring(back)
+			_dunk_fx().pop_back(back + Vector3.UP * Rules.GONG_BALL_RADIUS)
 		"gong_ball_hit":
 			_play("impact_thud", -9.0, 1.15)
+
+
+## The Dunk effects (DunkFx), made the first time a ball is lost.
+func _dunk_fx() -> DunkFx:
+	var fx := get_node_or_null("DunkFx") as DunkFx
+	if fx == null:
+		fx = DunkFx.new()
+		fx.name = "DunkFx"
+		add_child(fx)
+	return fx
 
 
 ## A fighter rung out for landing on another Leg vanishes in a puff of grey

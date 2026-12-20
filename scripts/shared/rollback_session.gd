@@ -30,7 +30,15 @@ extends RefCounted
 const CONFIRMED_ONLY := ["ringout", "win", "draw", "round_over", "match_over", "left", "gong_goal", "sudden_death",
 		"boss_defeated", "boss_win", "ai_taunt", "ai_shutdown", "boss_floor", "boar_rage",
 		"octopus_rage", "octopus_defeated", "octopus_taunt", "octopus_back_nine",
-		"nian_rage", "nian_collapse", "nian_eye", "golf_fu_dunk", "golf_fu_return", "golf_fu_skip"]
+		"nian_rage", "nian_collapse", "nian_eye", "golf_fu_dunk", "golf_fu_return", "golf_fu_skip",
+		"golf_fu_traps_catch", "golf_fu_traps_drop", "golf_fu_mouths_swallow", "golf_fu_mouths_spit"]
+## Whether an event is shown only once its tick is confirmed: those in
+## CONFIRMED_ONLY, and any that moves a ball somewhere else ("reloc": true)
+## or hides it ("hides": true), whichever gimmick family sends it.
+static func confirmed_only(ev: Dictionary) -> bool:
+	return String(ev.get("t", "")) in CONFIRMED_ONLY or bool(ev.get("reloc", false)) or bool(ev.get("hides", false))
+
+
 ## A re-simulated event this many ticks from one already shown is the same one.
 const EVENT_SLACK := 3
 ## Ticks of canonical inputs kept behind the confirmed tick, for the host to
@@ -247,7 +255,7 @@ func _confirm() -> void:
 		for ev: Dictionary in _events.get(t, []):
 			_done.append([t, ev])
 			var key := _key(ev, seen)
-			if String(ev.get("t", "")) in CONFIRMED_ONLY:
+			if confirmed_only(ev):
 				_show(t, ev, key)
 		if t % Rules.NET_CHECKSUM_EVERY == 0:
 			var st: Variant = _states.get(t + 1) if t + 1 < tick else SimState.capture(match_sim)
@@ -291,7 +299,7 @@ func _queue_ui(t: int, events: Array) -> void:
 	var seen := {}
 	for ev: Dictionary in events:
 		var key := _key(ev, seen)
-		if not String(ev.get("t", "")) in CONFIRMED_ONLY:
+		if not confirmed_only(ev):
 			_show(t, ev, key)
 
 
