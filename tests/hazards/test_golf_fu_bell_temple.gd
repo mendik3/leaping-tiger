@@ -82,7 +82,7 @@ func test_rollback_with_a_bell_boom() -> void:
 		if not course.is_lost(ids[1]):
 			var near := c + square * 4.0
 			var ball := course.ball_for(ids[1])
-			ball.pos = Vector3(near.x, course.floor_height(near), near.y)
+			ball.pos = Vector3(near.x, 0.0, near.y)
 			ball.vel = Vector3.ZERO
 	var got := GolfFuTestKit.rollback(t, HOLE, 900, poke)
 	var ev: Dictionary = got["events"]
