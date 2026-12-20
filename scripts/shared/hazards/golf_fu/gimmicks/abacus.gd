@@ -154,7 +154,7 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 			continue
 		var at := Vector2(float(ev["x"]), float(ev["z"]))
 		for j in count:
-			if bead_at(spec, j).distance_to(at) <= float(rod_of(spec, j)["r"]) + 0.5:
+			if bead_at(spec, j).distance_to(at) <= float(rod_of(spec, j)["r"]) + Rules.GOLF_FU_BEAD_PROJECTILE_ROOM:
 				shove(spec, sim, j, Vector2(float(ev.get("fx", 0.0)), float(ev.get("fz", 0.0))) * Rules.GOLF_FU_BEAD_STRIKE, at)
 				break
 	# A fighter knocked into a bead (its pace into it last tick; walking is too slow).
@@ -414,14 +414,11 @@ func bot_swing(course: GolfFu, id: int, at: Vector2) -> Dictionary:
 
 
 ## The Swing charge that rolls a ball `dist` m on the felt (kept out of the
-## projectile's window), for this fighter.
+## projectile's window: GolfFuStrike.legal_charge), for this fighter.
 static func _charge(animal: String, dist: float) -> float:
 	var speed := sqrt(2.0 * Rules.GONG_BALL_FRICTION * dist)
 	var c := (speed / sqrt(GolfFuStrike.stat(animal, "power")) - Rules.PROP_KICK_MIN) / (Rules.PROP_KICK_SPIN - Rules.PROP_KICK_MIN)
-	c = clampf(c, 0.25, 0.95)
-	if absf(c - Rules.PROJECTILE_CHARGE) < 0.15:
-		c = Rules.PROJECTILE_CHARGE + 0.17
-	return c
+	return GolfFuStrike.legal_charge(animal, clampf(c, 0.25, 0.95))
 
 
 # --- The snapshot ---------------------------------------------------------------

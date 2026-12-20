@@ -33,7 +33,7 @@ The bench (`build/golf_fu_bench.md`, measured on main 984a104) corrected this sp
    - With no time limit, these stall a Room.
 6. **Bot gate formula:** a hole's expected time is length / 5.5 + 2.0 s per stroke, times 1.5 for gimmicks, and a lone bot must finish within twice that on 20 seeds. The old figure was 1.2 s per stroke.
 7. **Hole data only (no builder yet):**
-   - Bamboo Bend's lacquer now starts at the pace mark (s 78), so a soft Swing below every projectile window makes the gauntlet.
+   - Bamboo Bend's lacquer now starts at the pace mark (s 78), so every animal's softest Swing, let go on the cue, makes the gauntlet.
    - The courtyard's doors are 226° apart.
    - The dragon tongue's speed range is capped at a real Swing's 14.6 m/s.
 
@@ -73,7 +73,7 @@ Times corrected throughout:
   - every stream ending in its pool
   - no taper steeper than 0.2 m of half-width per metre
   - the abacus starting closed (every gap under 0.9 m, the narrowest fighter)
-  - walkers of each size, and balls, fitting through the gauntlet's wave with at least 0.3 s of slack
+  - balls at 8-11.2 m/s fitting through the gauntlet's wave with at least 0.3 s of slack (tested); walkers of each size fitting through (measured, not yet a test: only 0.05-0.35 s on the early side)
 - The script holds every waypoint, width station, height and obstacle position, for a builder to copy.
 
 ## The course at a glance
@@ -252,12 +252,15 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
   - **The rhythm**, in a 4 s cycle:
     - Clack, clack, clack on the beats, then a temple-drum DONG.
     - Dummy 1 lifts its arms for 2 s, dummy 2 opens 0.7 s later, dummy 3 0.7 s after that, so the open stretch travels down the line at about 5.7 m/s.
-    - **Fighters** walking in on the DONG get 0.45-0.54 s of slack: heavy (radius 0.7) to light, by the script's run of each size at 5.5 m/s. Sprinting gives about the same. The Front-runner can walk it.
-    - **A ball:** the polished lacquer starts at the pace mark (s 78), so the approach barely slows a ball.
-      - The softest Swings, charge 0.1-0.3, sit below every projectile window, including the mouse's (0.34-0.66) and the rabbit's (0.39-0.61).
-      - From the mark (s 80) on the DONG, they enter dummy 1's sweep at 6-8.2 m/s (light to heavy) with 0.3-0.5 s of slack.
-      - Before, the approach was normal floor: the shot needed charge 0.35-0.55, inside a light's projectile window, so lights could never make it.
-      - Slower than 6 m/s (a near-zero charge), the ball is caught by dummy 3.
+    - **Fighters** walking in beside the posts at 5.5 m/s get through if they reach dummy 1's sweep from 0.05-0.35 s before the DONG (by side) to 0.9-1.35 s after it (heavy, radius 0.7, to light), measured with the 2 s opening. So walking in on the DONG is safe, with most of the slack on the late side. The Front-runner can walk it.
+    - **A ball:** the polished lacquer starts at the pace mark (s 78), so the approach barely slows a ball, though the 0.6 m rise to the gauntlet does.
+      - The mark (s 80) lights, with a soft tick, `GOLF_FU_GAUNTLET_RELEASE` 0.1 s before the DONG: the ball's cue.
+      - A ball at 8-11.2 m/s from the mark gets through when let go on the cue, with at least 0.3 s to spare either side. Tested on Bamboo Bend.
+      - That band holds each animal's bots' softest Swing: 8-8.1 m/s for heavies and mediums, 10.7-11.2 m/s for lights. For lights, a charge below the projectile window is still mostly a Combo tap.
+      - A player's softer Swing (about 7.5 m/s for heavies and mediums, a little more for the rabbit, frog and duck) gets through only if let go about 0.3 s early.
+      - The band's edges are tight: the mouse's 11.24 m/s has just 0.3 s on the early side, and 8 m/s about 0.35 s on the late side. A change to the Swing's ball speeds may move it.
+      - Before, the approach was normal floor, and lights could never make it.
+      - At 6.5 m/s or slower the ball never makes it: the rise slows it into dummy 3's arms.
     - Early or late, an arm bats it back.
   - **The bamboo ski-jump** (a kicker, lip at s 87.5, across -1.6, lift 20): a ball at 10.9 m/s or more at the lip flies 1.3 s, apex about 6.7 m, and lands 14.5-18.8 m on, past dummy 3. Short, it lands among the arms. A fighter standing past the gauntlet blocks it.
   - Wooden dummy A mid-fairway (s 60), the lesson before the gauntlet. It sits off centre, and bots walk round its sweep.
@@ -267,7 +270,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
 - **Bots:**
   - Walk round dummy A.
   - Enter the gauntlet on the DONG (the open windows are a pure function of the clock).
-  - Shoot from the pace mark on the DONG.
+  - Shoot from the pace mark when the families' timing check (`clear_shot`) says the ball's whole run is clear.
   - Putt when dummy B's gap will be over the cup. Never try the ski-jump at first.
 
 ### 2. Lantern Banks: 178 m
@@ -696,7 +699,7 @@ Unchanged in look:
 - **Wooden dummy** (`mook_jong`): three arms, one turn per 4 s; a Hazard strike on fighters (knock 6, drain 12); a Parry reverses a lone dummy.
 - **Wooden dummy groups** (the gauntlet):
   - Dummies in a group share **one phase** (the sync rule). Dummy k is open from `cycle - 1 + k × lag` for `open` seconds.
-  - `GOLF_FU_GAUNTLET_CYCLE` 4 s, `GOLF_FU_GAUNTLET_OPEN` 2 s (widened from 1.6 s so a ball on the cue has 0.3 s of slack), `GOLF_FU_GAUNTLET_LAG` 0.7 s, spacing 4 m.
+  - `GOLF_FU_GAUNTLET_CYCLE` 4 s, `GOLF_FU_GAUNTLET_OPEN` 2 s (widened from 1.6 s so a ball on the cue has 0.3 s of slack); the cue `GOLF_FU_GAUNTLET_RELEASE` 0.1 s before the DONG, from the pace mark `GOLF_FU_GAUNTLET_MARK` 11 m before dummy 1, `GOLF_FU_GAUNTLET_LAG` 0.7 s, spacing 4 m.
   - A Parry on a grouped arm protects the fighter but never shifts the group.
 - **Rocket strip** (was "firecracker strip"; "Firecracker" is already a glossary term): +6 m/s to a ball, shoves fighters (a Shockwave), re-arms after 1.5 s (state: re-arm tick per strip).
 - **Plank:** a straight railless chord; a fall returns to the end stepped on from.
@@ -828,7 +831,7 @@ All of these live inside the Golf-Fu Hazard, `RoundSim`'s Golf-Fu branches, `Fig
   - a boat carries a ball to the dock
   - the pachinko board is deterministic
   - a bead slides and stops, and blocks a fighter
-- **Kept gimmicks:** the gauntlet passes a 6.5 m/s ball and a heavy walker entering on the DONG, and bats back a ball 0.6 s off. Each kicker's numbers hold. A Riser near a rail can't throw a ball over it.
+- **Kept gimmicks:** the gauntlet passes an 8-11.2 m/s ball let go on the cue, and bats back one let go 1.2 s late. Each kicker's numbers hold. A Riser near a rail can't throw a ball over it.
 - **Bots, gating each hole:** a lone bot of each archetype holes out on 20 seeds within twice the hole's expected time (length / 5.5 + 2.0 s per stroke, times 1.5 for gimmicks).
 
 ## Suggested build order (one builder helper each, Fable review on each)
