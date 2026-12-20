@@ -90,4 +90,12 @@ Paste this into Claude Code on the new computer:
 
 > Set my user settings in ~/.claude/settings.json: model "opus", worktree baseRef "fresh", autoCompactEnabled true, tui "fullscreen", theme "auto", inputNeededNotifEnabled true, syncClaudeAiSkills false, syncClaudeAiPlugins false, disableClaudeAiConnectors true.
 
-If your account there has Fable, also set advisorModel "fable" (the stronger reviewer); without it, leave it out. Optional: the Warp terminal plugin (`warp@claude-code-warp`), only if you use Warp. On Windows, if `blender` or `godot` isn't found, tell Claude where they're installed.
+If your account there has Fable, also set advisorModel "fable" (the stronger reviewer); without it, leave it out. Effort: this computer runs at medium with Fable reviewing; on an account without Fable, use high effort (`/model` or `/config`) to make up for it. Optional: the Warp terminal plugin (`warp@claude-code-warp`), only if you use Warp. On Windows, if `blender` or `godot` isn't found, tell Claude where they're installed.
+
+## Working without Fable (personal account)
+If Fable isn't available, a Fable review can't run. Do this instead:
+- **Review each big piece twice, independently:** a fresh Opus reviewer that gets only the worktree, the diff and before/after screenshots (not the coordinator's verdict), plus `/code-review high`. The rules-reviewer still runs before committing, as always.
+- **Always run the determinism test (`tests/net/test_rollback.gd`) and `tests/smoke.sh` on every big piece** (Boss, Fighter, Arena, mode, networking), even when they'd otherwise be skipped.
+- **Each confirmed review bug gets a test** so it can't come back.
+- **Mind usage limits:** at most one or two helpers at a time; split big features into chunks that finish and get reviewed within one session.
+- The user still plays each big piece before it goes into `main`.
