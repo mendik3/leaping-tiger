@@ -209,6 +209,7 @@ func _process(_delta: float) -> bool:
 		_dragon.jaws(0.0)
 		_dragon.vent(1, 0.0)
 		_dragon.vent(2, 0.0)
+		_check(_mook._drawn, "the dummy's trail mesh is built while it spins")
 		_check(_mook.head_strength(0) > 0.5,
 			"the dummy's trails show at 1.57 rad/s")
 		# Arms up: the smears fade.
@@ -256,6 +257,7 @@ func _process(_delta: float) -> bool:
 		for fx in _all:
 			fx.clear()
 			_check(fx.live_bits() == 0 and fx._live.is_empty(), "clear() empties %s" % fx.get_script().get_global_name())
+		_check(not _mook._drawn, "clear() takes the dummy's trails down")
 		_check(_dragon._vents.is_empty() and _dragon._rides.is_empty(), "clear() stops the dragon")
 		_check(_errors.count == 0, "no errors logged (%d, first: %s)" % [_errors.count, _errors.first])
 		OS.remove_logger(_errors)

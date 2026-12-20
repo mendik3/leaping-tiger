@@ -103,6 +103,7 @@ var _idx := PackedInt32Array()
 var _last_turn := 0.0
 var _speed := 0.0  ## rad/s, smoothed
 var _spin_sign := 0.0
+var _backwards := 0  ## frames running the arms turned against _spin_sign
 var _lift_override := -1.0
 var _last_lift := 0.0
 var _flare := 0.0
@@ -250,10 +251,14 @@ func _tick(delta: float) -> void:
 	var step := angle_difference(_last_turn, turn)
 	_last_turn = turn
 	_speed = lerpf(_speed, step / delta, 1.0 - exp(-12.0 * delta))
+	# A turn the other way for two frames running is a reversal (one frame
+	# back is a small rollback correction): the old trail would lie ahead.
 	var way := signf(step)
-	var turned := way != 0.0 and _spin_sign != 0.0 and way != _spin_sign
-	if way != 0.0:
+	_backwards = _backwards + 1 if way != 0.0 and _spin_sign != 0.0 and way != _spin_sign else 0
+	var turned := _backwards >= 2 or (_spin_sign == 0.0 and way != 0.0)
+	if turned:
 		_spin_sign = way
+		_backwards = 0
 	var speedy := clampf(absf(_speed) * _knob / FULL_TIP_SPEED, 0.0, 1.0)
 	var to_local := global_transform.affine_inverse() if is_inside_tree() else Transform3D()
 	var arms_xf := to_local * arms.global_transform
@@ -366,13 +371,15 @@ func _draw_trails(life: float) -> void:
 				var u := 0.0 if src == 0 else clampf(tr.ages[n - src] / life, 0.0, 1.0)
 				var danger := tr.head_danger if src == 0 else tr.danger[n - src]
 				var fold := r > n
-				var taper := 0.0 if fold else pow(1.0 - u, 0.7)
+				# Thin and clear at the knob, so the knob keeps its colour.
+				var grow := smoothstep(0.0, 0.12, u)
+				var taper := 0.0 if fold else pow(1.0 - u, 0.7) * lerpf(0.3, 1.0, grow)
 				var out := -f.basis.z.normalized()
 				var up := f.basis.y.normalized()
 				var centre := f * Vector3(0, 0, -r_along) + Vector3(out.x, 0.0, out.z) * CURL_OUT * curl * u \
 					+ Vector3.UP * CURL_UP * curl * u * u
 				var tint := WIND.lerp(HOT, heat * 0.8 * (1.0 - u * 0.5)).lerp(GOLD, gold)
-				tint.a = 0.0 if fold else danger * pow(1.0 - u, 1.3) * (0.92 if body else 0.6)
+				tint.a = 0.0 if fold else danger * (1.0 - tr.lift) * grow * pow(1.0 - u, 1.3) * (0.92 if body else 0.6)
 				for s in lens.size():
 					var c := lens[s]
 					var y := c.y * (-1.0 if _spin_sign < 0.0 else 1.0)
