@@ -18,7 +18,7 @@ var drops: Array = []        ## coconuts: [x, z, seconds until it lands], one pe
 var peach: Vector2 = Vector2.ZERO  ## where the golden peach sits
 var history: Array[String] = []    ## every twist this round, in order (playtest log)
 var seed_value: int = 0            ## replays this round's twists (playtest log)
-var only: String = ""              ## debug (--twist): every twist is this one
+var only: String = ""              ## debug (--twist): every twist is this one ("all": each in turn)
 var began_at: float = 0.0          ## fight_time the running twist started at
 ## Firecracker String: the Nian's lane, a chord from lane_from (where it
 ## appears) to lane_to (where it runs off), seconds since the twist began, and
@@ -87,13 +87,15 @@ func round_step(sim: RoundSim) -> void:
 
 
 func _start(sim: RoundSim) -> void:
-	var pool: Array = Rules.TWISTS.keys() if only == "" else [only]
+	var pool: Array = Rules.TWISTS.keys() if only == "" or only == "all" else [only]
 	if sim.hazard is GongGolf or sim.hazard is GolfFu:
 		for k: String in Rules.TWISTS_NOT_IN_BALL_GAMES:
 			pool.erase(k)
 	if pool.is_empty():
 		next_at = sim.fight_time + Rules.TWIST_GAP_MAX  # nothing that fits this mode
 		return
+	if only == "all":  # debug (--twist all): every Twist in turn
+		pool = [pool[(pool.find(_last) + 1) % pool.size()]]
 	if pool.size() > 1:
 		pool.erase(_last)
 	began_at = sim.fight_time

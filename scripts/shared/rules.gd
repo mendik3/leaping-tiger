@@ -6,7 +6,7 @@ extends RefCounted
 ## Smash splat; never set in a real match.
 static var demo_smash := false
 ## Debug only (`-- --twist ID` on the host, with Twists on): every Twist is
-## this one (a Rules.TWISTS key) and the first starts DEMO_TWIST_FIRST seconds
+## this one (a Rules.TWISTS key, or "all" for each in turn) and the first starts DEMO_TWIST_FIRST seconds
 ## into a Round. Travels in match_start like demo_smash, so every peer plays it.
 static var demo_twist := ""
 const DEMO_TWIST_FIRST := 2.0

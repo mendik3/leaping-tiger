@@ -455,6 +455,6 @@ func use_demo_twist(id: String) -> void:
 
 
 func _demo_twist_round() -> void:
-	if sim != null and demo_twist != "" and Rules.TWISTS.has(demo_twist):
+	if sim != null and demo_twist != "" and (Rules.TWISTS.has(demo_twist) or demo_twist == "all"):
 		sim.twists.only = demo_twist
 		sim.twists.next_at = Rules.DEMO_TWIST_FIRST
