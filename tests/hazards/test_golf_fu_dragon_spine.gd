@@ -37,8 +37,12 @@ func test_its_shape_follows_the_spec() -> void:
 	t.check(absf(top - 3.2) < 0.1, "the spine is the highest Leg, at 3.2 m (%.2f)" % top)
 	t.check(absf(GolfFu.width_at(spec, 150.0) - 3.5) < 0.05, "the spine is a 7 m ridge")
 	var tiles := _tiles()
-	t.check(not tiles.is_empty() and absf(float(tiles["s_a"]) - 174.5) < 0.5 and absf(float(tiles["s_b"]) - 214.0) < 0.5,
-		"the dragon's back crosses the last corner from s 174.5 to 214")
+	t.check(not tiles.is_empty() and absf(float(tiles["s_a"]) - 156.43) < 0.5 and absf(float(tiles["s_b"]) - 231.84) < 0.5,
+		"the dragon's back crosses from the spine at s 156.4 to the last Leg at s 231.8")
+	var saves := float(tiles["s_b"]) - float(tiles["s_a"]) - float(tiles["length"])
+	t.check(saves > 50.0, "a big skip: it saves over 50 m of path (%.1f; it was 19.5)" % saves)
+	var span := (float(tiles["t1"]) - float(tiles["t0"])) * float(tiles["length"])
+	t.check(span > 10.5 and span < 13.0, "its void span is still about 11 m, crossed in the sway's calm (%.1f)" % span)
 	var mid := _on_span(tiles, 0.5)
 	t.check(GolfFuPath.edge_room(spec, mid) < 0.0 and course.on_floor(mid, 0.0), "its middle is over the void, and floor")
 	var lip: Array = (spec["kicker_lips"] as Array)[0]

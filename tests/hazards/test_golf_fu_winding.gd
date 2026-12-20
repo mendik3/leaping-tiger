@@ -84,8 +84,13 @@ func test_every_course_floor_is_one_smooth_heightfield() -> void:
 							if rise > worst:
 								worst = rise
 								worst_at = at
-					if winding and course.on_floor(at, 0.0, 0.05):
-						var e := 0.01
+					# (Where a piece meets the band, its mouth is a kink by design,
+					# GolfFuFloor.slope: no slope is defined right on the seam.)
+					var e := 0.01
+					var seam := false
+					for n: Vector2 in [Vector2(e, 0), Vector2(-e, 0), Vector2(0, e), Vector2(0, -e)]:
+						seam = seam or GolfFuFloor.piece_under(course, spec, at + n) != GolfFuFloor.piece_under(course, spec, at)
+					if winding and not seam and course.on_floor(at, 0.0, 0.05):
 						var fd := Vector2(GolfFu.terrain_at(spec, at + Vector2(e, 0)) - GolfFu.terrain_at(spec, at - Vector2(e, 0)),
 							GolfFu.terrain_at(spec, at + Vector2(0, e)) - GolfFu.terrain_at(spec, at - Vector2(0, e))) / (2.0 * e)
 						var off := fd.distance_to(GolfFu.terrain_slope(spec, at))

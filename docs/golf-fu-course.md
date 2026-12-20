@@ -87,7 +87,7 @@ Times corrected throughout:
 | 5 | Bell Temple | 184 m | the carry stair; the turning courtyard; the temple bell | carry your ball up the stair or chance the chute; time the courtyard's doors | 3 |
 | 6 | River Festival | 219 m | the tide and dragon boats; the moving cup | wade the flood, wait for the ebb, or ride a boat | 4 |
 | 7 | Dragon Spine | 244 m | the dragon mouth (ball); the crumbling dragon's back (fighter); a dragon-tongue kicker | cross the crumbling back before it falls, or walk the corner | 4 |
-| 8 | Waterfall Run | 275 m | the pachinko board; bamboo water wheels; streams | the wet lane under the wheels or the dry lane; down the peg board | 4 |
+| 8 | Waterfall Run | 275 m | the pachinko board; bamboo water wheels; streams | timing the full-width wheels; down the peg board | 4 |
 | 9 | Cloud Stair | 291 m | the windy Plank; the see-saw bridge; cloud steps | the bridges (wind, tilt, no rails) or the long climb | 5 |
 
 - **Length and order:** 1,848 m in all. The three short holes (1, 3, 4) each carry a strong twist. The longest holes come last.
@@ -215,9 +215,9 @@ From the bench: everyone walks 5.5 m/s and sprints 7.4 m/s, a full Swing rolls a
 | Thunder Drums | drum B's fighter throw | 25 m, ~4.5 s | wait up to 5 s on the skin for the drummer's beat; any hit knocks you off; a strike in the air is a Ring-out into the gap | even in a crowd, good alone |
 | Bell Temple | carry the ball up the stair, or putt the chute | - | a hit while carrying drops the ball down the stair | the hole's carry fight |
 | River Festival | ride a dragon boat when flooded | ~2-3 s against wading | the boat's pace is set (4 m/s); rivals knock you overboard into the shallows | worth it only in a flood |
-| Dragon Spine | the crumbling dragon's back | 19 m, ~3.5 s | stop on it (struck, Parrying, fighting) and you fall; it stays broken behind you for 8 s, so a follower can't use it | strong for the first across, shut for the next |
-| Waterfall Run | the dry lane beside each wheel | - | the wet lane is quicker for the ball but the paddles strike fighters | small, constant choice |
-| Cloud Stair | the windy Plank, the see-saw bridge | 25 m each, ~4.5 s | gusts push fighters off the Plank; the see-saw tips under rivals; no rails | about even with a rival near; good alone (a few seconds) |
+| Dragon Spine | the crumbling dragon's back | 55 m, ~10 s (was 19 m) | stop on it (struck, Parrying, fighting) and you fall; it stays broken behind you for 8 s, so a follower can't use it | strong for the first across, shut for the next |
+| Waterfall Run | none: every wheel spans the fairway | - | the paddles strike fighters and bat mistimed balls back; only timing gets through | - |
+| Cloud Stair | the windy Plank, the see-saw bridge | Plank 61 m, see-saw 53 m, ~10-11 s (were 25 m) | gusts push fighters off the Plank; the see-saw tips under rivals; no rails | about even with a rival near; good alone (a few seconds) |
 
 - **The Plank alone:** the review found the Plank nearly strictly better when alone. Now:
   - The gust can push a fighter off, about 3.6 m in a gust against a 2.6 m Plank.
@@ -231,7 +231,7 @@ From the bench: everyone walks 5.5 m/s and sprints 7.4 m/s, a full Swing rolls a
 - **Kickers:** Bamboo Bend's ski-jump into the gauntlet (10.9 m/s or more at the lip), Thunder Drums' dais kicker (9.5 m/s or more) and Dragon Spine's dragon tongue (10.4 m/s or more, short is Dunked).
 - **The dragon mouth** (Dragon Spine): 4-7 m/s into open jaws, out at the tail 76 m on. With a stroke worth 1.6-2.3 s, it is a showpiece, not a gamble.
 - **Drums A and B and the war drum** throw balls.
-- **Streams** (Lantern Banks, Waterfall Run): the flow is a floor, not a brake. A ball in the stream never drops below the flow (6 m/s). The gamble is overshooting into the pool at its end.
+- **Streams** (Lantern Banks, Waterfall Run): the flow is a floor, not a brake. A ball in the stream never drops below the flow (6 m/s). The gamble is overshooting into the pool at its end. Waterfall Run's first stream is a **race** instead (12 m/s, `GOLF_FU_STREAMS_RACE`, no pool): a boost round the first bend.
 - **The pachinko board** (Waterfall Run) sorts the ball into one of four slots.
 - **The magnet jade, the moving cup and the bell's shake** change the final putts, not the route.
 
@@ -419,7 +419,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
 - **Gimmicks:**
   - **The dragon mouth** (balls only): up a lip ramp at s 84; jaws open 2.6 s of every 4 s; takes a ball at 4-7 m/s and drops it from the tail on the spine (s 160).
   - **The crumbling dragon's back** (the fighter's shortcut):
-    - A 20 m bridge of basalt tiles (2 m each, 3 m wide, no rails) across the last corner, from the spine (s 174.5) to the last Leg (s 214). It saves 19 m.
+    - A 20 m bridge of basalt tiles (2 m each, 3 m wide, no rails) from the spine (s 156.4, before the tail and the tongue) straight across to the last Leg (s 231.8, 7 m short of the cup). It skips 75 m of path and saves 55 m (after the user's playtest note; it was s 174.5 to 214, saving 19 m).
     - A tile **crumbles** `GOLF_FU_TILE_CRUMBLE` 0.6 s after anything touches it, and **regrows** `GOLF_FU_TILE_REGROW` 8 s later.
     - At walking pace a tile is crossed in about 0.4 s, so you're fine while you keep moving. Struck, Parrying or stopping, you fall: a Ring-out, back at the spine end.
     - A follower closer than about 3 m falls too, and the next crosser must wait up to 8 s. First across wins it.
@@ -444,14 +444,15 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - At its foot, four slots (s 139-144) between short walls lead into, left to right: a koi pond (Dunk), sand, a rocket strip (boost) and the second stream's fast lane.
     - No randomness is involved, just pegs and the physics. A ball's slot depends on its line and pace, so a skilled player learns lines.
     - For fighters the pegs are posts to weave through or be knocked into.
-  - **Bamboo water wheels:**
-    - The mill wheel (s 103) bats balls back and strikes fighters in its gate, with the dry lane beside it.
-    - The second wheel (s 236) sits over the lower stream.
-  - **Streams:** stream 1 along the top Leg's right side (no longer on the start line) ends in its plunge pool. Stream 2 runs from slot 4 to its pool. Stream 3 runs past wheel 2 to the pool by the punchbowl green. Each runs into its pool.
+  - **Bamboo water wheels** (after the user's playtest note, every wheel spans the whole fairway: no dry lane, timing gets you through):
+    - The mill wheel (s 103) and two more at the board's mouth (s 111 and 118) bat mistimed balls back softly (`GOLF_FU_WHEEL_GATE_BAT` 4.5 m/s, a few metres) and strike fighters. Their phases (0, 0.65, 1.35 s) let a hard, well-timed ball through all three into the board (about half of release moments at 13-14.6 m/s).
+    - The second wheel (s 236) sits over the lower stream and bats balls on.
+  - **Streams:** stream 1 along the top Leg's outside (no longer on the start line) is a race (12 m/s) with no pool: it boosts a ball round the first bend toward the mill wheel. Stream 2 runs from slot 4 to its pool. Stream 3 runs past wheel 2 to the pool by the punchbowl green.
+  - **Rocket strip:** only the firework slot's, now the board's jackpot (+11 m/s, `GOLF_FU_ROCKET_JACKPOT`), with a trail of glowing gold chevrons showing where it fires the ball (round the next bend). The strip by the green, which only shot balls past the cup, is gone.
 - **Way out of the scrum:** stream 1, which starts 14 m in so no ball starts in it.
 - **Fighting:** the scrum, the mill wheel gate, the peg board, the second wheel.
 - **Bots:**
-  - Walk the dry lanes.
+  - Wait outside a wheel for its gap.
   - Aim down the board's middle at a set pace from a set spot (the result is deterministic; tune the spot so it lands in the rocket strip).
   - Strike out of a stream before its pool.
 - **As built (holes-2 branch):**
@@ -468,11 +469,11 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
   - The long way: three plain railed hairpins, each with a 0.5 m tier step. No banks.
   - A flat summit green guarded by two stone lions (Bumpers).
 - **Gimmicks:**
-  - **The windy Plank** (Plank 1, s 48 to 95: 22 m long, saves 25 m). A jade cloud-dragon on a cloud beside it breathes across the Plank's void span: `GOLF_FU_WIND_CYCLE` 5 s, a 0.8 s inhale as the Telegraph, then a 1.2 s gust.
+  - **The windy Plank** (Plank 1, s 30 to 113: 22 m long, skips 83 m, saves 61 m; it was s 48 to 95, saving 25 m, before the user's playtest note). A jade cloud-dragon on a cloud beside it breathes across the Plank's void span: `GOLF_FU_WIND_CYCLE` 5 s, a 0.8 s inhale as the Telegraph, then a 1.2 s gust.
     - A ball on the Plank in a gust is blown off.
     - A fighter is drifted 3 m/s across, enough to push it off.
-    - The calm (3.8 s) is enough to walk the 13 m void span (2.4 s) if you go on the exhale.
-  - **The see-saw bridge** (s 206.5 to 253.5: 22 m, saves 25 m): a railless bridge on a central pivot that tips toward the weight on it.
+    - The calm (3.8 s) is enough to walk the 12 m void span (2.2 s) if you go on the exhale.
+  - **The see-saw bridge** (s 192 to 267: 22 m, skips 75 m, saves 53 m, landing on the narrow summit stair 18 m short of the cup; it was s 206.5 to 253.5, saving 25 m): a railless bridge on a central pivot that tips toward the weight on it.
     - Fighters weigh their archetype weight and balls 0.2. The end heights swing ±1.2 m.
     - Balls roll downhill.
     - Fighters are drifted downhill at up to 2 m/s, so you walk uphill at first, then down. A rival stepping onto the far end holds it down against you.
