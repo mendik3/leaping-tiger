@@ -3,8 +3,8 @@ extends GolfFuGimmickView
 ## spot, turned where the simulation has it (GolfFuMookJongs.angle: arm 0
 ## along (cos a, sin a) in x, z is rotation.y = -a - PI / 2), arms lifted in a
 ## gauntlet's open stretch (raised just before, lowered just before it shuts,
-## so the look never promises a gap that is not there), MookJongFx wind
-## trails, hits and reversals, and the gauntlet's clack, clack, clack, DONG. A
+## so the look never promises a gap that is not there), MookJongFx warning
+## glow, hits and reversals, and the gauntlet's clack, clack, clack, DONG. A
 ## gauntlet's pace mark (GOLF_FU_GAUNTLET_MARK m before its first dummy)
 ## lights up GOLF_FU_GAUNTLET_RELEASE s before the DONG, a ball's cue, with
 ## a soft tick; walkers go in on the DONG.

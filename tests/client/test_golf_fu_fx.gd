@@ -209,10 +209,7 @@ func _process(_delta: float) -> bool:
 		_dragon.jaws(0.0)
 		_dragon.vent(1, 0.0)
 		_dragon.vent(2, 0.0)
-		_check(_mook._drawn, "the dummy's trail mesh is built while it spins")
-		_check(_mook.head_strength(0) > 0.5,
-			"the dummy's trails show at 1.57 rad/s")
-		# Arms up: the trails fade.
+		# Arms up, then (at 185) half down: the wraps glow as they drop.
 		for k in 3:
 			(_mook_prop.get_node("arms/arm_%d" % k) as Node3D).rotation.x = GolfFuProps.MOOK_ARM_UP
 	elif _frame == 183:
@@ -221,11 +218,14 @@ func _process(_delta: float) -> bool:
 		_check(_runner._target == null, "a freed Front-runner ends its lantern")
 		_check(not _lantern_prop.visible, "the lantern prop is hidden when its runner goes")
 		_runner.runner(null)
-		_check(_mook.head_strength(0) < 0.01, "arms up hide the trails")
+		for k in 3:
+			(_mook_prop.get_node("arms/arm_%d" % k) as Node3D).rotation.x = GolfFuProps.MOOK_ARM_UP * 0.5
 		# A trail whose ball is freed, and one whose ball is put back far away.
 		_strip.speed_trail(_ball, 2.0)
 		_strip.speed_trail(_ball2, 2.0)
 	elif _frame > 185 and _frame < 195:
+		if _frame == 186:
+			_check(_mook._flare > 0.95 and _mook.wrap_glow() > 1.5, "arms coming down light the wraps")
 		_ball.position.x += 0.2
 		_ball2.position.x += 0.2
 	elif _frame == 195:
@@ -257,7 +257,7 @@ func _process(_delta: float) -> bool:
 		for fx in _all:
 			fx.clear()
 			_check(fx.live_bits() == 0 and fx._live.is_empty(), "clear() empties %s" % fx.get_script().get_global_name())
-		_check(not _mook._drawn, "clear() takes the dummy's trails down")
+		_check(_mook.wrap_glow() == 0.0, "clear() puts the dummy's wraps out")
 		_check(_dragon._vents.is_empty() and _dragon._rides.is_empty(), "clear() stops the dragon")
 		_check(_errors.count == 0, "no errors logged (%d, first: %s)" % [_errors.count, _errors.first])
 		OS.remove_logger(_errors)
