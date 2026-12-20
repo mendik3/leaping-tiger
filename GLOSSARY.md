@@ -178,7 +178,7 @@ In Golf-Fu, a lost ball: one that rolls off the fairway into the void (where a s
 _Avoid_: Splash, out of bounds, OB, penalty
 
 **Front-runner**:
-In Golf-Fu, the fighter clearly ahead along the path (15 m or more past the next one); it carries a red lantern and can't sprint until the others close to within 10 m.
+In Golf-Fu, the fighter clearly ahead along the path (15 m or more past the next one); it carries a red lantern and can't sprint or Dodge until the others close to within 10 m.
 _Avoid_: leader (in UI), rubber band
 
 **Leg**:

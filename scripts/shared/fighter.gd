@@ -173,7 +173,7 @@ func walk_speed(hz: Hazard, boost := 1.0) -> float:
 
 
 ## Whether holding sprint speeds it up now: not while charging, not as the
-## Front-runner, and not where the hazard forbids it.
+## Front-runner (who can't Dodge either), and not where the hazard forbids it.
 func can_sprint(hz: Hazard) -> bool:
 	return state != State.CHARGING and not front_runner and hz.sprint_ok(id, pos)
 
@@ -711,8 +711,10 @@ func apply_array(a: Array) -> void:
 
 
 func _grounded_control(input: InputFrame, dt: float, swing_pressed: bool, dodge_pressed: bool, parry_pressed: bool, sig_pressed: bool, hz: Hazard) -> void:
-	if dodge_pressed and dodge_cooldown <= 0.0:
-		if state == State.CHARGING and charge >= Rules.FULL_CHARGE:
+	# Golf-Fu's Front-runner can't Dodge (a full charge still Flash Cuts).
+	var flash_cut := state == State.CHARGING and charge >= Rules.FULL_CHARGE
+	if dodge_pressed and dodge_cooldown <= 0.0 and (not front_runner or flash_cut):
+		if flash_cut:
 			_start_flash_cut()  # the full charge goes into a Flash Cut, not a spin
 			return
 		var dir := input.move if input.move.length_squared() > 0.01 else facing
