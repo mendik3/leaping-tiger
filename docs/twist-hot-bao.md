@@ -4,7 +4,7 @@ Decided with the user on 2026-12-20. Build it from this file. Use the glossary's
 
 ## What it is
 
-A steaming, angry bao bun drops onto the Fighter with the most Balance. Its fuse starts at once. Whoever holds it can pass it on by landing a strike on someone else. When the fuse runs out the bun goes off with a comic POMF, and whoever holds it then is Stunned for 1.5 s. Nobody else is affected. It is a hot potato: the holder hunts, everyone else scatters, and the Stunned Fighter is an easy target for a Ring-out.
+A steaming, angry bao bun drops onto the Fighter with the most Balance. Its fuse starts at once. Whoever holds it can pass it on by landing a strike on someone else. When the fuse runs out the bun goes off with a comic POMF, and whoever holds it then is Stunned for 3.5 s. Nobody else is affected. It is a hot potato: the holder hunts, everyone else scatters, and the Stunned Fighter is an easy target for a Ring-out.
 
 It fits the pillars: it's a party game (it pushes everyone to fight), it's readable (one bun on one head, with a steam column), it's answerable (stay away from the holder or tag them back), and it's funny.
 
@@ -24,7 +24,7 @@ It fits the pillars: it's a party game (it pushes everyone to fight), it's reada
 - **Parry and Dodge:** no special effect beyond that (decided). The parrier or dodger gets nothing extra and the fuse is untouched.
 - **Pass lock (`BAO_PASS_LOCK` 0.6 s):** after a pass, the new holder's strikes can't pass the bun on for this long. This stops it bouncing back in the same frame (a trade of strikes) or a Combo flicking it straight back. If one frame resolves several landed strikes from the holder, the bun goes to the first target in `RoundSim`'s fixed strike order. That keeps it deterministic.
 - **Holder rung out or gone:** if the holder suffers a Ring-out (or leaves the Match), the bun hops to the Fighter in play with the most Balance (ties go to the RNG). It takes the pass lock, and the fuse keeps running. A holder hanging on the ledge or in the air keeps it. If nobody is left in play to take it, the Twist ends quietly. A Fighter coming back from a Stock respawn never brings the bun with it.
-- **Blast:** when the fuse hits 0, the current holder is Stunned for `BAO_STUN` 1.5 s. While Stunned the Fighter:
+- **Blast:** when the fuse hits 0, the current holder is Stunned for `BAO_STUN` 3.5 s. While Stunned the Fighter:
   - can't move, Swing, charge, Parry, Dodge or start a Signature, and any charge in hand is dropped;
   - takes strikes, knockback and Balance drain as normal (no extra damage: the danger is being a sitting duck);
   - still falls and slides if it's already in the air or sliding.
@@ -41,7 +41,7 @@ It fits the pillars: it's a party game (it pushes everyone to fight), it's reada
 | `BAO_WARN` | 1.0 | s the bun falls and the first holder is marked |
 | `BAO_FUSE` | 8.0 | s from landing to the blast, never reset |
 | `BAO_PASS_LOCK` | 0.6 | s after a pass or hop before the bun can move again |
-| `BAO_STUN` | 1.5 | s the holder is Stunned at the blast |
+| `BAO_STUN` | 3.5 | s the holder is Stunned at the blast |
 | `BAO_AFTER` | 1.0 | s the aftermath lingers before the Twist ends |
 | `BAO_PANIC` | 2.0 | s before the blast when the bun's warning turns frantic (client and bots) |
 | `BAO_BOT_CHASE_CHARGE` | 0.35 | the most a holder bot charges, so it tags fast |
