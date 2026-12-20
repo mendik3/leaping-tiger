@@ -1,0 +1,47 @@
+{
+ "bun": {
+  "faces": [
+   "face_grumpy",
+   "face_furious",
+   "face_deflated"
+  ],
+  "front": "-Z (turn it to face the camera)",
+  "materials": {
+   "bao": "dough + ink rim; tint albedo for the panic",
+   "bao_face": "the faces"
+  },
+  "origin": "middle of the flat bottom; sit it on the holder's head_top",
+  "radius": {
+   "deflate": 0.6,
+   "rest": 0.48,
+   "swell": 0.67
+  },
+  "shape_keys": [
+   "swell",
+   "deflate"
+  ],
+  "top": {
+   "deflate": 0.1823,
+   "rest": 0.6053,
+   "swell": 0.8378
+  },
+  "tris": 11421,
+  "tris_per_mesh": {
+   "bun": 8016,
+   "face_deflated": 906,
+   "face_furious": 1545,
+   "face_grumpy": 954
+  }
+ },
+ "steamer": {
+  "bun_seat_y": 0.09,
+  "height": 0.65,
+  "lid_origin_y": 0.35,
+  "radius": 0.8300000000000001,
+  "tris": 6940,
+  "tris_per_mesh": {
+   "base": 4188,
+   "lid": 2752
+  }
+ }
+}
