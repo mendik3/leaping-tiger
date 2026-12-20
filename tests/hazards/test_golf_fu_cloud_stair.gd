@@ -32,7 +32,7 @@ func test_its_shape_follows_the_spec() -> void:
 	t.check(is_zero_approx(course.ground_height(Vector3((spec["tee"] as Vector2).x, 0, (spec["tee"] as Vector2).y)))
 		and absf(course.floor_height(spec["cup"]) - 5.0) < 0.05, "it climbs from 0 m at the tee to 5 m at the summit")
 	t.check(GolfFuWalls.hedges_needed(spec).is_empty(), "13 m gaps between its Legs: no Hedges")
-	for c: Array in [["bridges", 48.0, 95.0], ["see_saws", 206.5, 253.5]]:
+	for c: Array in [["bridges", 30.0, 113.13], ["see_saws", 192.27, 267.4]]:
 		var piece := _piece(c[0])
 		t.check(not piece.is_empty() and absf(float(piece["s_a"]) - float(c[1])) < 0.5
 			and absf(float(piece["s_b"]) - float(c[2])) < 0.5,
@@ -42,8 +42,8 @@ func test_its_shape_follows_the_spec() -> void:
 			"its middle is over the void, and floor")
 		var span := (float(piece["t1"]) - float(piece["t0"])) * float(piece["length"])
 		t.check(span > 11.0 and span < 15.0, "its void span is about 13 m (%.1f)" % span)
-		t.check(absf(float(piece["s_b"]) - float(piece["s_a"]) - float(piece["length"])) > 20.0,
-			"it saves over 20 m of path")
+		var saves := float(piece["s_b"]) - float(piece["s_a"]) - float(piece["length"])
+		t.check(saves > 50.0, "a big skip: it saves over 50 m of path (%.1f; it was 25)" % saves)
 	var zone: Dictionary = (spec["wind_zones"] as Array)[0]
 	t.check(String(zone["kind"]) == "plank", "the wind dragon breathes across the Plank")
 	t.done()
@@ -65,7 +65,7 @@ func test_wide_and_narrow_stretches_and_the_cloud_steps() -> void:
 	var course := Hazard.make(HOLE) as GolfFu
 	for s_at: float in [0.0, 9.0, 18.0]:
 		t.check(GolfFu.width_at(spec, s_at) >= 6.49, "13 m wide at the kickoff (s %.0f)" % s_at)
-	t.check(GolfFu.width_at(spec, 100.0) >= 5.49, "an 11 m terrace where the Plank lands")
+	t.check(GolfFu.width_at(spec, 113.0) >= 5.49, "an 11 m terrace where the Plank lands")
 	t.check(GolfFu.width_at(spec, 258.0) <= 3.51, "a 7 m summit stair")
 	# Each hairpin climbs a 0.5 m cloud step within 2 m.
 	for rise: Vector3 in spec["rises"]:

@@ -239,6 +239,10 @@ const GOLF_FU_PONDS_BOT_TAP_LINE := 0.97  ## a bot taps a putt that a Swing woul
 const GOLF_FU_STREAMS_SPEED := 6.0
 const GOLF_FU_STREAMS_GRIP := 30.0
 const GOLF_FU_STREAMS_PUSH := 2.0
+## A race (a stream entry with its own flow): Waterfall Run's first stream
+## carries a ball at no less than this (m/s) and ends in no pool, a boost on
+## round the first bend.
+const GOLF_FU_STREAMS_RACE := 12.0
 ## Lacquer (GolfFuLacquer): balls roll at GOLF_FU_LACQUER_FRICTION of the
 ## felt's drag; a fighter's walk follows the stick over GOLF_FU_LACQUER_GRIP s
 ## from standstill to its walk (a skid), and knockback slides
@@ -430,6 +434,9 @@ const GOLF_FU_ROCKET_SHOVE := 8.0
 const GOLF_FU_ROCKET_DRAIN := 0.0
 const GOLF_FU_ROCKET_LIFT := 0.15  ## the shove's upward share
 const GOLF_FU_ROCKET_REARM := 1.5
+## A strip with its own boost (m/s added to a ball): the pachinko board's
+## firework slot, its jackpot, sends a ball on round the next bend.
+const GOLF_FU_ROCKET_JACKPOT := 11.0
 ## Pachinko pegs (GolfFuPegs): GOLF_FU_PEGS_RADIUS m posts in staggered rows,
 ## the first GOLF_FU_PEGS_TOP m down the board and none past
 ## GOLF_FU_PEGS_FOOT m before its foot, at least GOLF_FU_PEGS_MARGIN m in from
@@ -605,6 +612,10 @@ const GOLF_FU_WHEEL_DRAIN := 15.0
 const GOLF_FU_WHEEL_RADIUS := 2.7  ## the wheel drawn (client), m
 ## A ball higher than this (m) is not batted by a paddle coming down.
 const GOLF_FU_WHEEL_BALL_TOP := 1.0
+## A gate wheel's fixed bat (m/s, a wheel entry's `bat`): a mistimed ball is
+## turned back only a few metres (never into a stream behind it, or bounced
+## between two wheels for a free second try).
+const GOLF_FU_WHEEL_GATE_BAT := 4.5
 # (abacus)
 ## The giant abacus (GolfFuAbacus, hole data "abacus"): rods across the path,
 ## each with beads (discs GOLF_FU_BEAD_TOP m tall) that slide only along it.
@@ -1020,7 +1031,8 @@ const GOLF_FU_COURSES := {
 	# down 2 m to the last Leg and a bowl green. The dragon mouth swallows a
 	# ball at s 84 and drops it from the tail on the spine; the dragon-tongue
 	# kicker throws a hard ball across the last corner; the crumbling dragon's
-	# back is the fighters' shortcut over the same corner; the war drum at the
+	# back is the fighters' big shortcut from the spine to the last Leg near
+	# the cup; the war drum at the
 	# foot of the spine throws a ball on up it. The quiet lane
 	# outside the basalt row ends at a Slider.
 	"dragon_spine": {"title": "Dragon Spine",
@@ -1030,7 +1042,10 @@ const GOLF_FU_COURSES := {
 		"stations": [Vector2(0, 6.5), Vector2(20, 6.5), Vector2(40, 4.5), Vector2(123, 4.5), Vector2(137, 3.5),
 			Vector2(163, 3.5), Vector2(177, 4.5), Vector2(211, 4.5), Vector2(225, 5.0)],
 		"heights": [0.0, 0.0, 0.0, 0.0, 0.5, 1.5, 3.2, 1.2, 0.4],
-		"crumbling_tiles": [[174.5, 214.0, 1.5, GOLF_FU_DRAGON_SWAY]],
+		# The dragon's back leaves the spine before the tail and the tongue
+		# (x -8) and comes down on the last Leg 7 m short of the cup: a 75 m
+		# skip of the spine's end, its corner and the last Leg, saving 55 m.
+		"crumbling_tiles": [[156.43, 231.84, 1.5, GOLF_FU_DRAGON_SWAY]],
 		"mouths": [[84.0, -2.2, 160.0, -2.0]],
 		"kickers": [[166.0, -1.5, 1.4, 19.0, GOLF_FU_KICKER_MIN_SPEED, "tongue", Vector2(222, 0)]],
 		# The war drum at the corner of Legs 2 and 3 throws a ball about 18 m
@@ -1044,11 +1059,12 @@ const GOLF_FU_COURSES := {
 			"sand": [Rect2(228, 1.2, 6, 2.6)]}},
 	# Waterfall Run (docs/golf-fu-course.md, hole 8): a long meander down the
 	# mountain from 6.5 m to 0. Stream 1 (off the start line, on the outside
-	# of the first bend, clear of walkers cutting its corner) ends in its
-	# plunge pool; the mill wheel bats balls back in its gate beside the dry
-	# lane; the pachinko board (s 124-139, 2.6 m down) sorts balls into a koi
+	# of the first bend, clear of walkers cutting its corner) is a race that
+	# boosts a ball round the bend; the mill wheel and two more at the board's
+	# mouth span the fairway and bat mistimed balls back (timing, no dry
+	# lane); the pachinko board (s 124-139, 2.6 m down) sorts balls into a koi
 	# pond (the fish slot is water all along, so no ball rests in it), sand, a
-	# rocket strip and stream 2 (right to left going down, so
+	# rocket strip (its jackpot) and stream 2 (right to left going down, so
 	# stream 2 runs along the inside of the next bend); the second wheel hangs over
 	# stream 3 by the punchbowl green, batting balls on with the flow (one batting
 	# back over a stream would bounce a ball between paddle and flow forever).
@@ -1062,12 +1078,22 @@ const GOLF_FU_COURSES := {
 		"stations": [Vector2(0, 8.0), Vector2(20, 8.0), Vector2(40, 4.5), Vector2(191, 4.5), Vector2(194, 2.75),
 			Vector2(199, 2.75), Vector2(202, 4.5), Vector2(222, 4.5), Vector2(232, 6.0), Vector2(240, 6.5)],
 		"heights": [6.5, 6.5, 6.3, 6.0, 4.8, 4.4, 4.4, 1.8, 1.5, 1.1, 0.6, 0.0],
-		"streams": [[14.0, 68.0, -4.0, -1.6], [144.5, 187.5, -4.3, -2.4], [212.0, 263.5, 1.4, 4.0]],
-		"ponds": [Vector3(69, -2.8, 1.7), Vector3(140.0, 3.35, 1.2), Vector3(141.6, 3.35, 1.2), Vector3(143.2, 3.35, 1.2),
+		# Stream 1 is a race: no pool at its end, it boosts a ball on round
+		# the first bend toward the mill wheel.
+		"streams": [[14.0, 72.0, -4.0, -1.6, GOLF_FU_STREAMS_RACE], [144.5, 187.5, -4.3, -2.4], [212.0, 263.5, 1.4, 4.0]],
+		"ponds": [Vector3(140.0, 3.35, 1.2), Vector3(141.6, 3.35, 1.2), Vector3(143.2, 3.35, 1.2),
 			Vector3(188, -2.9, 1.5), Vector3(264, 2.7, 1.7)],
 		"pegs": [[124.0, 139.0, 2.4, [-2.25, 0.0, 2.25], 5.0, ["wave", "firework", "sand", "fish"]]],
-		"rocket_strips": [[144.5, 149.0, -2.1, -0.3], [244.0, 248.0, -4.0, -0.8]],
-		"water_wheels": [[103.0, 0.6, 4.4, -1, 0.0], [236.0, 0.6, 4.4, 1, 0.5]],
+		# The firework slot's jackpot strip (the one by the green, which only
+		# shot balls past the cup, is gone).
+		"rocket_strips": [[144.5, 149.0, -2.1, -0.3, GOLF_FU_ROCKET_JACKPOT]],
+		# Every wheel spans the fairway (no dry lane): the mill wheel and two
+		# more at the board's mouth bat a mistimed ball back a few metres;
+		# their phases let a well-paced ball through all three. The last
+		# wheel bats balls on over stream 3.
+		"water_wheels": [[103.0, -4.5, 4.5, -1, 0.0, GOLF_FU_WHEEL_GATE_BAT],
+			[111.0, -4.5, 4.5, -1, 0.65, GOLF_FU_WHEEL_GATE_BAT], [118.0, -4.5, 4.5, -1, 1.35, GOLF_FU_WHEEL_GATE_BAT],
+			[236.0, -6.25, 6.25, 1, 0.5]],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(271, -0.5),
 			"bumpers": [Vector3(40, 2.0, 1.1)],
 			"sand": [Rect2(144.5, 0.3, 4.5, 1.8), Rect2(220, -4.0, 8, 2.5)],
@@ -1078,25 +1104,34 @@ const GOLF_FU_COURSES := {
 	# (a "rises" entry: 0.5 m over 1.6 m, mid-hairpin; the waypoint heights
 	# leave them out); the windy Plank
 	# (Plank 1, the jade wind dragon breathing across it) and the see-saw
-	# bridge cut a hairpin each. The quiet lane behind the stone posts on the
-	# tee's left; a wide terrace where the Plank lands, a narrow summit stair
-	# where the see-saw comes down; two stone lions guard the summit green.
+	# bridge each cut a hairpin from far back (61 and 53 m saved). The quiet
+	# lane behind the stone posts on the tee's left; a wide terrace where the
+	# Plank lands, a narrow summit stair where the see-saw comes down; two
+	# stone lions guard the summit green.
 	"cloud_stair": {"title": "Cloud Stair",
 		"path": [Vector2(-34, 30), Vector2(-26, 30), Vector2(-10, 30), Vector2(30, 30), Vector2(30, 8), Vector2(-34, 8),
 			Vector2(-34, -14), Vector2(30, -14), Vector2(30, -36), Vector2(-2, -36), Vector2(-5, -36), Vector2(-24, -36)],
 		"width": 6.5, "bend": 8.0,
-		"stations": [Vector2(0, 6.5), Vector2(18, 6.5), Vector2(40, 4.5), Vector2(90, 4.5), Vector2(96, 5.5), Vector2(104, 5.5), Vector2(110, 4.5), Vector2(248, 4.5), Vector2(254, 3.5), Vector2(262, 3.5), Vector2(270, 5.0)],
+		# 9 m where the Plank leaves (from s 28), an 11 m terrace where it
+		# lands; the 7 m summit stair runs on past where the see-saw comes
+		# down (s 267), so both bridges keep a 12-14 m void span.
+		"stations": [Vector2(0, 6.5), Vector2(18, 6.5), Vector2(28, 4.5), Vector2(100, 4.5), Vector2(106, 5.5), Vector2(120, 5.5),
+			Vector2(126, 4.5), Vector2(248, 4.5), Vector2(254, 3.5), Vector2(274, 3.5), Vector2(280, 5.0)],
 		"heights": [0.0, 0.0, 0.3, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 3.1, 3.5, 3.5],
 		"rises": [Vector3(71.5, 0.5, 1.6), Vector3(150.5, 0.5, 1.6), Vector3(230.0, 0.5, 1.6)],
-		"bridges": [[48.0, 95.0, 1.3, "plank"]],
+		# The Plank (x -4) and the see-saw (x 0) each cross straight between
+		# two Legs far back from their hairpins: the Plank skips 83 m of path
+		# for 22 m of railless bridge (saving 61 m), the see-saw 75 m (saving
+		# 53 m), landing on the summit stair 18 m short of the cup.
+		"bridges": [[30.0, 113.13, 1.3, "plank"]],
 		"winds": [[0, 1.0, 0.0]],
-		"see_saws": [[206.5, 253.5, 1.4, GOLF_FU_SEESAW_SWAY]],
+		"see_saws": [[192.27, 267.4, 1.4, GOLF_FU_SEESAW_SWAY]],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(285, 0),
 			"bumpers": [Vector3(12, -2.5, 1.0), Vector3(18, -2.5, 1.0), Vector3(24, -2.5, 1.0), Vector3(180, -2.0, 1.0),
 				Vector3(278, -2.4, 0.9), Vector3(278, 2.4, 0.9)],
-			"risers": [Vector4(125, 1.5, 1.0, 0.0), Vector4(186, -1.5, 1.0, 2.0)],
-			"sliders": [[Vector2(135, -1.5), Vector2(135, 1.5), 0.9, 4.5, 0.0], [Vector2(196, 1.5), Vector2(196, -1.5), 0.9, 4.5, 2.0]],
-			"sand": [Rect2(108, 1.0, 7, 2.4)]}}
+			"risers": [Vector4(125, 1.5, 1.0, 0.0), Vector4(208, -1.5, 1.0, 2.0)],
+			"sliders": [[Vector2(135, -1.5), Vector2(135, 1.5), 0.9, 4.5, 0.0], [Vector2(200, 1.5), Vector2(200, -1.5), 0.9, 4.5, 2.0]],
+			"sand": [Rect2(97, 1.0, 7, 2.4)]}}
 }
 
 ## Holes that are never in the course (not in the Room's hole list, nor the

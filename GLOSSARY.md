@@ -218,7 +218,7 @@ In Golf-Fu, rockets laid across a lane that boost a ball rolling onto them and s
 _Avoid_: firecracker strip (Firecracker is a Boss Hazard term), boost pad
 
 **Water wheel**:
-In Golf-Fu, a turning wheel at a stream's edge whose paddles bat balls (and fighters) on.
+In Golf-Fu, a turning wheel across the fairway whose paddles come down on the clock, batting balls on or back and striking fighters; you time your way through.
 
 **Carry zone**:
 In Golf-Fu, where walking over your own slow ball picks it up. Carrying it, you walk slower and can't sprint; any hit knocks it loose.

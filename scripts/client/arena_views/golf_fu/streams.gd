@@ -27,7 +27,8 @@ func build() -> void:
 		add_child(channel)
 		var fx := StreamChannelFx.new()
 		add_child(fx)
-		fx.attach(channel, path, width, Rules.GOLF_FU_STREAMS_SPEED)
+		var speeds: Array = spec.get("stream_speeds", [])
+		fx.attach(channel, path, width, float(speeds[i]) if i < speeds.size() else Rules.GOLF_FU_STREAMS_SPEED)
 		_fx.append(fx)
 
 

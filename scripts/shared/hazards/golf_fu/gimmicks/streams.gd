@@ -2,14 +2,16 @@ class_name GolfFuStreams
 extends GolfFuGimmick
 ## Stream channels (glossary: Stream channel; docs/golf-fu-course.md): running
 ## water along the fairway. The flow is a floor, not a brake: a ball on the
-## ground in a stream never runs slower than Rules.GOLF_FU_STREAMS_SPEED along
-## it (eased in at GOLF_FU_STREAMS_GRIP; a struck ball keeps any extra pace),
-## and fighters in it drift GOLF_FU_STREAMS_PUSH m/s downstream. Every stream
-## ends in its pool (a koi pond, GolfFuPonds): overshoot and it is Dunked.
+## ground in a stream never runs slower than its flow along it (eased in at
+## GOLF_FU_STREAMS_GRIP; a struck ball keeps any extra pace), and fighters in
+## it drift GOLF_FU_STREAMS_PUSH m/s downstream. A plain stream ends in its
+## pool (a koi pond, GolfFuPonds): overshoot and it is Dunked.
 ## Pure functions of where things are: no state. Hole data "streams": [[s
-## from, s to, across from, across to], ...] flowing from `s from` toward
-## `s to` (GolfFuZones). Bots aim their putts clear of streams. Its look:
-## arena_views/golf_fu/streams.gd.
+## from, s to, across from, across to(, flow m/s)], ...] flowing from `s from`
+## toward `s to` (GolfFuZones); the flow is GOLF_FU_STREAMS_SPEED unless the
+## entry gives its own (a fast race, GOLF_FU_STREAMS_RACE, that boosts a ball
+## on and need not end in a pool). Bots aim their putts clear of streams. Its
+## look: arena_views/golf_fu/streams.gd.
 
 
 ## test_streams: the plain test hole with a stream along the first Leg's left
@@ -22,11 +24,28 @@ static func test_holes() -> Dictionary:
 func resolve(spec: Dictionary) -> void:
 	var zones: Array = []
 	var ways: Array = []
+	var speeds: Array = []
 	for entry: Array in spec.get(key, []):
 		zones.append(GolfFuZones.zone(entry))
 		ways.append(1.0 if float(entry[1]) >= float(entry[0]) else -1.0)
+		speeds.append(float(entry[4]) if entry.size() > 4 else Rules.GOLF_FU_STREAMS_SPEED)
 	spec["stream_zones"] = zones
 	spec["stream_ways"] = ways
+	spec["stream_speeds"] = speeds
+
+
+## The flow (x z, its length the stream's m/s) of the stream this spot is in,
+## or zero.
+static func current_at(spec: Dictionary, at: Vector2) -> Vector2:
+	var zones: Array = spec.get("stream_zones", [])
+	if zones.is_empty():
+		return Vector2.ZERO
+	var pc := GolfFuPath.path_coords(spec, at)
+	for i in zones.size():
+		if GolfFuZones.has(zones[i] as Vector4, pc):
+			return (GolfFuPath.path_at(spec, pc.x)[1] as Vector2) * float(spec["stream_ways"][i]) \
+				* float(spec["stream_speeds"][i])
+	return Vector2.ZERO
 
 
 ## The flow (unit, x z) of the stream this spot is in, or zero.
@@ -44,13 +63,15 @@ static func flow_at(spec: Dictionary, at: Vector2) -> Vector2:
 func after_roll(course: GolfFu, _sim: RoundSim, _id: int, shot: GongBall) -> void:
 	if not GolfFuZones.grounded(shot):
 		return
-	var flow := flow_at(course.layout(), Vector2(shot.pos.x, shot.pos.z))
-	if flow == Vector2.ZERO:
+	var current := current_at(course.layout(), Vector2(shot.pos.x, shot.pos.z))
+	if current == Vector2.ZERO:
 		return
+	var speed := current.length()
+	var flow := current / speed
 	var v := Vector2(shot.vel.x, shot.vel.z)
 	var along := v.dot(flow)
-	if along < Rules.GOLF_FU_STREAMS_SPEED:
-		v += flow * minf(Rules.GOLF_FU_STREAMS_SPEED - along, Rules.GOLF_FU_STREAMS_GRIP * Rules.DT)
+	if along < speed:
+		v += flow * minf(speed - along, Rules.GOLF_FU_STREAMS_GRIP * Rules.DT)
 		shot.vel.x = v.x
 		shot.vel.z = v.y
 

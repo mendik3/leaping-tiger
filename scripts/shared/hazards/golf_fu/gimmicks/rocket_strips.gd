@@ -6,8 +6,9 @@ extends GolfFuGimmick
 ## GOLF_FU_ROCKET_SPEED_MAX) and a fighter on it is shoved along it (a
 ## Shockwave's shove: GOLF_FU_ROCKET_SHOVE m/s over its weight); then it is
 ## spent and re-arms GOLF_FU_ROCKET_REARM s later. Hole data
-## "rocket_strips": [[s from, s to, across from, across to], ...], boosting
-## from `s from` toward `s to` (GolfFuZones). Its look:
+## "rocket_strips": [[s from, s to, across from, across to(, boost)], ...],
+## boosting from `s from` toward `s to` (GolfFuZones); `boost` is the strip's
+## own m/s added to a ball (GOLF_FU_ROCKET_BOOST if left out). Its look:
 ## arena_views/golf_fu/rocket_strips.gd. Events: golf_fu_rocket_strips_fire
 ## (k, x, z, dx, dz, ball id or -1).
 
@@ -25,11 +26,14 @@ static func test_holes() -> Dictionary:
 func resolve(spec: Dictionary) -> void:
 	var zones: Array = []
 	var ways: Array = []
+	var boosts: Array = []
 	for entry: Array in spec.get(key, []):
 		zones.append(GolfFuZones.zone(entry))
 		ways.append(1.0 if float(entry[1]) >= float(entry[0]) else -1.0)
+		boosts.append(float(entry[4]) if entry.size() > 4 else Rules.GOLF_FU_ROCKET_BOOST)
 	spec["rocket_zones"] = zones
 	spec["rocket_ways"] = ways
+	spec["rocket_boosts"] = boosts
 
 
 func setup(course: GolfFu, _sim: RoundSim) -> void:
@@ -81,7 +85,7 @@ func after_roll(course: GolfFu, sim: RoundSim, id: int, shot: GongBall) -> void:
 	if k < 0 or not armed(k, sim.fight_time):
 		return
 	var d: Vector2 = on[1]
-	var v := Vector2(shot.vel.x, shot.vel.z) + d * Rules.GOLF_FU_ROCKET_BOOST
+	var v := Vector2(shot.vel.x, shot.vel.z) + d * float(course.layout()["rocket_boosts"][k])
 	v = v.limit_length(Rules.GOLF_FU_ROCKET_SPEED_MAX)
 	shot.vel.x = v.x
 	shot.vel.z = v.y

@@ -6,10 +6,16 @@ extends GolfFuGimmick
 ## of the clock (offset by the wheel's phase). While down, the paddle is a
 ## solid strip across the gate: it bats balls on its way (or back, by the
 ## wheel's turn) and strikes fighters in it (GolfFuStrike: a Hazard strike;
-## a Dodge passes). Beside the gate the dry lane is never struck.
-## Hole data "water_wheels": [[s, across from, across to, way, phase], ...]:
-## the gate from `across from` to `across to` at s, way +1 bats balls on
-## (toward the cup), -1 back. Look: arena_views/golf_fu/water_wheels.gd.
+## a Dodge passes). Beside a gate narrower than the fairway, the dry lane is
+## never struck.
+## Hole data "water_wheels": [[s, across from, across to, way, phase(, bat)],
+## ...]: the gate from `across from` to `across to` at s (the full width
+## leaves no dry lane: only timing gets through), way +1 bats balls on
+## (toward the cup), -1 back. Without `bat` a batted ball goes at least
+## GOLF_FU_WHEEL_BAT m/s or its own pace; with it, at exactly `bat` m/s
+## (GOLF_FU_WHEEL_GATE_BAT: a gate wheel that just turns a mistimed ball back
+## a few metres, so it never rolls back into a stream or bounces between two
+## wheels for a free second try). Look: arena_views/golf_fu/water_wheels.gd.
 ## State: each wheel's last strike on each fighter, and which window last
 ## batted each ball (for the slap event).
 
@@ -33,7 +39,8 @@ static func test_holes() -> Dictionary:
 
 
 ## The resolved wheels: {s, a, b (the gate's ends), mid, head (the way it
-## bats, unit), gate (m), phase} each (spec["water_wheels_at"]).
+## bats, unit), gate (m), phase, bat (m/s, 0 for at least
+## GOLF_FU_WHEEL_BAT or the ball's own pace)} each (spec["water_wheels_at"]).
 func resolve(spec: Dictionary) -> void:
 	var out: Array = []
 	for entry: Array in spec.get("water_wheels", []):
@@ -42,7 +49,8 @@ func resolve(spec: Dictionary) -> void:
 		var b := GolfFuPath.path_point(spec, s, float(entry[2]))
 		var heading: Vector2 = GolfFuPath.path_at(spec, s)[1]
 		out.append({"s": s, "a": a, "b": b, "mid": a.lerp(b, 0.5), "head": heading * signf(float(entry[3])),
-			"gate": a.distance_to(b), "phase": float(entry[4]), "across": (float(entry[1]) + float(entry[2])) * 0.5})
+			"gate": a.distance_to(b), "phase": float(entry[4]), "across": (float(entry[1]) + float(entry[2])) * 0.5,
+			"bat": float(entry[5]) if entry.size() > 5 else 0.0})
 	spec["water_wheels_at"] = out
 
 
@@ -68,6 +76,11 @@ static func window(w: Dictionary, t: float) -> int:
 	return floori((t - float(w["phase"])) / Rules.GOLF_FU_WHEEL_CYCLE)
 
 
+## The paddle's own speed (m/s) for wheel w: its fixed `bat`, else GOLF_FU_WHEEL_BAT.
+static func bat_speed(w: Dictionary) -> float:
+	return float(w["bat"]) if float(w["bat"]) > 0.0 else Rules.GOLF_FU_WHEEL_BAT
+
+
 ## How far a spot is from wheel w's paddle strip (its middle line across the gate).
 static func strip_distance(w: Dictionary, at: Vector2) -> float:
 	return Geometry2D.get_closest_point_to_segment(at, w["a"], w["b"]).distance_to(at)
@@ -85,7 +98,7 @@ func solids(course: GolfFu, t: float, out: Array) -> void:
 		var w: Dictionary = list[i]
 		if is_down(w, t):
 			out.append(GolfFuSolids.segment(w["a"], w["b"], Rules.GOLF_FU_WHEEL_HALF, Rules.GOLF_FU_WHEEL_TOP,
-				(w["head"] as Vector2) * Rules.GOLF_FU_WHEEL_BAT, key, i))
+				(w["head"] as Vector2) * bat_speed(w), key, i))
 
 
 func round_step(course: GolfFu, sim: RoundSim) -> void:
@@ -123,11 +136,12 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 
 
 ## Ball id batted by wheel i's paddle: along the wheel's way, at least
-## GOLF_FU_WHEEL_BAT m/s, never past the cap; one slap event a window.
+## GOLF_FU_WHEEL_BAT m/s (or exactly the wheel's own `bat`), never past the
+## cap; one slap event a window.
 func _bat(sim: RoundSim, i: int, w: Dictionary, id: int, shot: GongBall) -> void:
 	var head: Vector2 = w["head"]
 	var flat := Vector2(shot.vel.x, shot.vel.z)
-	var speed := minf(maxf(Rules.GOLF_FU_WHEEL_BAT, flat.length()), Rules.GOLF_FU_BALL_CAP)
+	var speed := minf(bat_speed(w) if float(w["bat"]) > 0.0 else maxf(bat_speed(w), flat.length()), Rules.GOLF_FU_BALL_CAP)
 	flat = head * speed
 	shot.vel.x = flat.x
 	shot.vel.z = flat.y
