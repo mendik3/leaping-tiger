@@ -6589,6 +6589,9 @@ COURT_DOOR_NOTES = ("D6", "A6")
 BOAT_SECONDS = 2.0             # the dragon boat loop: four paddle strokes
 BOAT_STROKES = 4
 BOAT_DRUM = "D3"
+BOAT_HORN_NOTE = "A3"          # the departure horn's blast (a fifth over the paddle drum's D3)
+BOAT_HORN_SECONDS = 1.6        # sounds 1.5 s before the boat leaves its 5 s dock
+BOAT_HORN_SCOOP = 0.94         # the blast starts this far under the note and slides up into it
 TIDE_SECONDS = 2.0             # flooding and draining (the old tide cycle; the river no longer drains)
 RIVER_BELL_NOTE = "G5"
 RIVER_BELL_GAP = 0.55          # s between the river bell's two strokes
@@ -6617,7 +6620,7 @@ GOLF_FU_GIMMICK_LEVEL_DB = {
     "golf_fu_bell_boom": 1.0, "golf_fu_bell_rattle": -4.0,
     "golf_fu_carry_pickup": -5.0, "golf_fu_carry_drop": -4.0,
     "golf_fu_court_turn": -10.0, "golf_fu_court_ratchet": -7.0, "golf_fu_court_door": -2.0,
-    "golf_fu_boat_paddle": -9.0, "golf_fu_boat_land": -4.0,
+    "golf_fu_boat_paddle": -9.0, "golf_fu_boat_land": -4.0, "golf_fu_boat_horn": -1.0,
     "golf_fu_tide_rise": -3.0, "golf_fu_tide_drain": -5.0,
     "golf_fu_pachinko_cascade": -4.0,
     "golf_fu_pachinko_peg_1": -6.0, "golf_fu_pachinko_peg_2": -6.0, "golf_fu_pachinko_peg_3": -6.0, "golf_fu_pachinko_peg_4": -6.0, "golf_fu_pachinko_peg_5": -6.0, "golf_fu_pachinko_peg_6": -6.0, "golf_fu_pachinko_peg_7": -6.0, "golf_fu_pachinko_slot_1": -3.0, "golf_fu_pachinko_slot_2": -3.0,
@@ -7043,6 +7046,46 @@ def golf_fu_boat_land(rng: np.random.Generator) -> np.ndarray:
     return _end_fade(out, 0.05)
 
 
+def _blown_horn(rng: np.random.Generator, freq: float, duration: float, scoop: float) -> np.ndarray:
+    """A blown horn (conch or ox-horn): a reedy harmonic tone whose upper
+    harmonics open up as the breath swells (brassy when loud, mellow when
+    soft), sliding up into the note, wavering a little and sagging flat as the
+    breath runs out, with breath noise around it. Peak 1."""
+    t = times(duration)
+    breath = swell(t, 0.12, 1.5, 10.0) * np.clip((duration - t) / 0.35, 0.0, 1.0) ** 1.5
+    slide = scoop + (1 - scoop) * (1 - np.exp(-t / 0.06))
+    sag = 1 - 0.012 * np.clip((t - (duration - 0.4)) / 0.4, 0.0, 1.0) ** 2
+    waver = 1 + 0.004 * np.sin(2 * np.pi * 5.5 * t) * np.clip((t - 0.3) / 0.3, 0.0, 1.0)
+    f = freq * slide * sag * waver * (1 + 0.0015 * fft_band(noise(rng, len(t)), high=8.0) * 40)
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    out = np.zeros_like(t)
+    for h in range(1, 15):
+        bright = breath ** (1 + 0.35 * (h - 1))  # higher harmonics only when blown hard
+        amp = (1.0 if h <= 2 else 2.4 / h) * (0.55 if h % 2 == 0 else 1.0)  # a hollow, conch-like tilt
+        out += amp * bright * np.sin(h * phase)
+    hiss = fft_band(noise(rng, len(t)), freq * 3, freq * 12) * breath * 0.08
+    return _norm(fft_band(out + hiss, 120.0, 4500.0))
+
+
+def golf_fu_boat_horn(rng: np.random.Generator) -> np.ndarray:
+    """The dragon boat's departure horn, 1.5 s before it leaves its dock: one
+    long festival conch blast on A3 (with a quieter twin a touch sharp, for a
+    second horn-blower), sliding up into the note and swelling, over a festival
+    drum hit on D3 at once and a second as the blast peaks."""
+    d = BOAT_HORN_SECONDS
+    out = silence(d)
+    horn = _blown_horn(rng, pitch(BOAT_HORN_NOTE), d - 0.03, BOAT_HORN_SCOOP)
+    twin = _blown_horn(rng, pitch(BOAT_HORN_NOTE) * 1.004, d - 0.06, BOAT_HORN_SCOOP)
+    place(out, horn, 0.02, 1.0)
+    place(out, twin, 0.05, 0.45)
+    for at, gain in ((0.0, 0.85), (0.42, 0.45)):
+        drum = _norm(taiko(rng, pitch(BOAT_DRUM), 0.5, 0.12, slap=0.6))
+        place(drum, _slap(rng, 0.04, 1200.0, 4500.0, 0.008), 0.0, 0.4)
+        place(out, _end_fade(_norm(drum), 0.05), at, gain)
+    out = saturate(out, 1.4)
+    return reverb(_end_fade(out, 0.1), rng, length=0.9, time_constant=0.25, wet=0.22, brightness=4500.0)
+
+
 def _river_bell(rng: np.random.Generator) -> np.ndarray:
     """The river bell: a small bronze hand bell on G5, struck."""
     out = _ping(pitch(RIVER_BELL_NOTE), RING_BELL_MODES, 1.0, 0.3)
@@ -7379,6 +7422,7 @@ GOLF_FU_EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], fl
     "golf_fu_court_door": (golf_fu_court_door, 0.1),
     "golf_fu_boat_paddle": (golf_fu_boat_paddle, 0.0),  # loop
     "golf_fu_boat_land": (golf_fu_boat_land, 0.06),
+    "golf_fu_boat_horn": (golf_fu_boat_horn, 0.12),
     "golf_fu_tide_rise": (golf_fu_tide_rise, 0.15),
     "golf_fu_tide_drain": (golf_fu_tide_drain, 0.1),
     "golf_fu_pachinko_cascade": (golf_fu_pachinko_cascade, 0.12),

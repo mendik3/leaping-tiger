@@ -5,7 +5,7 @@ extends GolfFuGimmickView
 ## and markers along the banks. Each boat flies a pennant on a pole: it
 ## hangs still while the boat waits, and flashes red in the last
 ## GOLF_FU_BOAT_HORN s before it leaves, with "ALL ABOARD!" over it and the
-## gong (the horn) sounding; paddles and landing sounds.
+## departure horn sounding from the boats (on screen only); paddles and landing sounds.
 
 const DEPTH := 0.35  ## m the full flood stands (look only)
 
@@ -139,8 +139,12 @@ func update(_family: GolfFuGimmick, _course: GolfFu, fight_time: float, delta: f
 func on_event(ev: Dictionary) -> void:
 	match String(ev["t"]):
 		"golf_fu_tide_horn":
-			if int(ev["boat"]) == 0:  # the pair leaves together: one call
-				hole_view.call("_play", "golf_fu_gate_gong", -2.0, 0.75)
+			if int(ev["boat"]) == 0:  # the pair leaves together: one call, from the nearer boat on screen
+				var spots: Array = []
+				for boat in _boats:
+					if boat.visible:
+						spots.append(boat.position)
+				play_at(spots, "golf_fu_boat_horn", -2.0, 1.0, false)
 		"golf_fu_tide_depart":
 			if int(ev["boat"]) == 0:
 				hole_view.call("_play", "golf_fu_gate_gong", -4.0, 0.6)
