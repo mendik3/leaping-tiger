@@ -57,6 +57,19 @@ func test_the_magnet_bends_a_putt_by_the_cup() -> void:
 	t.done()
 
 
+## The beads are heavy and deaden a ball (GOLF_FU_BEAD_BOUNCE): one putted
+## into a shut rod on the lacquer comes to rest a few metres short of it,
+## not skating far back down the hall.
+func test_a_ball_off_shut_beads_stays_near_the_abacus() -> void:
+	var got: Array = Gate.roll(HOLE, Vector2(100.0, 0.0), 8.0, 8.0)
+	var course := (got[0] as RoundSim).hazard as GolfFu
+	var ball := course.ball_for(1)
+	var rest := course.progress_at(Vector2(ball.pos.x, ball.pos.z))
+	t.check(int((got[1] as Dictionary).get("golf_fu_bump", 0)) > 0 and rest > 102.0 and rest < 109.5,
+		"8 m/s into the first rod: it bounces off and rests at s %.1f, just short of the rod at 109.5" % rest)
+	t.done()
+
+
 func test_lone_bots_hole_out_on_jade_pavilion() -> void:
 	Gate.lone_bots(t, HOLE, Rules.ANIMALS.keys(), [1])
 	t.done()
