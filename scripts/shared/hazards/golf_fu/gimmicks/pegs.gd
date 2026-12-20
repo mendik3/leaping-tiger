@@ -134,8 +134,11 @@ static func _on_board(spec: Dictionary, at: Vector2) -> bool:
 
 ## Bots: a putt down (or on) the board is aimed at a slant, at the foot of
 ## the slot beside the one straight ahead, so it glances off the pegs
-## instead of meeting one square on (and coming straight back up).
-func aim_goal(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
+## instead of meeting one square on (and coming straight back up). `tries`
+## (the ball's relocations so far: a Dunk sends it back to the same spot)
+## picks another slant each time (GOLF_FU_PEGS_BOT_TURNS), so a line that
+## ended in the koi pond is not played again and again.
+func aim_goal(course: GolfFu, ball: Vector2, goal: Vector2, tries := 0) -> Vector2:
 	var spec := course.layout()
 	var s_ball := GolfFuPath.path_coords(spec, ball).x
 	var s_goal := GolfFuPath.path_coords(spec, goal).x
@@ -146,12 +149,15 @@ func aim_goal(course: GolfFu, ball: Vector2, goal: Vector2) -> Vector2:
 			continue
 		var half := GolfFuPath.width_at(spec, s1) - Rules.GOLF_FU_PEGS_MARGIN
 		var across := GolfFuPath.path_coords(spec, ball).y
-		var aim := across + Rules.GOLF_FU_PEGS_BOT_SKEW if across < 0.0 else across - Rules.GOLF_FU_PEGS_BOT_SKEW
+		var turns := Rules.GOLF_FU_PEGS_BOT_TURNS
+		var skew := Rules.GOLF_FU_PEGS_BOT_SKEW * turns[tries % turns.size()]
+		var aim := across + skew if across < 0.0 else across - skew
 		return GolfFuPath.path_point(spec, s1 + 1.0, clampf(aim, -half, half))
 	return goal
 
 
-func bot_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2, _charge: float) -> Dictionary:
+func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, _charge: float) -> Dictionary:
 	if aim.is_zero_approx():
 		return {}
-	return GolfFuZones.bot_aim(ball, aim, aim_goal(course, ball, GolfFuZones.bot_target(course, ball, aim)))
+	return GolfFuZones.bot_aim(ball, aim, aim_goal(course, ball, GolfFuZones.bot_target(course, ball, aim),
+		int(course.relocations.get(id, 0))))

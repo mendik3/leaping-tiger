@@ -321,6 +321,9 @@ const GOLF_FU_TRAP_BOT_PAST := 2.0
 ## Builder A's bots: how far (m, at most) bot_shot plans a putt along its aim,
 ## and the highest charge a family's say may ask for (a full one is held for ever).
 const GOLF_FU_BOT_REACH := 30.0
+## A gimmick family's bot_shot turns a bot's lined-up shot by at most this
+## (rad, GolfFuZones.bot_aim), so the ball stays inside the Swing's arc.
+const GOLF_FU_BOT_AIM_TURN := 0.3
 const GOLF_FU_BOT_CHARGE_MAX := 0.98
 const GOLF_FU_TRAP_BOT_STEP := 0.1
 const GOLF_FU_TRAP_BOT_WAIT := 0.2
@@ -397,6 +400,9 @@ const GOLF_FU_PEGS_PING_SPEED := 0.5
 ## GOLF_FU_PEGS_BOT_SKEW m across from the ball's line at its foot.
 const GOLF_FU_PEGS_BOT_REACH := 25.0
 const GOLF_FU_PEGS_BOT_SKEW := 1.3
+## After each relocation of its ball (a Dunk back above the board) a bot
+## plays the next slant in turn: GOLF_FU_PEGS_BOT_SKEW times these.
+const GOLF_FU_PEGS_BOT_TURNS: Array[float] = [1.0, -1.0, 2.0, 0.0]
 const GOLF_FU_BLOCK_A_END := 0  ## (marks the end of builder A's block)
 # Builder B (strikers): GOLF_FU_<FAMILY>_... below.
 ## Hazard strikes (GolfFuStrike: the dummy's arms, the wheel's paddles, the
@@ -727,19 +733,20 @@ const GOLF_FU_COURSES := {
 		"path": [Vector2(-40, -10), Vector2(-32, -10), Vector2(-10, -10), Vector2(14, -10), Vector2(38, -10),
 			Vector2(38, 10), Vector2(-14, 10), Vector2(-28, 24), Vector2(-46, 24)],
 		"width": 6.5, "bend": 10.0,
-		"stations": [Vector2(0, 6.5), Vector2(16, 6.5), Vector2(36, 4.5), Vector2(52, 4.5), Vector2(66, 6.5),
-			Vector2(100, 6.5), Vector2(114, 4.5), Vector2(165, 4.5), Vector2(176, 5.5)],
+		"stations": [Vector2(0, 8.0), Vector2(18, 8.0), Vector2(36, 4.5), Vector2(52, 4.5), Vector2(66, 6.5),
+			Vector2(100, 6.5), Vector2(114, 4.5), Vector2(120, 4.5), Vector2(126, 3.5), Vector2(134, 3.5),
+			Vector2(140, 4.5), Vector2(165, 4.5), Vector2(176, 6.0)],
 		"heights": [0.0, 0.0, 0.0, 0.0, 0.2, 0.2, 0.3, 0.3, 0.3],
 		"gong_gates": [[60.0, 107.5, 1.3, 50.0, 3.4]],
 		"traps": [[31.0, [-1.0, 3.6], 4.5, 3.15, 11.0, 3.6, "gold", [[-4.2, -1.9]]],
 			[["gong_gates", 0, 0.5], [-1.8, 1.8], 3.0, 0.0, 55.0, 1.0, "violet", []]],
 		"streams": [[10.0, 69.0, -4.2, -2.0]],
-		"ponds": [Vector3(70.5, -3.9, 2.4), Vector3(177.0, -2.8, 1.1)],
+		"ponds": [Vector3(70.5, -3.9, 2.4), Vector3(177.2, -4.2, 1.0)],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(172, 0),
 			"bumpers": [Vector3(20, 2.6, 1.1), Vector3(40, 1.8, 1.1)],
 			"risers": [Vector4(86, -3.0, 1.0, 0.0)],
 			"sliders": [[Vector2(145, -1.6), Vector2(145, 1.6), 0.9, 4.6, 0.0]],
-			"sand": [Rect2(124, -3.6, 7, 2.4)]}},
+			"sand": [Rect2(116, -3.6, 6, 2.4)]}},
 	"ember_links": {"title": "Ember Links", "tee": Vector2(-30, 1.3), "cup": Vector2(31, -3.9),
 		"bumpers": [Vector3(-16, 2.2, 2.7), Vector3(-6, 0.2, 2.2), Vector3(6, -2.5, 2.0), Vector3(16, 0.3, 2.8), Vector3(25, 2.2, 2.4)],
 		"risers": [Vector4(-22, 5.0, 1.0, 0.0), Vector4(0.5, -4.6, 1.1, 1.7), Vector4(8.5, -6.3, 1.0, 3.3), Vector4(28, 6.0, 1.0, 0.8)],
@@ -775,10 +782,10 @@ const GOLF_FU_COURSES := {
 			Vector2(18, -12), Vector2(8, -12), Vector2(-8, -12), Vector2(-34, -12), Vector2(-46, 4), Vector2(-26, 20),
 			Vector2(44, 20)],
 		"width": 6.5, "bend": 12.0,
-		"stations": [Vector2(0, 6.5), Vector2(26, 6.5), Vector2(48, 4.5), Vector2(252, 4.5), Vector2(266, 5.5)],
+		"stations": [Vector2(0, 8.0), Vector2(20, 8.0), Vector2(40, 4.5), Vector2(222, 4.5), Vector2(232, 6.0)],
 		"heights": [6.5, 6.5, 6.3, 6.0, 4.8, 4.4, 4.4, 1.8, 1.5, 1.1, 0.6, 0.0],
-		"streams": [[14.0, 68.0, 1.6, 4.0], [144.5, 187.5, 2.4, 4.3], [212.0, 263.5, 1.4, 4.0]],
-		"ponds": [Vector3(69, 2.8, 1.7), Vector3(146.5, -3.3, 1.1), Vector3(188, 2.9, 1.5), Vector3(264, 2.7, 1.7)],
+		"streams": [[14.0, 68.0, 1.6, 4.0], [144.5, 164.0, 2.4, 4.3], [212.0, 263.5, 1.4, 4.0]],
+		"ponds": [Vector3(69, 2.8, 1.7), Vector3(146.5, -3.3, 1.1), Vector3(165.5, 3.3, 1.3), Vector3(264, 2.7, 1.7)],
 		"pegs": [[124.0, 139.0, 2.4, [-2.25, 0.0, 2.25], 5.0]],
 		"rocket_strips": [[144.5, 149.0, 0.3, 2.1], [244.0, 248.0, -4.0, -0.8]],
 		"water_wheels": [[103.0, 0.6, 4.4, -1, 0.0], [236.0, 0.6, 4.4, -1, 0.5]],
@@ -792,20 +799,21 @@ const GOLF_FU_COURSES := {
 	# the monks' chute beside it, the turning courtyard with the temple bell at
 	# its centre, and a high Leg to the green.
 	"bell_temple": {"title": "Bell Temple",
-		"path": [Vector2(-62, 22), Vector2(-54, 22), Vector2(-30, 22), Vector2(14, 22), Vector2(14, 0),
-			Vector2(14, -30), Vector2(-22, -30), Vector2(-40, -12)],
+		"path": [Vector2(-62, 22), Vector2(-54, 22), Vector2(-30, 22), Vector2(14, 22), Vector2(14, 10),
+			Vector2(14, -12), Vector2(14, -30), Vector2(-22, -30), Vector2(-40, -12)],
 		"width": 6.5, "bend": 6.0,
-		"stations": [Vector2(0, 6.5), Vector2(16, 6.5), Vector2(36, 4.5), Vector2(166, 4.5), Vector2(180, 5.5)],
-		"heights": [0.0, 0.0, 0.0, 0.0, 3.2, 3.2, 3.2, 3.2],
-		"carry": [[70.0, 97.0, -4.5, 4.5]],
-		"stairs": [[76.5, 97.0, -4.5, 1.6, "steps"], [76.5, 97.0, 2.2, 4.5, "chute"]],
+		"stations": [Vector2(0, 8.0), Vector2(18, 8.0), Vector2(36, 4.5), Vector2(140, 4.5), Vector2(146, 3.2),
+			Vector2(152, 3.2), Vector2(158, 4.5), Vector2(166, 4.5), Vector2(180, 6.0)],
+		"heights": [0.0, 0.0, 0.0, 0.0, 0.0, 3.2, 3.2, 3.2, 3.2],
+		"carry": [[76.0, 108.0, -4.5, 4.5]],
+		"stairs": [[85.5, 108.0, -4.5, 1.6, "steps"], [85.5, 108.0, 2.2, 4.5, "chute"]],
 		"courts": [[124.0, -6.0, 11.0, 0.0, -1.0]],
-		"temple_bells": [[124.0, -6.0]],
+		"temple_bells": [[121.0, -3.0]],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(180, 0),
 			"bumpers": [Vector3(12, 2.5, 1.0), Vector3(18, 2.5, 1.0), Vector3(24, 2.5, 1.0), Vector3(165, 1.8, 1.0)],
 			"sliders": [[Vector2(50, -1.5), Vector2(50, 1.5), 0.9, 4.6, 0.0]],
-			"sand": [Rect2(150, -3.6, 6, 2.6)],
-			"segments": [[Vector2(79.5, 1.9), Vector2(97.0, 1.9), 0.3, "balustrade"]]}},
+			"sand": [Rect2(158, -3.6, 6, 2.4)],
+			"segments": [[Vector2(86.5, 1.9), Vector2(108.0, 1.9), 0.3, "balustrade"]]}},
 	# A hairpin: out along the near side, up a ramp onto a high U-turn, back
 	# along the far side, down a drop and through a dogleg to a bowl green.
 	"serpent_switchback": {"title": "Serpent Switchback", "tee": Vector2(-26, 8), "cup": Vector2(-25.5, -15),

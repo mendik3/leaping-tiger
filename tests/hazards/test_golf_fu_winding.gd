@@ -6,6 +6,12 @@ extends RefCounted
 var t: RuleTests
 
 const WINDING := ["serpent_switchback", "pagoda_spiral"]
+## The redesigned course's holes (docs/golf-fu-course.md) built so far: they
+## wind too, with their own shape checks in test_golf_fu_<hole>.gd (their
+## Legs may run 20 m apart, as Lantern Banks' hairpin does).
+const COURSE_HOLES := ["lantern_banks", "waterfall_run", "bell_temple"]
+## Winding holes that are flat by design (Lantern Banks).
+const FLAT := ["lantern_banks"]
 
 
 func _winding() -> Array[String]:
@@ -17,21 +23,26 @@ func _winding() -> Array[String]:
 
 
 func test_the_new_holes_wind_and_the_old_ones_do_not() -> void:
-	t.check(str(_winding()) == str(WINDING), "the winding holes are %s" % [_winding()])
-	for id: String in WINDING:
+	t.check(str(_winding()) == str(COURSE_HOLES + WINDING), "the winding holes are %s" % [_winding()])
+	for id: String in COURSE_HOLES + WINDING:
 		var spec: Dictionary = Rules.GOLF_FU_COURSES[id]
 		var shape := GolfFu._shape(spec)
-		var tightest := INF
+		var resolved := GolfFuPath.course(id)
+		var tightest := INF  # the least room an arc leaves past the fairway's half-width there
 		for piece: Array in shape["pieces"]:
-			if int(piece[0]) == 1:
-				tightest = minf(tightest, float(piece[2]))
-		t.check(tightest > GolfFu.widest(spec) + 0.5,
-			"%s: every bend's arc (tightest %.1f m) is wider than the fairway's half-width, so each spot has one nearest centreline point" % [id, tightest])
+			if int(piece[0]) == 1 and absf(float(piece[4])) > 0.01:
+				var s0 := float(piece[5])
+				var widest := 0.0
+				for k in 5:
+					widest = maxf(widest, GolfFuPath.width_at(resolved, s0 + float(piece[6]) * k / 4.0))
+				tightest = minf(tightest, float(piece[2]) - widest)
+		t.check(tightest > 0.5,
+			"%s: every bend's arc is wider than the fairway's half-width there (tightest by %.1f m), so each spot has one nearest centreline point" % [id, tightest])
 		t.check((spec["heights"] as Array).size() == (spec["path"] as Array).size(), "%s: one height per waypoint" % id)
 		var climb := 0.0
 		for h: float in spec["heights"]:
 			climb = maxf(climb, h)
-		t.check(climb >= 2.0, "%s goes up and down (%.1f m at its highest)" % [id, climb])
+		t.check(climb >= 2.0 or id in FLAT, "%s goes up and down (%.1f m at its highest)" % [id, climb])
 	t.done()
 
 
