@@ -209,52 +209,49 @@ func test_the_gauntlets_arms_never_cross() -> void:
 	t.done()
 
 
-## Builder A's lacquer, stood in for here (the gauntlet's lane is lacquered
-## on Bamboo Bend): balls roll at GOLF_FU_LACQUER_FRICTION of the drag.
-class Polish extends GolfFuGimmick:
-	var from := 0.0
-	var to := 0.0
-
-	func ball_drag_mult(course: GolfFu, at: Vector2) -> float:
-		var s := course.progress_at(at)
-		return 0.25 if s >= from and s <= to else 1.0
-
-
-## A ball let go from the pace mark beside the posts on the cue (the mark
-## lights up GOLF_FU_GAUNTLET_RELEASE s before the DONG) at any soft Swing's
-## pace gets through, with at least 0.3 s to spare either side; far off the
+## On the real hole, Bamboo Bend, whose lane is lacquered from the pace mark
+## through the gauntlet (GolfFuLacquer): a ball let go from the mark beside
+## the posts on the cue (the mark lights up GOLF_FU_GAUNTLET_RELEASE s before
+## the DONG) at 7.25-7.95 m/s, a soft Swing (charge 0.1-0.3) for every
+## animal, gets through with at least 0.3 s to spare either side; far off the
 ## cue it is batted.
 func test_a_ball_let_go_on_the_cue_gets_through() -> void:
-	var first := float(_dummy(GAUNTLET[0])["s"])
+	var hole := "new_bamboo_bend"
+	var list := GolfFuMookJongs.dummies(GolfFu.course(hole))
+	t.check(int(list[1]["group"]) == 0 and int(list[3]["k"]) == 2, "Bamboo Bend's gauntlet is its dummies 1-3")
+	var last := float(list[3]["s"])
 	var cue := Rules.GOLF_FU_GAUNTLET_CYCLE * 3.0 - 1.0 - Rules.GOLF_FU_GAUNTLET_RELEASE
+	var cannot: Array = []
+	for animal: String in Rules.ANIMALS.keys():
+		if GolfFuStrike.shot_speed(animal, 0.1) > 7.25 or GolfFuStrike.shot_speed(animal, 0.3) < 7.95:
+			cannot.append(animal)
+	t.check(cannot.is_empty(), "every animal's soft Swing (charge 0.1-0.3) covers 7.25-7.95 m/s (not: %s)" % str(cannot))
 	var missed: Array = []
-	for speed: float in [6.5, 7.0, 7.5, 8.0]:
+	for speed: float in [7.25, 7.5, 7.75, 7.95]:
 		for off: float in [-0.3, -0.15, 0.0, 0.15, 0.3]:
-			var run := _from_mark(first, cue + off, speed)
-			if int(run[0]) > 0 or float(run[1]) < float(_dummy(GAUNTLET[2])["s"]) + 2.3:
+			var run := _from_mark(hole, cue + off, speed)
+			if int(run[0]) > 0 or float(run[1]) < last + 2.3:
 				missed.append("%.1f m/s %+.2f s" % [speed, off])
-	t.check(missed.is_empty(), "from the mark at 6.5-8 m/s, up to 0.3 s early or late, every ball gets through (missed: %s)" % [str(missed)])
-	var late := _from_mark(first, cue + 1.2, 7.0)
+	t.check(missed.is_empty(), "from the mark at 7.25-7.95 m/s, up to 0.3 s early or late, every ball gets through (missed: %s)" % [str(missed)])
+	var late := _from_mark(hole, cue + 1.2, 7.0)
 	t.check(int(late[0]) > 0, "let go 1.2 s late it is batted (%d bats)" % late[0])
 	t.done()
 
 
-## A ball rolled from the pace mark, beside the posts, at time `launch`.
-func _from_mark(first: float, launch: float, speed: float) -> Array:
-	var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
+## A ball rolled on `hole` from its gauntlet's pace mark, beside the posts, at
+## time `launch`: [bats, how far along it ends].
+func _from_mark(hole: String, launch: float, speed: float) -> Array:
+	var s := GolfFuTestKit.round_on(hole, ["tiger"])
 	var course := s.hazard as GolfFu
 	var spec := course.layout()
-	var polish := Polish.new()
-	polish.from = first - Rules.GOLF_FU_GAUNTLET_MARK - 2.0
-	polish.to = float(_dummy(GAUNTLET[2])["s"]) + 2.5
-	course.gimmicks.append(polish)
+	var first := float(GolfFuMookJongs.dummies(spec)[1]["s"])
 	GolfFuTestKit.put(s.fighters[1], GolfFu.path_point(spec, 4.0, 0.0))
 	var ball := course.ball_for(1)
 	var from := GolfFu.path_point(spec, first - Rules.GOLF_FU_GAUNTLET_MARK, LANE)
 	var along := GolfFu.path_point(spec, first, LANE) - from
 	while s.fight_time < launch - 0.0001:
 		s.step({})
-	ball.pos = Vector3(from.x, 0, from.y)
+	ball.pos = Vector3(from.x, course.floor_height(from), from.y)
 	ball.vel = Vector3(along.normalized().x * speed, 0, along.normalized().y * speed)
 	var bats := 0
 	for i in ceili(5.0 / Rules.DT):

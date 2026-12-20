@@ -252,12 +252,12 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
   - **The rhythm**, in a 4 s cycle:
     - Clack, clack, clack on the beats, then a temple-drum DONG.
     - Dummy 1 lifts its arms for 2 s, dummy 2 opens 0.7 s later, dummy 3 0.7 s after that, so the open stretch travels down the line at about 5.7 m/s.
-    - **Fighters** walking in on the DONG get 0.45-0.54 s of slack: heavy (radius 0.7) to light, by the script's run of each size at 5.5 m/s. Sprinting gives about the same. The Front-runner can walk it.
-    - **A ball:** the polished lacquer starts at the pace mark (s 78), so the approach barely slows a ball.
-      - The softest Swings, charge 0.1-0.3, sit below every projectile window, including the mouse's (0.34-0.66) and the rabbit's (0.39-0.61).
-      - From the mark (s 80) on the DONG, they enter dummy 1's sweep at 6-8.2 m/s (light to heavy) with 0.3-0.5 s of slack.
+    - **Fighters** walking in beside the posts at 5.5 m/s get through if they reach dummy 1's sweep from 0.05-0.35 s before the DONG (by side) to 0.9-1.35 s after it (heavy, radius 0.7, to light), measured with the 2 s opening. So walking in on the DONG is safe, with most of the slack on the late side. The Front-runner can walk it.
+    - **A ball:** the polished lacquer starts at the pace mark (s 78), so the approach barely slows a ball, though the 0.6 m rise to the gauntlet does.
+      - The mark (s 80) lights, with a soft tick, `GOLF_FU_GAUNTLET_RELEASE` 0.85 s before the DONG: the ball's cue.
+      - A soft Swing at 7.25-7.95 m/s from the mark (charge 0.1-0.3 for every animal, below every projectile window, including the mouse's (0.34-0.66) and the rabbit's (0.39-0.61)) let go on the cue gets through with at least 0.3 s to spare either side. Tested on Bamboo Bend.
       - Before, the approach was normal floor: the shot needed charge 0.35-0.55, inside a light's projectile window, so lights could never make it.
-      - Slower than 6 m/s (a near-zero charge), the ball is caught by dummy 3.
+      - At 6.5 m/s or slower the ball never makes it: the rise slows it into dummy 3's arms.
     - Early or late, an arm bats it back.
   - **The bamboo ski-jump** (a kicker, lip at s 87.5, across -1.6, lift 20): a ball at 10.9 m/s or more at the lip flies 1.3 s, apex about 6.7 m, and lands 14.5-18.8 m on, past dummy 3. Short, it lands among the arms. A fighter standing past the gauntlet blocks it.
   - Wooden dummy A mid-fairway (s 60), the lesson before the gauntlet. It sits off centre, and bots walk round its sweep.
@@ -267,7 +267,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
 - **Bots:**
   - Walk round dummy A.
   - Enter the gauntlet on the DONG (the open windows are a pure function of the clock).
-  - Shoot from the pace mark on the DONG.
+  - Shoot from the pace mark when the families' timing check (`clear_shot`) says the ball's whole run is clear.
   - Putt when dummy B's gap will be over the cup. Never try the ski-jump at first.
 
 ### 2. Lantern Banks: 178 m
@@ -696,7 +696,7 @@ Unchanged in look:
 - **Wooden dummy** (`mook_jong`): three arms, one turn per 4 s; a Hazard strike on fighters (knock 6, drain 12); a Parry reverses a lone dummy.
 - **Wooden dummy groups** (the gauntlet):
   - Dummies in a group share **one phase** (the sync rule). Dummy k is open from `cycle - 1 + k × lag` for `open` seconds.
-  - `GOLF_FU_GAUNTLET_CYCLE` 4 s, `GOLF_FU_GAUNTLET_OPEN` 2 s (widened from 1.6 s so a ball on the cue has 0.3 s of slack), `GOLF_FU_GAUNTLET_LAG` 0.7 s, spacing 4 m.
+  - `GOLF_FU_GAUNTLET_CYCLE` 4 s, `GOLF_FU_GAUNTLET_OPEN` 2 s (widened from 1.6 s so a ball on the cue has 0.3 s of slack); the cue `GOLF_FU_GAUNTLET_RELEASE` 0.85 s before the DONG, from the pace mark `GOLF_FU_GAUNTLET_MARK` 11 m before dummy 1, `GOLF_FU_GAUNTLET_LAG` 0.7 s, spacing 4 m.
   - A Parry on a grouped arm protects the fighter but never shifts the group.
 - **Rocket strip** (was "firecracker strip"; "Firecracker" is already a glossary term): +6 m/s to a ball, shoves fighters (a Shockwave), re-arms after 1.5 s (state: re-arm tick per strip).
 - **Plank:** a straight railless chord; a fall returns to the end stepped on from.

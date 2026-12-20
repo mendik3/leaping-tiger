@@ -437,10 +437,12 @@ const GOLF_FU_GAUNTLET_OPEN := 2.0
 const GOLF_FU_GAUNTLET_LAG := 0.7
 ## A ball's cue at a gauntlet: let go this long (s) before the DONG, from the
 ## pace mark GOLF_FU_GAUNTLET_MARK m before the first dummy, which lights up
-## then (after the third clack). On lacquer any soft Swing (6.5-8 m/s) let
-## go on it gets through with at least 0.3 s to spare either side (the arms
-## are up GOLF_FU_GAUNTLET_OPEN s). Walkers go in on the DONG.
-const GOLF_FU_GAUNTLET_RELEASE := 0.45
+## then (after the third clack). On Bamboo Bend (lacquer, then the 0.6 m
+## rise to the gauntlet) a soft Swing at 7.25-7.95 m/s, which every animal
+## makes at charge 0.1-0.3, let go on it gets through with at least 0.3 s to
+## spare either side (the arms are up GOLF_FU_GAUNTLET_OPEN s). Walkers go in
+## on the DONG.
+const GOLF_FU_GAUNTLET_RELEASE := 0.85
 const GOLF_FU_GAUNTLET_MARK := 11.0
 ## Bots play a ball through a gauntlet beside its posts, to this many m past the last.
 const GOLF_FU_GAUNTLET_BEYOND := 6.0
@@ -811,8 +813,7 @@ const GOLF_FU_TEST_COURSES := {
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(146, 0),
 			"bumpers": [Vector3(12, -2.5, 1.0), Vector3(17, -2.5, 1.0), Vector3(22, -2.5, 1.0), Vector3(131, 2.2, 1.1)],
 			"sand": [Rect2(27, -4.6, 8, 2.6), Rect2(118, -2.9, 7, 1.9)]},
-		# The polished lane from the pace mark through the gauntlet (builder A's
-		# lacquer family reads it; until that is in, nothing does).
+		# The polished lane from the pace mark through the gauntlet (GolfFuLacquer).
 		"lacquer": [[78.0, 101.5]],
 		"mook_jongs": [[60.0, 1.0, 2.3, 1], [91.0, 0.0, 2.3, 1, 0], [95.0, 0.0, 2.3, -1, 0], [99.0, 0.0, 2.3, 1, 0],
 			[146.0, -1.8, 2.3, -1]]},
