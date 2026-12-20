@@ -424,6 +424,10 @@ const GOLF_FU_MOOK_ARM_FROM := 0.45
 const GOLF_FU_MOOK_ARM_STEP := 0.4  ## m between the discs an arm is made of
 const GOLF_FU_MOOK_ARM_TOP := 0.85
 const GOLF_FU_MOOK_POST := 0.4
+const GOLF_FU_MOOK_POST_TOP := 1.8  ## the post's height, m
+## A struck fighter flies along the arm's swing turned this much outward
+## (the swing plus this times the way out from the post).
+const GOLF_FU_MOOK_OUTWARD := 0.5
 const GOLF_FU_MOOK_KNOCK := 6.0
 const GOLF_FU_MOOK_DRAIN := 12.0
 const GOLF_FU_MOOK_BOUNCE := 0.9
@@ -437,12 +441,12 @@ const GOLF_FU_GAUNTLET_OPEN := 2.0
 const GOLF_FU_GAUNTLET_LAG := 0.7
 ## A ball's cue at a gauntlet: let go this long (s) before the DONG, from the
 ## pace mark GOLF_FU_GAUNTLET_MARK m before the first dummy, which lights up
-## then (after the third clack). On Bamboo Bend (lacquer, then the 0.6 m
-## rise to the gauntlet) a soft Swing at 7.25-7.95 m/s, which every animal
-## makes at charge 0.1-0.3, let go on it gets through with at least 0.3 s to
-## spare either side (the arms are up GOLF_FU_GAUNTLET_OPEN s). Walkers go in
-## on the DONG.
-const GOLF_FU_GAUNTLET_RELEASE := 0.85
+## then. On Bamboo Bend (lacquer, then the 0.6 m rise to the gauntlet) each
+## animal's softest Swing (8-11.2 m/s: the least charge past a Combo tap and
+## clear of the projectile window) let go on it gets through with at least
+## 0.3 s to spare either side (the arms are up GOLF_FU_GAUNTLET_OPEN s).
+## Walkers go in on the DONG.
+const GOLF_FU_GAUNTLET_RELEASE := 0.1
 const GOLF_FU_GAUNTLET_MARK := 11.0
 ## Bots play a ball through a gauntlet beside its posts, to this many m past the last.
 const GOLF_FU_GAUNTLET_BEYOND := 6.0
@@ -515,6 +519,8 @@ const GOLF_FU_BELL_REST := 0.3
 const GOLF_FU_BELL_RADIUS := 10.0
 const GOLF_FU_BELL_SHAKE := 4.0
 const GOLF_FU_BELL_COOLDOWN := 4.0
+## Fighters higher than this (m) fly past the bell without ringing it.
+const GOLF_FU_BELL_TOP := 2.0
 # (water wheels)
 ## Bamboo water wheels (GolfFuWaterWheels, hole data "water_wheels"): a paddle
 ## is down in the gate GOLF_FU_WHEEL_DOWN s of every GOLF_FU_WHEEL_CYCLE s (a
@@ -530,6 +536,8 @@ const GOLF_FU_WHEEL_BAT := 7.0
 const GOLF_FU_WHEEL_KNOCK := 7.0
 const GOLF_FU_WHEEL_DRAIN := 15.0
 const GOLF_FU_WHEEL_RADIUS := 2.7  ## the wheel drawn (client), m
+## A ball higher than this (m) is not batted by a paddle coming down.
+const GOLF_FU_WHEEL_BALL_TOP := 1.0
 # (abacus)
 ## The giant abacus (GolfFuAbacus, hole data "abacus"): rods across the path,
 ## each with beads (discs GOLF_FU_BEAD_TOP m tall) that slide only along it.
@@ -548,6 +556,8 @@ const GOLF_FU_BEAD_FRICTION := 3.0
 const GOLF_FU_BEAD_KNOCK_MIN := 2.0
 const GOLF_FU_BEAD_TOP := 1.5
 const GOLF_FU_BEAD_CLACK := 0.3
+## A projectile that stops within a bead's radius plus this (m) shoves it.
+const GOLF_FU_BEAD_PROJECTILE_ROOM := 0.5
 # (taiko drums)
 ## A thrown fighter whose flat speed differs from the throw's by more than this (m/s) was struck: on its own.
 const GOLF_FU_DRUM_STRUCK := 0.5

@@ -212,28 +212,30 @@ func test_the_gauntlets_arms_never_cross() -> void:
 ## On the real hole, Bamboo Bend, whose lane is lacquered from the pace mark
 ## through the gauntlet (GolfFuLacquer): a ball let go from the mark beside
 ## the posts on the cue (the mark lights up GOLF_FU_GAUNTLET_RELEASE s before
-## the DONG) at 7.25-7.95 m/s, a soft Swing (charge 0.1-0.3) for every
-## animal, gets through with at least 0.3 s to spare either side; far off the
-## cue it is batted.
+## the DONG) at every animal's softest Swing (the least charge a bot or player
+## can let go at: past a Combo tap, clear of the projectile window) gets
+## through with at least 0.3 s to spare either side; far off the cue it is
+## batted.
 func test_a_ball_let_go_on_the_cue_gets_through() -> void:
 	var hole := "new_bamboo_bend"
 	var list := GolfFuMookJongs.dummies(GolfFu.course(hole))
 	t.check(int(list[1]["group"]) == 0 and int(list[3]["k"]) == 2, "Bamboo Bend's gauntlet is its dummies 1-3")
 	var last := float(list[3]["s"])
 	var cue := Rules.GOLF_FU_GAUNTLET_CYCLE * 3.0 - 1.0 - Rules.GOLF_FU_GAUNTLET_RELEASE
-	var cannot: Array = []
+	var speeds: Array[float] = []
 	for animal: String in Rules.ANIMALS.keys():
-		if GolfFuStrike.shot_speed(animal, 0.1) > 7.25 or GolfFuStrike.shot_speed(animal, 0.3) < 7.95:
-			cannot.append(animal)
-	t.check(cannot.is_empty(), "every animal's soft Swing (charge 0.1-0.3) covers 7.25-7.95 m/s (not: %s)" % str(cannot))
+		var v := snappedf(GolfFuStrike.shot_speed(animal, GolfFuStrike.legal_charge(animal, 0.0)), 0.01)
+		if not speeds.has(v):
+			speeds.append(v)
+	speeds.sort()
 	var missed: Array = []
-	for speed: float in [7.25, 7.5, 7.75, 7.95]:
+	for speed: float in speeds:
 		for off: float in [-0.3, -0.15, 0.0, 0.15, 0.3]:
 			var run := _from_mark(hole, cue + off, speed)
 			if int(run[0]) > 0 or float(run[1]) < last + 2.3:
-				missed.append("%.1f m/s %+.2f s" % [speed, off])
-	t.check(missed.is_empty(), "from the mark at 7.25-7.95 m/s, up to 0.3 s early or late, every ball gets through (missed: %s)" % [str(missed)])
-	var late := _from_mark(hole, cue + 1.2, 7.0)
+				missed.append("%.2f m/s %+.2f s" % [speed, off])
+	t.check(missed.is_empty(), "from the mark at every animal's softest Swing (%s m/s), up to 0.3 s early or late, every ball gets through (missed: %s)" % [str(speeds), str(missed)])
+	var late := _from_mark(hole, cue + 1.2, 8.1)
 	t.check(int(late[0]) > 0, "let go 1.2 s late it is batted (%d bats)" % late[0])
 	t.done()
 
@@ -413,6 +415,26 @@ func test_rollback_with_strikes_and_a_reversal() -> void:
 	t.done()
 
 
+## A Parry's reversal reaches the client: the snapshot carries each dummy's
+## turn, and a fresh course built from it turns them the same way.
+func test_the_snapshot_carries_a_reversal() -> void:
+	var got := _on_arm(1.0, Fighter.State.PARRY)
+	var s: RoundSim = got[0]
+	_step_at(s, 1.0)
+	var fam := _family(s)
+	var spec := GolfFu.course(HOLE)
+	t.check(fam.way(spec, LONE) == -float(_dummy(LONE)["spin"]), "the Parry turned dummy A round")
+	var client := Hazard.make(HOLE) as GolfFu
+	client.apply_array((s.hazard as GolfFu).to_array())
+	var seen := client.family("mook_jongs") as GolfFuMookJongs
+	var same := seen != null
+	for i in GolfFuMookJongs.dummies(spec).size():
+		for when: float in [1.0, 2.5, 7.0]:
+			same = same and absf(seen.angle(spec, i, when) - fam.angle(spec, i, when)) < 0.0001
+	t.check(same, "the client's dummies turn where the server's do after the reversal")
+	t.done()
+
+
 func test_the_view_turns_the_arms_where_the_simulation_has_them() -> void:
 	var view := ArenaView.make(HOLE)
 	var holder := Node3D.new()
@@ -445,4 +467,39 @@ func test_the_view_turns_the_arms_where_the_simulation_has_them() -> void:
 				t.check(drawn.distance_to(sim) < 0.02 or GolfFuMookJongs.is_open(d, when),
 					"t %.2f dummy %d arm %d drawn along the simulation's arm" % [when, i, k])
 	holder.free()
+	t.done()
+
+
+## The strikers' bots time shots by GolfFuStrike.shot_speed: it must match
+## the speed a real Swing gives a ball (a few animals and charges), so the
+## dummies' timing stays right if the core Swing changes.
+func test_strike_speeds_match_a_real_swing() -> void:
+	for animal: String in ["elephant", "tiger", "mouse"]:
+		for soft: float in [0.2, 0.75]:
+			var want := GolfFuStrike.legal_charge(animal, soft)  # (a real Swing, not a Combo tap)
+			var s := GolfFuTestKit.round_on(HOLE, [animal])
+			var course := s.hazard as GolfFu
+			var f: Fighter = s.fighters[1]
+			var ball := course.ball_for(1)
+			var spec := course.layout()
+			var at := GolfFu.path_point(spec, 8.0, 0.0)
+			var ahead := GolfFu.path_point(spec, 9.0, 0.0) - at
+			GolfFuTestKit.put(f, at - ahead.normalized() * (f.stat("radius") + 0.3))
+			ball.pos = Vector3(at.x, course.floor_height(at), at.y)
+			ball.vel = Vector3.ZERO
+			var hold := InputFrame.new()
+			hold.aim = ahead.normalized()
+			hold.swing = true
+			while f.charge < want and s.fight_time < 5.0:
+				s.step({1: hold})
+			var let_go := f.charge
+			var free := InputFrame.new()
+			free.aim = ahead.normalized()
+			var fastest := 0.0
+			for i in ceili(0.5 / Rules.DT):
+				s.step({1: free})
+				fastest = maxf(fastest, Vector2(ball.vel.x, ball.vel.z).length())
+			var expect := GolfFuStrike.shot_speed(animal, let_go)
+			t.check(absf(fastest - expect) < 0.05 * expect,
+				"the %s's Swing at charge %.2f gives the ball %.2f m/s (GolfFuStrike says %.2f)" % [animal, let_go, fastest, expect])
 	t.done()

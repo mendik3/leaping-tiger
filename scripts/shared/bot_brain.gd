@@ -3171,11 +3171,7 @@ func _golf_shot(me: Fighter, course: GolfFu, ball: Vector2, aim: Vector2, charge
 		_golf_swing_held = false
 		_golf_hold_still = bool(say.get("still", false))
 		return false
-	var to := charge
-	if say.has("charge"):
-		to = float(say["charge"])
-		to = _golf_swing_charge(me, to) if to > 0.0 else 0.0  # (clear of the projectile window)
-	_golf_press(me, say.get("aim", aim), to, f)
+	_golf_press(me, say.get("aim", aim), float(say.get("charge", charge)), f)
 	return true
 
 

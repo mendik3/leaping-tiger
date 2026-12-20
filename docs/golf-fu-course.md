@@ -33,7 +33,7 @@ The bench (`build/golf_fu_bench.md`, measured on main 984a104) corrected this sp
    - With no time limit, these stall a Room.
 6. **Bot gate formula:** a hole's expected time is length / 5.5 + 2.0 s per stroke, times 1.5 for gimmicks, and a lone bot must finish within twice that on 20 seeds. The old figure was 1.2 s per stroke.
 7. **Hole data only (no builder yet):**
-   - Bamboo Bend's lacquer now starts at the pace mark (s 78), so a soft Swing below every projectile window makes the gauntlet.
+   - Bamboo Bend's lacquer now starts at the pace mark (s 78), so every animal's softest Swing, let go on the cue, makes the gauntlet.
    - The courtyard's doors are 226° apart.
    - The dragon tongue's speed range is capped at a real Swing's 14.6 m/s.
 
@@ -254,9 +254,10 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - Dummy 1 lifts its arms for 2 s, dummy 2 opens 0.7 s later, dummy 3 0.7 s after that, so the open stretch travels down the line at about 5.7 m/s.
     - **Fighters** walking in beside the posts at 5.5 m/s get through if they reach dummy 1's sweep from 0.05-0.35 s before the DONG (by side) to 0.9-1.35 s after it (heavy, radius 0.7, to light), measured with the 2 s opening. So walking in on the DONG is safe, with most of the slack on the late side. The Front-runner can walk it.
     - **A ball:** the polished lacquer starts at the pace mark (s 78), so the approach barely slows a ball, though the 0.6 m rise to the gauntlet does.
-      - The mark (s 80) lights, with a soft tick, `GOLF_FU_GAUNTLET_RELEASE` 0.85 s before the DONG: the ball's cue.
-      - A soft Swing at 7.25-7.95 m/s from the mark (charge 0.1-0.3 for every animal, below every projectile window, including the mouse's (0.34-0.66) and the rabbit's (0.39-0.61)) let go on the cue gets through with at least 0.3 s to spare either side. Tested on Bamboo Bend.
-      - Before, the approach was normal floor: the shot needed charge 0.35-0.55, inside a light's projectile window, so lights could never make it.
+      - The mark (s 80) lights, with a soft tick, `GOLF_FU_GAUNTLET_RELEASE` 0.1 s before the DONG: the ball's cue.
+      - Each animal's softest Swing from the mark gets through when let go on the cue, with at least 0.3 s to spare either side. That is 8-8.1 m/s for heavies and mediums, and 10.7-11.2 m/s for lights. Tested on Bamboo Bend.
+      - Lights have no softer Swing. Their charge below the projectile window (under 0.34 for the mouse) is still a Combo tap (under `COMBO_TAP_TIME` 0.17 s), so their least Swing is just past the window (charge 0.66-0.73).
+      - Before, the approach was normal floor, and lights could never make it.
       - At 6.5 m/s or slower the ball never makes it: the rise slows it into dummy 3's arms.
     - Early or late, an arm bats it back.
   - **The bamboo ski-jump** (a kicker, lip at s 87.5, across -1.6, lift 20): a ball at 10.9 m/s or more at the lip flies 1.3 s, apex about 6.7 m, and lands 14.5-18.8 m on, past dummy 3. Short, it lands among the arms. A fighter standing past the gauntlet blocks it.
@@ -696,7 +697,7 @@ Unchanged in look:
 - **Wooden dummy** (`mook_jong`): three arms, one turn per 4 s; a Hazard strike on fighters (knock 6, drain 12); a Parry reverses a lone dummy.
 - **Wooden dummy groups** (the gauntlet):
   - Dummies in a group share **one phase** (the sync rule). Dummy k is open from `cycle - 1 + k × lag` for `open` seconds.
-  - `GOLF_FU_GAUNTLET_CYCLE` 4 s, `GOLF_FU_GAUNTLET_OPEN` 2 s (widened from 1.6 s so a ball on the cue has 0.3 s of slack); the cue `GOLF_FU_GAUNTLET_RELEASE` 0.85 s before the DONG, from the pace mark `GOLF_FU_GAUNTLET_MARK` 11 m before dummy 1, `GOLF_FU_GAUNTLET_LAG` 0.7 s, spacing 4 m.
+  - `GOLF_FU_GAUNTLET_CYCLE` 4 s, `GOLF_FU_GAUNTLET_OPEN` 2 s (widened from 1.6 s so a ball on the cue has 0.3 s of slack); the cue `GOLF_FU_GAUNTLET_RELEASE` 0.1 s before the DONG, from the pace mark `GOLF_FU_GAUNTLET_MARK` 11 m before dummy 1, `GOLF_FU_GAUNTLET_LAG` 0.7 s, spacing 4 m.
   - A Parry on a grouped arm protects the fighter but never shifts the group.
 - **Rocket strip** (was "firecracker strip"; "Firecracker" is already a glossary term): +6 m/s to a ball, shoves fighters (a Shockwave), re-arms after 1.5 s (state: re-arm tick per strip).
 - **Plank:** a straight railless chord; a fall returns to the end stepped on from.
