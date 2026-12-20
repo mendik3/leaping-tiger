@@ -85,10 +85,10 @@ func test_a_parked_ball_is_pushed_along_not_holed() -> void:
 	t.done()
 
 
-func test_bots_putt_at_the_groove_s_end_as_the_cup_gets_there() -> void:
+func test_bots_putt_where_the_cup_will_be() -> void:
 	var sim := GolfFuTestKit.round_on(HOLE, ["tiger"])
 	var course := sim.hazard as GolfFu
-	var ball := GolfFu.path_point(course.layout(), 44.0, 0.0)
+	var ball := GolfFu.path_point(course.layout(), 40.0, 0.0)
 	var waited := false
 	var went := false
 	for i in 200:
@@ -97,9 +97,21 @@ func test_bots_putt_at_the_groove_s_end_as_the_cup_gets_there() -> void:
 		waited = waited or bool(say.get("wait", false))
 		if say.has("aim") and not went:
 			went = true
-			var end := GolfFu.path_coords(course.layout(), ball + (say["aim"] as Vector2) * 6.0).y
-			t.check(absf(absf(end) - 3.0) < 0.6, "it putts at an end of the groove (across %.1f)" % end)
+			# Where its line meets the groove, and where the cup is as it gets there.
+			var spec := course.layout()
+			var aim: Vector2 = say["aim"]
+			var on := ball + aim * (10.0 / maxf(aim.dot(GolfFu.path_at(spec, 40.0)[1]), 0.1))
+			var across := GolfFu.path_coords(spec, on).y
+			var plan := GolfFuCupTrack._plan(ball, on, Rules.GOLF_FU_CUP_SPEED * Rules.GOLF_FU_CUP_TRACK_BOT_ARRIVE, "tiger")
+			var then := GolfFuCupTrack.across_at(spec, course.clock + plan.y)
+			t.check(absf(across - then) < 0.6, "it putts where the cup will be as the ball gets there (across %.1f, cup %.1f)" % [across, then])
 	t.check(waited and went, "it waits for the cup, then putts")
+	# 6 m off, even the tiger's softest Swing would cross the groove faster
+	# than a cup drops a ball: it taps the ball up instead.
+	var near := GolfFu.path_point(course.layout(), 44.0, 0.0)
+	var say := course.bot_shot(1, near, near.direction_to(course.cup()), 0.3)
+	t.check(say.has("charge") and float(say["charge"]) == 0.0 and not say.has("aim"),
+		"6 m off, it taps the ball nearer rather than Swing past the cup")
 	for animal: String in ["elephant", "duck", "monkey"]:
 		var took := GolfFuTestKitA.solo(HOLE, animal, GolfFuSolo.BUDGET)
 		t.check(took < GolfFuSolo.BUDGET, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])

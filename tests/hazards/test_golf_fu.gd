@@ -245,11 +245,11 @@ func test_golf_fu_is_deterministic_with_moving_obstacles() -> void:
 
 
 func test_a_ball_rolls_back_down_a_ramp_it_cannot_climb() -> void:
-	var spec: Dictionary = Rules.GOLF_FU_COURSES["cloud_stair"]
+	var spec: Dictionary = Rules.GOLF_FU_TEST_COURSES["old_cloud_stair"]
 	var ramp: Vector3 = spec["slopes"][0]
 	t.check(GolfFu.terrain_at(spec, Vector2(ramp.y + 1, 0)) > GolfFu.terrain_at(spec, Vector2(ramp.x - 1, 0)) + 1.0,
 		"Cloud Stair climbs: the terrace above the first ramp is over a metre higher")
-	var s := _course_at("cloud_stair", 0.0, Vector2(ramp.x - 1.0, 0.0))
+	var s := _course_at("old_cloud_stair", 0.0, Vector2(ramp.x - 1.0, 0.0))
 	var ball := (s.hazard as GolfFu).ball_for(1)
 	ball.vel = Vector3(4, 0, 0)
 	var furthest := ball.pos.x
@@ -263,9 +263,9 @@ func test_a_ball_rolls_back_down_a_ramp_it_cannot_climb() -> void:
 
 
 func test_a_fast_ball_flies_off_the_kicker() -> void:
-	var spec: Dictionary = Rules.GOLF_FU_COURSES["dragon_spine"]
+	var spec: Dictionary = Rules.GOLF_FU_TEST_COURSES["old_dragon_spine"]
 	var kicker: Vector3 = spec["slopes"][1]
-	var s := _course_at("dragon_spine", 0.0, Vector2(kicker.x - 0.5, -1.0))
+	var s := _course_at("old_dragon_spine", 0.0, Vector2(kicker.x - 0.5, -1.0))
 	var ball := (s.hazard as GolfFu).ball_for(1)
 	ball.vel = Vector3(12, 0, 0)
 	var highest := 0.0

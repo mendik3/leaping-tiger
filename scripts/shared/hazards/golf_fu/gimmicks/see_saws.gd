@@ -10,8 +10,11 @@ extends GolfFuGimmick
 ## over GOLF_FU_SEESAW_STIFF. Fighters stand on the flat sim floor: the tilt
 ## only drifts them downhill at GOLF_FU_SEESAW_DRIFT x tilt m/s (in place of
 ## the slope's own drift).
-## Hole data "see_saws": [[s from, s to, half-width], ...], both ends on the
-## centreline (GolfFuFloor.strip). Its look: arena_views/golf_fu/see_saws.gd.
+## A sway (GolfFuSway) rocks it side to side on the clock (the bell hung under
+## its pivot), pushing fighters on its void span across it.
+## Hole data "see_saws": [[s from, s to, half-width, sway (optional)], ...],
+## both ends on the centreline (GolfFuFloor.strip). Its look:
+## arena_views/golf_fu/see_saws.gd.
 
 ## Per see-saw, in data order: its tilt.
 var tilts: Array[float] = []
@@ -30,6 +33,7 @@ func resolve(spec: Dictionary) -> void:
 	for entry: Array in spec.get("see_saws", []):
 		var piece := GolfFuFloor.strip(spec, key, "see_saw", float(entry[0]), float(entry[1]), float(entry[2]), false, false)
 		piece["index"] = index
+		piece["sway"] = entry[3] as Vector4 if entry.size() > 3 else Vector4.ZERO
 		index += 1
 		(spec["floors"] as Array).append(piece)
 
@@ -110,11 +114,16 @@ func fighter_drift(course: GolfFu, pos: Vector3) -> Vector2:
 			var slope_drift := Vector2.ZERO
 			if steep > Rules.GOLF_FU_SLOPE_GRIP:
 				slope_drift = -grad / steep * (steep - Rules.GOLF_FU_SLOPE_GRIP) * Rules.GOLF_FU_SLOPE_DRIFT
-			return want - slope_drift
+			var rock := Vector2.ZERO
+			if pos.y < Rules.SWING_MAX_HEIGHT_DIFF + Rules.GOLF_FU_SEESAW_LIFT:
+				rock = GolfFuSway.right_of(piece["dir"]) * GolfFuSway.push(piece["sway"], course.clock)
+			return want - slope_drift + rock
 	return Vector2.ZERO
 
 
-## Bots cross only when nobody else is on it; once on, they keep going.
+## Bots cross only when nobody else is on it and, if it rocks, with calm
+## enough left to walk its void span (GOLF_FU_SWAY_BOT_SLACK to spare, the
+## climb at GOLF_FU_SEESAW_DRIFT against them); once on, they keep going.
 func bot_keep_off(course: GolfFu, _id: int, at: Vector2, rivals: Array) -> Array:
 	var out := []
 	var spec := course.layout()
@@ -123,6 +132,13 @@ func bot_keep_off(course: GolfFu, _id: int, at: Vector2, rivals: Array) -> Array
 		var piece: Dictionary = floors[k]
 		if String(piece["family"]) != key or GolfFuFloor.room_on(piece, at) >= 0.0:
 			continue
+		var sway: Vector4 = piece["sway"]
+		if sway.x > 0.0:
+			var span := (float(piece["t1"]) - float(piece["t0"])) * float(piece["length"])
+			var cross := span / (Rules.GOLF_FU_WALK - Rules.GOLF_FU_SEESAW_DRIFT * 0.5) + Rules.GOLF_FU_SWAY_BOT_SLACK
+			if GolfFuSway.calm_left(sway, course.clock) < cross:
+				out.append(k)
+				continue
 		for spot: Vector2 in rivals:
 			if on_deck(spec, piece, spot):
 				out.append(k)

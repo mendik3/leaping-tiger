@@ -7,9 +7,11 @@ extends GolfFuGimmick
 ## of that rising back as its Telegraph. A fighter on a gone tile falls (a
 ## Ring-out, back at the end it stepped on from: the piece has no footing),
 ## a ball over one is Dunked (void_edges).
-## Hole data "crumbling_tiles": [[s from, s to, half-width], ...], both ends on
-## the centreline (GolfFuFloor.strip). The tiles cover the piece's middle
-## line's void span, GOLF_FU_TILE_LENGTH m each (evened out).
+## Hole data "crumbling_tiles": [[s from, s to, half-width, sway (optional)],
+## ...], both ends on the centreline (GolfFuFloor.strip). The tiles cover the
+## piece's middle line's void span, GOLF_FU_TILE_LENGTH m each (evened out).
+## A sway (GolfFuSway, Vector4) rolls the back on the clock: the stone dragon
+## breathes, pushing fighters on its void span across it.
 ## Its look: arena_views/golf_fu/crumbling_tiles.gd.
 
 enum Phase { WHOLE, CRUMBLING, GONE, RISING }
@@ -39,6 +41,7 @@ func resolve(spec: Dictionary) -> void:
 		piece["index"] = index
 		piece["tiles"] = count
 		piece["first"] = first
+		piece["sway"] = entry[3] as Vector4 if entry.size() > 3 else Vector4.ZERO
 		first += count
 		index += 1
 		(spec["floors"] as Array).append(piece)
@@ -158,8 +161,24 @@ func piece_open(course: GolfFu, piece: Dictionary, at: Vector2) -> bool:
 	return p != Phase.GONE and p != Phase.RISING
 
 
-## Bots cross only with every tile whole and no rival within
-## GOLF_FU_TILE_BOT_CLEAR m of the tiles; once on, they keep going.
+## On a swaying back's void span, the sway's push across it.
+func fighter_drift(course: GolfFu, pos: Vector3) -> Vector2:
+	if pos.y > Rules.SWING_MAX_HEIGHT_DIFF:
+		return Vector2.ZERO
+	var spec := course.layout()
+	var at := Vector2(pos.x, pos.z)
+	for piece: Dictionary in spec.get("floors", []):
+		if String(piece["family"]) != key or (piece["sway"] as Vector4).x <= 0.0:
+			continue
+		if GolfFuFloor.room_on(piece, at) >= 0.0 and GolfFuPath.edge_room(spec, at) < 0.0:
+			return GolfFuSway.right_of(piece["dir"]) * GolfFuSway.push(piece["sway"], course.clock)
+	return Vector2.ZERO
+
+
+## Bots cross only with every tile whole, no rival within
+## GOLF_FU_TILE_BOT_CLEAR m of the tiles and, on a swaying back, calm enough
+## left to walk its void span (GOLF_FU_SWAY_BOT_SLACK to spare); once on,
+## they keep going.
 func bot_keep_off(course: GolfFu, _id: int, at: Vector2, rivals: Array) -> Array:
 	var out := []
 	var pieces: Array = course.layout()["floors"]
@@ -167,13 +186,22 @@ func bot_keep_off(course: GolfFu, _id: int, at: Vector2, rivals: Array) -> Array
 		var piece: Dictionary = pieces[k]
 		if String(piece["family"]) != key or GolfFuFloor.room_on(piece, at) >= 0.0:
 			continue
-		var keep := not whole(piece, course.clock)
+		var keep := not whole(piece, course.clock) or not _calm_enough(piece, course.clock)
 		for spot: Vector2 in rivals:
 			if GolfFuFloor.room_on(piece, spot) > -Rules.GOLF_FU_TILE_BOT_CLEAR:
 				keep = true
 		if keep:
 			out.append(k)
 	return out
+
+
+## Whether the calm left covers a walk over the piece's void span.
+static func _calm_enough(piece: Dictionary, t: float) -> bool:
+	var sway: Vector4 = piece["sway"]
+	if sway.x <= 0.0:
+		return true
+	var span := (float(piece["t1"]) - float(piece["t0"])) * float(piece["length"])
+	return GolfFuSway.calm_left(sway, t) >= span / Rules.GOLF_FU_WALK + Rules.GOLF_FU_SWAY_BOT_SLACK
 
 
 func to_array() -> Array:

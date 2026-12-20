@@ -228,6 +228,8 @@ const GOLF_FU_PONDS_BOT_MARGIN := 0.3
 const GOLF_FU_PONDS_BOT_TAP := 3.2
 const GOLF_FU_PONDS_BOT_EASE := 0.05
 const GOLF_FU_PONDS_BOT_EASE_MAX := 0.4
+const GOLF_FU_PONDS_BOT_TAP_SAFE := 1.5  ## a tap's pace is reckoned this many times over (its roll varies by animal)
+const GOLF_FU_PONDS_BOT_TAP_LINE := 0.97  ## a bot taps a putt that a Swing would wet only lined up this well (cos)
 ## Stream channels (GolfFuStreams): a ball on the ground in one never runs
 ## slower than GOLF_FU_STREAMS_SPEED m/s along the flow (the flow is a floor,
 ## not a brake; it keeps any extra pace), eased in at GOLF_FU_STREAMS_GRIP
@@ -286,14 +288,23 @@ const GOLF_FU_MAGNETS_BOT_ARRIVE := 0.6
 const GOLF_FU_MAGNETS_BOT_TICKS := 240
 const GOLF_FU_MAGNETS_SNAP_SPEED := 1.0
 ## The moving cup (GolfFuCupTrack): it slides between its groove's two ends
-## as a sine of the hole's clock, one period there and back. Bots aim where it
-## Bots within GOLF_FU_CUP_TRACK_BOT_NEAR m putt at the nearer end of the
-## groove, timed to arrive (at GOLF_FU_CUP_TRACK_BOT_ARRIVE of the cup's
-## speed, letting go Rules.golf_fu_bot_lead(charge) s after deciding) while
-## the cup is within GOLF_FU_CUP_TRACK_BOT_TOL m of that end.
+## as a sine of the hole's clock, one period there and back. Bots within
+## GOLF_FU_CUP_TRACK_BOT_NEAR m putt at an end of the groove (the nearer
+## first) if the ball (reckoned to arrive at GOLF_FU_CUP_TRACK_BOT_ARRIVE of
+## the cup's speed, after a charge of about GOLF_FU_CUP_TRACK_BOT_CHARGE s at
+## full) gets there while the cup is within GOLF_FU_CUP_TRACK_BOT_TOL m of
+## it, else where the cup will be.
 const GOLF_FU_CUP_TRACK_BOT_NEAR := 20.0
 const GOLF_FU_CUP_TRACK_BOT_ARRIVE := 0.35
+const GOLF_FU_CUP_TRACK_BOT_CHARGE := 0.9
 const GOLF_FU_CUP_TRACK_BOT_TOL := 0.3
+const GOLF_FU_CUP_TRACK_BOT_TAP := 0.3  ## s from a bot's tap decision to the ball moving
+## A bot's putt at the moving cup turns at most GOLF_FU_CUP_TRACK_BOT_TURN rad
+## off its own line (its Swing still reaches the ball); it works out where the
+## cup will be GOLF_FU_CUP_TRACK_BOT_LEADS times over.
+const GOLF_FU_CUP_TRACK_BOT_TURN := 0.12
+const GOLF_FU_CUP_TRACK_BOT_LEADS := 3
+const GOLF_FU_CUP_TRACK_BOT_LEAST := 0.2  ## the softest charge a bot's putt here is given (a Swing, not a tap)
 ## A ball slower than GOLF_FU_CUP_TRACK_PARKED m/s is parked: the sliding cup
 ## pushes it GOLF_FU_CUP_TRACK_RIM m beyond its edge instead of holing it.
 const GOLF_FU_CUP_TRACK_PARKED := 0.05
@@ -696,6 +707,14 @@ const GOLF_FU_TILE_LENGTH := 2.0
 const GOLF_FU_TILE_CRUMBLE := 0.6
 const GOLF_FU_TILE_REGROW := 8.0
 const GOLF_FU_TILE_RISE := 0.5
+## Swaying decks (GolfFuSway): Vector4(cycle s, calm s, top push m/s, phase
+## s). The dragon's back rolls as the stone dragon breathes; the see-saw is
+## rocked by the bell under its pivot. Each calm is long enough to walk the
+## void span (20 m, 13 m) if you step on as it starts; mid-roll, the push
+## (about 2.2 x top m over the roll) carries a walker off its 3 m deck.
+const GOLF_FU_DRAGON_SWAY := Vector4(7.0, 3.0, 2.0, 0.0)
+const GOLF_FU_SEESAW_SWAY := Vector4(6.0, 3.0, 1.6, 1.5)
+const GOLF_FU_SWAY_BOT_SLACK := 0.3  ## s of calm to spare a bot wants before it steps on
 const GOLF_FU_TILE_BOT_CLEAR := 6.0  ## m: a bot crosses only with no rival this near the tiles
 ## Turning courtyard (gimmicks/courts.gd): a round floor with a ring wall
 ## turning once per GOLF_FU_COURT_TURN s, with a gold and a plain door
@@ -760,6 +779,15 @@ const GOLF_FU_BOAT_UNDER := 1.0  ## s at least a boat spends out of sight under 
 ## with the flood; only while it is flooded.
 const GOLF_FU_LANTERN_RADIUS := 0.45
 const GOLF_FU_LANTERN_BOUNCE := 0.3
+## Bots in the flood board a boat whose deck is within GOLF_FU_TIDE_BOT_BOARD m
+## and stay aboard while the ride takes them at least GOLF_FU_TIDE_BOT_RIDE m
+## on toward where they are going; they never putt into a boat on the water
+## (none within GOLF_FU_TIDE_BOT_CLEAR m of the first GOLF_FU_TIDE_BOT_LOOK m
+## of the line).
+const GOLF_FU_TIDE_BOT_BOARD := 3.0
+const GOLF_FU_TIDE_BOT_RIDE := 6.0
+const GOLF_FU_TIDE_BOT_CLEAR := 0.8
+const GOLF_FU_TIDE_BOT_LOOK := 12.0
 const GOLF_FU_BLOCK_C_END := 0  ## (marks the end of builder C's block)
 ## Optional keys for every winding hole (GolfFu.course resolves them once):
 ## - widths: the half-width at each waypoint (at a bend, its middle), eased
@@ -787,6 +815,10 @@ const GOLF_FU_BLOCK_C_END := 0  ## (marks the end of builder C's block)
 ##   [Vector2(s, across) from, to, half-thickness, kind].
 ## - bridges: floor pieces across the void, [s from, s to, half-width, kind]
 ##   (GolfFuBridges: "bridge" railed, "plank" railless).
+## - rises: steps up the path, Vector3(s middle, height, over m): the ground
+##   climbs `height` eased over `over` m, on top of the waypoints' heights
+##   (Cloud Stair's cloud steps). Keep height / over under 0.4 (the floor
+##   never steps: test_golf_fu_winding).
 ## Course layouts. bumpers: Vector3(x, z, radius), fixed. risers: Vector4(x, z,
 ## radius, phase seconds). sliders: [from, to, radius, period, phase seconds],
 ## a drum rolling back and forth between two spots, kept two metres clear of
@@ -890,24 +922,58 @@ const GOLF_FU_COURSES := {
 		"sliders": [[Vector2(-11, -5.5), Vector2(-11, 5.5), 0.9, 5.5, 0.0], [Vector2(11, 5.5), Vector2(11, -5.5), 0.9, 4.5, 1.5]],
 		"sand": [Rect2(-23, -6.9, 6.0, 3.4), Rect2(-4.1, 3.5, 9, 4.0), Rect2(20, -4.1, 6.0, 3.1)],
 		"route": [Vector2(-11, -4.9), Vector2(9.8, 2.8), Vector2(21, 6.45)]},
-	"cloud_stair": {"title": "Cloud Stair", "tee": Vector2(-30, 0), "cup": Vector2(30, 2.5),
-		"base": 0.0,
-		"slopes": [Vector3(-20, -14, 1.4), Vector3(-2, 4, 1.4), Vector3(14, 20, 1.4)],
-		"mounds": [Vector4(-8, -4, 2.5, 0.6), Vector4(9, 4.5, 2.5, 0.6)],
-		"bumpers": [Vector3(-25, -4.5, 1.6), Vector3(-8, 4.8, 1.8), Vector3(8, -3.6, 2.0), Vector3(25, -3.5, 1.8)],
-		"risers": [Vector4(-12, -2.2, 1.0, 0.5), Vector4(11, -6.2, 1.0, 2.5), Vector4(26, 5.2, 1.0, 1.5)],
-		"sliders": [[Vector2(1, -5.5), Vector2(1, 5.5), 0.9, 5.0, 0.0]],
-		"sand": [Rect2(-27, 2.5, 5, 3.5), Rect2(21, -7.5, 6, 2.6)],
-		"route": [Vector2(-17, 1), Vector2(1, 1), Vector2(17, 0.5)]},
-	"dragon_spine": {"title": "Dragon Spine", "tee": Vector2(-30, -1), "cup": Vector2(30, -1),
-		"base": 0.0,
-		"slopes": [Vector3(-22, -6, 2.0), Vector3(-6, -4.5, 0.6), Vector3(-4.5, -4.0, -1.6), Vector3(4, 20, -1.0)],
-		"mounds": [Vector4(10, 3.5, 2.2, 0.7), Vector4(14, -4, 2.0, 0.7), Vector4(24, 4, 2.0, 0.6)],
-		"bumpers": [Vector3(-14, 4.6, 1.8), Vector3(0, -4.6, 1.8), Vector3(18, 5.6, 1.4)],
-		"risers": [Vector4(-27, 5.2, 1.0, 0.0), Vector4(2, 4.8, 1.0, 1.5), Vector4(26, -5.4, 1.0, 3.0)],
-		"sliders": [[Vector2(-17, -5.5), Vector2(-17, 5.5), 0.9, 4.8, 0.0], [Vector2(22, 5.5), Vector2(22, -5.5), 0.9, 4.4, 1.0]],
-		"sand": [Rect2(-1, -1.5, 4, 3.0), Rect2(25, 2, 6, 3.0)],
-		"route": [Vector2(-12, -1), Vector2(8, -1), Vector2(20, -1)]},
+	# Hole 6: lantern-festival night on the river. The market quay, 1.2 m up
+	# (its stalls are Bumpers, round them the way out of the scrum), over a
+	# narrow humped canal bridge, three steps down to the 12 m river Leg under
+	# the tide, two steps up onto the dock where the dragon boats tip their
+	# load ashore, a bend and a step down onto the barge green, where the
+	# moving cup slides across its groove between two stone lions.
+	"river_festival": {"title": "River Festival",
+		"path": [Vector2(-56, -24), Vector2(-48, -24), Vector2(-16, -24), Vector2(24, -24), Vector2(24, 8), Vector2(-40, 8),
+			Vector2(-40, 36), Vector2(-4, 36)],
+		"width": 6.5, "bend": 12.0,
+		"stations": [Vector2(0, 6.5), Vector2(16, 6.5), Vector2(30, 4.5), Vector2(38, 3.0), Vector2(50, 3.0),
+			Vector2(58, 4.5), Vector2(87, 4.5), Vector2(94.5, 6.0), Vector2(196, 6.0), Vector2(206, 5.0)],
+		# The quay stands 1.2 m up; the waypoints' heights leave the rises out.
+		"heights": [1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2],
+		# The canal bridge's 0.6 m hump; three steps down to the river; two
+		# up onto the dock; a step down onto the barge.
+		"rises": [Vector3(39.0, 0.6, 2.5), Vector3(49.0, -0.6, 2.5), Vector3(86.5, -0.4, 2.0), Vector3(90.5, -0.4, 2.0),
+			Vector3(94.5, -0.4, 2.0), Vector3(175.0, 0.4, 2.4), Vector3(179.0, 0.4, 2.4), Vector3(199.0, -0.3, 1.6)],
+		"tide": {"from": 100.0, "to": 170.0, "across": [-6.0, 6.0], "phase": 0.0,
+			"boats": [[-2.2, 0.0], [1.8, 10.0]],
+			"lanterns": [[3.6, 0.14], [-4.2, 0.37], [0.4, 0.47], [-1.2, 0.69], [4.0, 0.83]]},
+		"cup_track": [-3.0, 3.0, 6.0],
+		"along": {"tee": Vector2(4, 0), "cup": Vector2(214, 0),
+			"bumpers": [Vector3(22, 2.8, 1.2), Vector3(62, -2.4, 1.2), Vector3(58, 1.8, 1.0), Vector3(204, -3.0, 0.9),
+				Vector3(204, 3.0, 0.9)]}},
+	# Hole 7: an inward coil on volcanic heights. The 13 m plaza, a bend up to
+	# the spine (a 7 m ridge, the highest Leg at 3.2 m, with knobs), a corner
+	# down 2 m to the last Leg and a bowl green. The dragon mouth swallows a
+	# ball at s 84 and drops it from the tail on the spine; the dragon-tongue
+	# kicker throws a hard ball across the last corner; the crumbling dragon's
+	# back is the fighters' shortcut over the same corner; the war drum at the
+	# foot of the spine throws a ball on up it. The quiet lane
+	# outside the basalt row ends at a Slider.
+	"dragon_spine": {"title": "Dragon Spine",
+		"path": [Vector2(-44, 22), Vector2(-36, 22), Vector2(-14, 22), Vector2(26, 22), Vector2(36, 10), Vector2(36, -22),
+			Vector2(-40, -22), Vector2(-40, -2), Vector2(4, -2)],
+		"width": 6.5, "bend": 10.0,
+		"stations": [Vector2(0, 6.5), Vector2(20, 6.5), Vector2(40, 4.5), Vector2(123, 4.5), Vector2(137, 3.5),
+			Vector2(163, 3.5), Vector2(177, 4.5), Vector2(211, 4.5), Vector2(225, 5.0)],
+		"heights": [0.0, 0.0, 0.0, 0.0, 0.5, 1.5, 3.2, 1.2, 0.4],
+		"crumbling_tiles": [[174.5, 214.0, 1.5, GOLF_FU_DRAGON_SWAY]],
+		"mouths": [[84.0, -2.2, 160.0, -2.0]],
+		"kickers": [[166.0, -1.5, 1.4, 19.0, GOLF_FU_KICKER_MIN_SPEED, "tongue", Vector2(222, 0)]],
+		# The war drum at the corner of Legs 2 and 3 throws a ball about 18 m
+		# on along the spine (balls; fighters bounce).
+		"taiko_drums": [[114.0, 0.0, 1.2, 132.0, 0.0, false]],
+		"along": {"tee": Vector2(4, 0), "cup": Vector2(239, 0),
+			"bumpers": [Vector3(13, 2.5, 1.0), Vector3(20, 2.5, 1.0), Vector3(27, 2.5, 1.0)],
+			"sliders": [[Vector2(50, -1.5), Vector2(50, 1.5), 0.9, 4.5, 0.0]],
+			"mounds": [Vector4(128, 1.2, 1.4, 0.5), Vector4(150, 1.2, 1.4, 0.5), Vector4(239, 0, 3.0, -0.4)],
+			"risers": [Vector4(226, -2.0, 1.0, 0.0)],
+			"sand": [Rect2(228, 1.2, 6, 2.6)]}},
 	"waterfall_run": {"title": "Waterfall Run", "tee": Vector2(-30, 0), "cup": Vector2(29, 0.5),
 		"base": 4.3,
 		"slopes": [Vector3(-24, -12, -1.8), Vector3(-2, 8, -1.5), Vector3(14, 18, -1.0)],
@@ -943,6 +1009,31 @@ const GOLF_FU_COURSES := {
 		"risers": [Vector4(-5.8, -19.4, 1.0, 0.0), Vector4(10.2, 7.6, 1.0, 2.5), Vector4(-3.9, 4.6, 1.0, 1.0)],
 		"sliders": [[Vector2(12.8, -10.7), Vector2(10.5, -9.4), 0.9, 4.6, 0.0]],
 		"sand": [Rect2(2.8, -16.5, 3.6, 1.8)]},
+	# Hole 9, the finale (docs/golf-fu-course.md, tools/golf_fu_sketch.py's
+	# numbers): a four-Leg zig-zag climbing 0 to 5 m away from the camera,
+	# railed hairpins the long way round, each climbing a 0.5 m cloud step
+	# (a "rises" entry: 0.5 m over 1.6 m, mid-hairpin; the waypoint heights
+	# leave them out); the windy Plank
+	# (Plank 1, the jade wind dragon breathing across it) and the see-saw
+	# bridge cut a hairpin each. The quiet lane behind the stone posts on the
+	# tee's left; a wide terrace where the Plank lands, a narrow summit stair
+	# where the see-saw comes down; two stone lions guard the summit green.
+	"cloud_stair": {"title": "Cloud Stair",
+		"path": [Vector2(-34, 30), Vector2(-26, 30), Vector2(-10, 30), Vector2(30, 30), Vector2(30, 8), Vector2(-34, 8),
+			Vector2(-34, -14), Vector2(30, -14), Vector2(30, -36), Vector2(-2, -36), Vector2(-5, -36), Vector2(-24, -36)],
+		"width": 6.5, "bend": 8.0,
+		"stations": [Vector2(0, 6.5), Vector2(18, 6.5), Vector2(40, 4.5), Vector2(90, 4.5), Vector2(96, 5.5), Vector2(104, 5.5), Vector2(110, 4.5), Vector2(248, 4.5), Vector2(254, 3.5), Vector2(262, 3.5), Vector2(270, 5.0)],
+		"heights": [0.0, 0.0, 0.3, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 3.1, 3.5, 3.5],
+		"rises": [Vector3(71.5, 0.5, 1.6), Vector3(150.5, 0.5, 1.6), Vector3(230.0, 0.5, 1.6)],
+		"bridges": [[48.0, 95.0, 1.3, "plank"]],
+		"winds": [[0, 1.0, 0.0]],
+		"see_saws": [[206.5, 253.5, 1.4, GOLF_FU_SEESAW_SWAY]],
+		"along": {"tee": Vector2(4, 0), "cup": Vector2(285, 0),
+			"bumpers": [Vector3(12, -2.5, 1.0), Vector3(18, -2.5, 1.0), Vector3(24, -2.5, 1.0), Vector3(180, -2.0, 1.0),
+				Vector3(278, -2.4, 0.9), Vector3(278, 2.4, 0.9)],
+			"risers": [Vector4(125, 1.5, 1.0, 0.0), Vector4(186, -1.5, 1.0, 2.0)],
+			"sliders": [[Vector2(135, -1.5), Vector2(135, 1.5), 0.9, 4.5, 0.0], [Vector2(196, 1.5), Vector2(196, -1.5), 0.9, 4.5, 2.0]],
+			"sand": [Rect2(108, 1.0, 7, 2.4)]}}
 }
 
 ## Holes that are never in the course (not in the Room's hole list, nor the
@@ -967,6 +1058,27 @@ const GOLF_FU_TEST_COURSES := {
 			"sliders": [[Vector2(42.0, -1.5), Vector2(42.0, 1.5), 0.8, 4.0, 0.0]],
 			"sand": [Rect2(46.0, -3.0, 8.0, 2.0)], "mounds": [Vector4(30.0, 3.0, 2.0, 0.4)],
 			"lost": [Vector3(86.0, 3.5, 1.6)]}},
+	# The old straight Cloud Stair and Dragon Spine, kept only for the
+	# straight holes' slope tests (ramps, the slope kicker) and the reviewed
+	# bot stalls; they go with the other old holes.
+	"old_cloud_stair": {"title": "Cloud Stair (old, test)", "tee": Vector2(-30, 0), "cup": Vector2(30, 2.5),
+		"base": 0.0,
+		"slopes": [Vector3(-20, -14, 1.4), Vector3(-2, 4, 1.4), Vector3(14, 20, 1.4)],
+		"mounds": [Vector4(-8, -4, 2.5, 0.6), Vector4(9, 4.5, 2.5, 0.6)],
+		"bumpers": [Vector3(-25, -4.5, 1.6), Vector3(-8, 4.8, 1.8), Vector3(8, -3.6, 2.0), Vector3(25, -3.5, 1.8)],
+		"risers": [Vector4(-12, -2.2, 1.0, 0.5), Vector4(11, -6.2, 1.0, 2.5), Vector4(26, 5.2, 1.0, 1.5)],
+		"sliders": [[Vector2(1, -5.5), Vector2(1, 5.5), 0.9, 5.0, 0.0]],
+		"sand": [Rect2(-27, 2.5, 5, 3.5), Rect2(21, -7.5, 6, 2.6)],
+		"route": [Vector2(-17, 1), Vector2(1, 1), Vector2(17, 0.5)]},
+	"old_dragon_spine": {"title": "Dragon Spine (old, test)", "tee": Vector2(-30, -1), "cup": Vector2(30, -1),
+		"base": 0.0,
+		"slopes": [Vector3(-22, -6, 2.0), Vector3(-6, -4.5, 0.6), Vector3(-4.5, -4.0, -1.6), Vector3(4, 20, -1.0)],
+		"mounds": [Vector4(10, 3.5, 2.2, 0.7), Vector4(14, -4, 2.0, 0.7), Vector4(24, 4, 2.0, 0.6)],
+		"bumpers": [Vector3(-14, 4.6, 1.8), Vector3(0, -4.6, 1.8), Vector3(18, 5.6, 1.4)],
+		"risers": [Vector4(-27, 5.2, 1.0, 0.0), Vector4(2, 4.8, 1.0, 1.5), Vector4(26, -5.4, 1.0, 3.0)],
+		"sliders": [[Vector2(-17, -5.5), Vector2(-17, 5.5), 0.9, 4.8, 0.0], [Vector2(22, 5.5), Vector2(22, -5.5), 0.9, 4.4, 1.0]],
+		"sand": [Rect2(-1, -1.5, 4, 3.0), Rect2(25, 2, 6, 3.0)],
+		"route": [Vector2(-12, -1), Vector2(8, -1), Vector2(20, -1)]},
 	# Bamboo Bend rebuilt to docs/golf-fu-course.md (tools/golf_fu_sketch.py's
 	# numbers): a lazy S with a 0.6 m hump, the 13 m tee lawn tapering to 9 m,
 	# the quiet lane behind the bamboo row ending in sand, wooden dummy A off

@@ -2,13 +2,18 @@ extends GolfFuGimmickView
 ## The See-saw bridge's look (GolfFuSeeSaws): GolfFuProps.seesaw_bridge() over
 ## each see-saw's void span, its deck turned by SeeSawFx to the sim's tilt
 ## (a is its -Z end), with the creak while it moves and a thump as an end
-## touches down.
+## touches down. A rocking see-saw (GolfFuSway) rolls its deck up to
+## SWAY_LOOK_DEG toward the side it pushes.
+
+const SWAY_LOOK_DEG := 7.0
 
 var _fx: Array[SeeSawFx] = []
 ## Per see-saw: [its prop, its length] until its effect is attached (the
 ## effect reads global transforms: only once the view is in the tree).
 var _pending: Array = []
 var _last: Array[float] = []
+## Per see-saw: [its prop, its sway].
+var _rock: Array = []
 var _creak_cool := 0.0
 var _creak_next := 1
 
@@ -30,11 +35,12 @@ func build() -> void:
 		var fx := SeeSawFx.new()
 		add_child(fx)
 		_pending.append([deck, length])
+		_rock.append([deck, piece.get("sway", Vector4.ZERO)])
 		_fx.append(fx)
 		_last.append(0.0)
 
 
-func update(family: GolfFuGimmick, _course: GolfFu, _fight_time: float, delta: float) -> void:
+func update(family: GolfFuGimmick, _course: GolfFu, fight_time: float, delta: float) -> void:
 	var saws := family as GolfFuSeeSaws
 	if not _pending.is_empty():
 		if not is_inside_tree():
@@ -51,6 +57,11 @@ func update(family: GolfFuGimmick, _course: GolfFu, _fight_time: float, delta: f
 			_creak_next = 3 - _creak_next
 			_creak_cool = 0.7
 		_last[i] = tilt
+		var sway: Vector4 = _rock[i][1]
+		var deck := (_rock[i][0] as Node3D).get_node_or_null("deck") as Node3D
+		if sway.x > 0.0 and deck != null:
+			# (The prop looks back toward a: its +X is the deck's left.)
+			deck.rotation.z = GolfFuSway.lean(sway, fight_time) * deg_to_rad(SWAY_LOOK_DEG)
 
 
 func on_event(ev: Dictionary) -> void:
