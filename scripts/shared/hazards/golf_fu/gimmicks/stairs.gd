@@ -9,16 +9,24 @@ extends GolfFuGimmick
 ##   down (Rules.GOLF_FU_STAIRS_TUMBLE). Carry it up instead (the carry
 ##   family's zone should cover the stair and the flat just below it, so a
 ##   ball stopped or tumbled there can always be picked up).
-## - A "chute" zone: polished stone that pulls a ball back down, rolled at
-##   Rules.GOLF_FU_STAIRS_CHUTE_DRAG of the felt's drag, with stone lips along
-##   its sides that scrub the pace off a ball off the true line. Only a
-##   near-full Swing on that line climbs it; a miss rolls all the way back
-##   down past the stair's foot. The divider between stair and chute is a wall segment
-##   ("along": {"segments"}).
+## - A "chute" zone (the monks' chute): polished stone, balls only. Fighters
+##   can't step in at its foot (hold) and slide back down off it if knocked
+##   on (fighter_drift). A ball rolls there at GOLF_FU_STAIRS_CHUTE_DRAG of
+##   the felt's drag, and only a ball whose last stroke was a full Swing
+##   (GOLF_FU_STAIRS_CHUTE_FULL of a charge, by its launch speed for that
+##   fighter's animal) climbs it: anything softer slips back
+##   (GOLF_FU_STAIRS_CHUTE_SLIP). Its stone lips scrub the uphill pace off a
+##   ball off its true line (GOLF_FU_STAIRS_CHUTE_LANE either side of the
+##   lane's middle), the same narrow line for every animal. A miss rolls all
+##   the way back past the stair's foot.
 ## Hole data "stairs": [[s from, s to, across from, across to, "steps" or
 ## "chute"], ...] (GolfFuZones). Resolved: spec["stair_zones"], [Vector4,
 ## kind] each. Its look: arena_views/golf_fu/stairs.gd. Events:
 ## golf_fu_stairs_stop (x, z, speed): a ball stopped at a step edge.
+
+
+## Fighter id -> whether its ball's last stroke was a full Swing (struck).
+var full: Dictionary = {}
 
 
 ## test_stairs: a straight hole climbing 3.2 m from s 30 to 51, its left part
@@ -53,13 +61,66 @@ static func kind_at(spec: Dictionary, at: Vector2) -> String:
 	return ""
 
 
+func setup(_course: GolfFu, _sim: RoundSim) -> void:
+	full.clear()
+
+
+func leave(id: int) -> void:
+	full.erase(id)
+
+
+func struck(_course: GolfFu, sim: RoundSim, id: int, shot: GongBall) -> void:
+	if not sim.fighters.has(id):
+		return
+	var animal := (sim.fighters[id] as Fighter).animal
+	var speed := Vector2(shot.vel.x, shot.vel.z).length()
+	full[id] = speed >= GolfFuStrike.shot_speed(animal, Rules.GOLF_FU_STAIRS_CHUTE_FULL) - Rules.GOLF_FU_STAIRS_CHUTE_FULL_SLACK
+
+
+## The chute zones in path coordinates.
+static func chutes(spec: Dictionary) -> Array[Vector4]:
+	var out: Array[Vector4] = []
+	for z: Array in spec.get("stair_zones", []):
+		if String(z[1]) == "chute":
+			out.append(z[0] as Vector4)
+	return out
+
+
+## Fighters never step onto the chute at its foot: one at its mouth (up to
+## GOLF_FU_STAIRS_CHUTE_MOUTH m in) is held just below it.
+func hold(course: GolfFu, at: Vector2, _y: float, radius: float) -> Vector2:
+	var spec := course.layout()
+	var zones := chutes(spec)
+	if zones.is_empty():
+		return at
+	var pc := GolfFuPath.path_coords(spec, at)
+	for z: Vector4 in zones:
+		if pc.y >= z.z and pc.y <= z.w and pc.x > z.x - radius and pc.x < z.x + Rules.GOLF_FU_STAIRS_CHUTE_MOUTH:
+			return GolfFuPath.path_point(spec, z.x - radius, pc.y)
+	return at
+
+
+## A fighter on the chute (knocked on, or come down from the top) slides
+## down it at GOLF_FU_STAIRS_CHUTE_SLIDE m/s: faster than anyone runs.
+func fighter_drift(course: GolfFu, pos: Vector3) -> Vector2:
+	if pos.y > 0.001:
+		return Vector2.ZERO
+	var at := Vector2(pos.x, pos.z)
+	if kind_at(course.layout(), at) != "chute":
+		return Vector2.ZERO
+	var grad := course.floor_slope(at)
+	if grad.length() < 0.001:
+		return Vector2.ZERO
+	return -grad.normalized() * Rules.GOLF_FU_STAIRS_CHUTE_SLIDE
+
+
 func after_roll(course: GolfFu, sim: RoundSim, _id: int, shot: GongBall) -> void:
 	if not GolfFuZones.grounded(shot):
 		return
 	var at := Vector2(shot.pos.x, shot.pos.z)
 	var kind := kind_at(course.layout(), at)
 	if kind == "chute":
-		_chute(course, at, shot)
+		_chute(course, at, shot, bool(full.get(_id, false)))
 		return
 	if kind != "steps":
 		return
@@ -84,24 +145,25 @@ func ball_drag_mult(course: GolfFu, at: Vector2) -> float:
 
 
 ## The chute: polished stone pulls a ball back down (GOLF_FU_STAIRS_CHUTE_PULL
-## m/s^2 more, so nothing rests on it), and a ball off the true line scrubs
-## the chute's stone lips (within GOLF_FU_STAIRS_CHUTE_LIP m of its sides:
-## GOLF_FU_STAIRS_CHUTE_SCRUB m/s^2 off its uphill speed).
-func _chute(course: GolfFu, at: Vector2, shot: GongBall) -> void:
+## m/s^2 more, so nothing rests on it; GOLF_FU_STAIRS_CHUTE_SLIP more for a
+## ball not from a full Swing), and a ball off the true line scrubs the stone
+## lips (GOLF_FU_STAIRS_CHUTE_SCRUB m/s^2 off its uphill speed).
+func _chute(course: GolfFu, at: Vector2, shot: GongBall, was_full: bool) -> void:
 	var spec := course.layout()
 	var grad := course.floor_slope(at)
 	var v := Vector2(shot.vel.x, shot.vel.z)
 	if grad.length() < 0.001:
 		return
 	var up := grad.normalized()
+	var pull := Rules.GOLF_FU_STAIRS_CHUTE_PULL + (0.0 if was_full else Rules.GOLF_FU_STAIRS_CHUTE_SLIP)
 	if -v.dot(up) < Rules.GOLF_FU_STAIRS_TUMBLE_MAX:
-		v -= up * Rules.GOLF_FU_STAIRS_CHUTE_PULL * Rules.DT
+		v -= up * pull * Rules.DT
 	var pc := GolfFuPath.path_coords(spec, at)
-	for z: Array in spec.get("stair_zones", []):
-		var zone: Vector4 = z[0]
-		if String(z[1]) != "chute" or not GolfFuZones.has(zone, pc):
+	for z: Vector4 in chutes(spec):
+		if not GolfFuZones.has(z, pc):
 			continue
-		if pc.y < zone.z + Rules.GOLF_FU_STAIRS_CHUTE_LIP or pc.y > zone.w - Rules.GOLF_FU_STAIRS_CHUTE_LIP:
+		var middle := (z.z + z.w) * 0.5 + Rules.GOLF_FU_STAIRS_CHUTE_LINE
+		if absf(pc.y - middle) > Rules.GOLF_FU_STAIRS_CHUTE_LANE:
 			var climbing := v.dot(up)  # (only the way up: a ball rolling back down is let go)
 			if climbing > 0.0:
 				v -= up * minf(climbing, Rules.GOLF_FU_STAIRS_CHUTE_SCRUB * Rules.DT)

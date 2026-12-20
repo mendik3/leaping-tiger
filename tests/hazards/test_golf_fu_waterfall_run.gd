@@ -19,24 +19,42 @@ func test_shape() -> void:
 	t.done()
 
 
-## The same putt down the board always ends in the same place (no randomness).
-func test_the_board_is_deterministic() -> void:
-	var ends: Array = []
-	for k in 2:
-		var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
-		var course := s.hazard as GolfFu
-		var spec := course.layout()
-		GolfFuTestKit.put(s.fighters[1], GolfFuPath.path_point(spec, 4.0, 0.0))
-		var b := course.ball_for(1)
-		var p := GolfFuPath.path_point(spec, 118.0, 0.4)
-		var way: Vector2 = GolfFuPath.path_at(spec, 118.0)[1]
-		b.pos = Vector3(p.x, 0, p.y)
-		b.vel = Vector3(way.x, 0, way.y) * 9.0
-		course.strokes[1] = 1
-		for i in ceili(5.0 / Rules.DT):
-			s.step({1: InputFrame.new()})
-		ends.append(b.pos)
-	t.check((ends[0] as Vector3).is_equal_approx(ends[1]), "the same putt down the board ends at the same spot (%s)" % ends[0])
+## No line down the pachinko board misses the pegs: real full Swings from
+## above it (a light's, a medium's, a heavy's, on three lines) all meet them.
+func test_every_swing_down_the_board_meets_the_pegs() -> void:
+	var spec := GolfFuPath.course(HOLE)
+	for animal: String in ["mouse", "tiger", "elephant"]:
+		for across: float in [-2.5, 0.4, 2.5]:
+			var r := GolfFuTestKit.swing(HOLE, animal, GolfFuPath.path_point(spec, 118.0, across), GolfFuPath.path_at(spec, 118.0)[1], 1.0, 6.0)
+			t.check(int((r["events"] as Dictionary).get("golf_fu_pegs_ping", 0)) > 0,
+				"the %s's full Swing down the board at %.1f across meets the pegs (%d pings)" % [
+					animal, across, int((r["events"] as Dictionary).get("golf_fu_pegs_ping", 0))])
+	t.done()
+
+
+## The fish slot is water all along: a ball that comes to rest anywhere in it
+## is Dunked (back to where it was struck from), never left in a pocket
+## where every forward shot is Dunked.
+func test_no_ball_rests_in_the_fish_slot() -> void:
+	var spec := GolfFuPath.course(HOLE)
+	var dry := 0
+	for s0: float in [139.4, 140.0, 140.8, 141.6, 142.4, 143.2, 143.9]:
+		for across: float in [2.9, 3.35, 3.85]:
+			var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
+			var course := s.hazard as GolfFu
+			GolfFuTestKit.put(s.fighters[1], GolfFuPath.path_point(spec, 4.0, 0.0))
+			var b := course.ball_for(1)
+			var p := GolfFuPath.path_point(spec, s0, across)
+			course.struck_from[1] = GolfFuPath.path_point(spec, 118.0, 0.0)
+			b.pos = Vector3(p.x, 0, p.y)
+			b.vel = Vector3.ZERO
+			var dunked := false
+			for i in ceili(2.0 / Rules.DT):
+				s.step({1: InputFrame.new()})
+				for ev: Dictionary in s.events:
+					dunked = dunked or String(ev["t"]) == "golf_fu_dunk"
+			dry += 0 if dunked else 1
+	t.check(dry == 0, "a ball at rest anywhere in the fish slot is Dunked (%d of 21 spots stay dry)" % dry)
 	t.done()
 
 

@@ -697,18 +697,25 @@ const GOLF_FU_CARRY_SET_GAP := 0.1  ## m between a fighter and the ball it sets 
 ## putted up), and where the stair is steeper than GOLF_FU_STAIRS_TUMBLE_GRADE
 ## a ball tumbles down at GOLF_FU_STAIRS_TUMBLE m/s^2 more (at most
 ## GOLF_FU_STAIRS_TUMBLE_MAX m/s). The monks' chute ("chute" zone) is polished
-## stone: a ball rolls there at GOLF_FU_STAIRS_CHUTE_DRAG of the felt's drag and
-## is pulled back down; off the true line it scrubs the lips. Only a full Swing
-## on the line (about 13 m/s at the foot) climbs it; a miss rolls all the way
-## back past the foot.
+## stone, balls only (fighters are held off its foot and slide down it): a
+## ball rolls there at GOLF_FU_STAIRS_CHUTE_DRAG of the felt's drag and is
+## pulled back down; only a full Swing (by its launch speed for the animal)
+## on the true line climbs it, the same line for every animal; a miss rolls
+## all the way back past the foot.
 const GOLF_FU_STAIRS_STOP_EVENT := 1.0  ## m/s of uphill speed a step edge must stop to clack
 const GOLF_FU_STAIRS_TUMBLE_GRADE := 0.12
 const GOLF_FU_STAIRS_TUMBLE := 3.0
 const GOLF_FU_STAIRS_TUMBLE_MAX := 6.0
-const GOLF_FU_STAIRS_CHUTE_DRAG := 0.3
+const GOLF_FU_STAIRS_CHUTE_DRAG := 0.2
 const GOLF_FU_STAIRS_CHUTE_PULL := 1.0  ## m/s^2 more down the chute (nothing rests on it)
-const GOLF_FU_STAIRS_CHUTE_LIP := 0.7  ## m from a chute side within which a ball's centre scrubs the lip
-const GOLF_FU_STAIRS_CHUTE_SCRUB := 6.0  ## m/s^2 a scrubbing ball loses
+const GOLF_FU_STAIRS_CHUTE_FULL := 0.95  ## charge a stroke must have (by its launch speed) to climb the chute
+const GOLF_FU_STAIRS_CHUTE_FULL_SLACK := 0.15  ## m/s under that speed still counted full
+const GOLF_FU_STAIRS_CHUTE_SLIP := 4.0  ## m/s^2 more down the chute for a ball not from a full Swing
+const GOLF_FU_STAIRS_CHUTE_LINE := -0.1  ## m across from the chute zone's middle to its true line (the divider's face is inside the zone)
+const GOLF_FU_STAIRS_CHUTE_LANE := 0.25  ## m either side of the true line a ball rolls clean
+const GOLF_FU_STAIRS_CHUTE_SCRUB := 30.0  ## m/s^2 of uphill speed the lips scrub off a ball off the line
+const GOLF_FU_STAIRS_CHUTE_MOUTH := 1.4  ## m into the chute's foot a fighter is held back from
+const GOLF_FU_STAIRS_CHUTE_SLIDE := 12.0  ## m/s a fighter on the chute slides down it
 ## The tide (gimmicks/tide.gd): every GOLF_FU_TIDE_CYCLE s the shallows lie
 ## drained GOLF_FU_TIDE_DRAINED s, flood over GOLF_FU_TIDE_TURN s, stay
 ## flooded GOLF_FU_TIDE_FLOODED s and drain over GOLF_FU_TIDE_TURN s; they
@@ -791,15 +798,18 @@ const GOLF_FU_COURSES := {
 	# Leg, then a dog-leg to the green. The gong gate bridge (gong at s 50)
 	# jumps the hairpin; the gold trap lantern sweeps the tee Leg at s 31 (only
 	# the stream lane is never under it) and the violet one swings across the
-	# bridge's middle; the stream pours into the hairpin's koi pond.
+	# bridge's middle; the stream pours into the hairpin's koi pond. The tee
+	# Leg runs down 1.1 m to the pond, the return Leg climbs 2.1 m past the
+	# bridge's landing (flat, so the bridge meets it level) and the
+	# dog-leg drops 1.8 m to the green.
 	"lantern_banks": {"title": "Lantern Banks",
 		"path": [Vector2(-40, -10), Vector2(-32, -10), Vector2(-10, -10), Vector2(14, -10), Vector2(38, -10),
-			Vector2(38, 10), Vector2(-14, 10), Vector2(-28, 24), Vector2(-46, 24)],
+			Vector2(38, 10), Vector2(18, 10), Vector2(-14, 10), Vector2(-28, 24), Vector2(-46, 24)],
 		"width": 6.5, "bend": 10.0,
 		"stations": [Vector2(0, 8.0), Vector2(18, 8.0), Vector2(36, 4.5), Vector2(52, 4.5), Vector2(66, 6.5),
 			Vector2(100, 6.5), Vector2(114, 4.5), Vector2(120, 4.5), Vector2(126, 3.5), Vector2(134, 3.5),
 			Vector2(140, 4.5), Vector2(165, 4.5), Vector2(176, 6.0)],
-		"heights": [0.0, 0.0, 0.0, 0.0, 0.2, 0.2, 0.3, 0.3, 0.3],
+		"heights": [1.4, 1.4, 1.0, 0.6, 0.3, 0.3, 0.3, 2.4, 0.6, 0.6],
 		"gong_gates": [[60.0, 107.5, 1.3, 50.0, 3.4]],
 		"traps": [[31.0, [-1.0, 3.6], 4.5, 3.15, 11.0, 3.6, "gold", [[-4.2, -1.9]]],
 			[["gong_gates", 0, 0.5], [-1.8, 1.8], 3.0, 0.0, 55.0, 1.0, "violet", []]],
@@ -860,19 +870,24 @@ const GOLF_FU_COURSES := {
 	# of the first bend, clear of walkers cutting its corner) ends in its
 	# plunge pool; the mill wheel bats balls back in its gate beside the dry
 	# lane; the pachinko board (s 124-139, 2.6 m down) sorts balls into a koi
-	# pond, sand, a rocket strip and stream 2 (right to left going down, so
+	# pond (the fish slot is water all along, so no ball rests in it), sand, a
+	# rocket strip and stream 2 (right to left going down, so
 	# stream 2 runs along the inside of the next bend); the second wheel hangs over
 	# stream 3 by the punchbowl green, batting balls on with the flow (one batting
 	# back over a stream would bounce a ball between paddle and flow forever).
+	# 9 m wide most of the way, pinched to 5.5 m on the straight past the
+	# plunge pool (s 194-199) and opened to 13 m on the run to the green.
 	"waterfall_run": {"title": "Waterfall Run",
 		"path": [Vector2(-46, -44), Vector2(-38, -44), Vector2(-10, -44), Vector2(24, -44), Vector2(40, -28),
 			Vector2(18, -12), Vector2(8, -12), Vector2(-8, -12), Vector2(-34, -12), Vector2(-46, 4), Vector2(-26, 20),
 			Vector2(44, 20)],
 		"width": 6.5, "bend": 12.0,
-		"stations": [Vector2(0, 8.0), Vector2(20, 8.0), Vector2(40, 4.5), Vector2(222, 4.5), Vector2(232, 6.0)],
+		"stations": [Vector2(0, 8.0), Vector2(20, 8.0), Vector2(40, 4.5), Vector2(191, 4.5), Vector2(194, 2.75),
+			Vector2(199, 2.75), Vector2(202, 4.5), Vector2(222, 4.5), Vector2(232, 6.0), Vector2(240, 6.5)],
 		"heights": [6.5, 6.5, 6.3, 6.0, 4.8, 4.4, 4.4, 1.8, 1.5, 1.1, 0.6, 0.0],
 		"streams": [[14.0, 68.0, -4.0, -1.6], [144.5, 187.5, -4.3, -2.4], [212.0, 263.5, 1.4, 4.0]],
-		"ponds": [Vector3(69, -2.8, 1.7), Vector3(146.5, 3.3, 1.1), Vector3(188, -2.9, 1.5), Vector3(264, 2.7, 1.7)],
+		"ponds": [Vector3(69, -2.8, 1.7), Vector3(140.0, 3.35, 1.2), Vector3(141.6, 3.35, 1.2), Vector3(143.2, 3.35, 1.2),
+			Vector3(188, -2.9, 1.5), Vector3(264, 2.7, 1.7)],
 		"pegs": [[124.0, 139.0, 2.4, [-2.25, 0.0, 2.25], 5.0, ["wave", "firework", "sand", "fish"]]],
 		"rocket_strips": [[144.5, 149.0, -2.1, -0.3], [244.0, 248.0, -4.0, -0.8]],
 		"water_wheels": [[103.0, 0.6, 4.4, -1, 0.0], [236.0, 0.6, 4.4, 1, 0.5]],

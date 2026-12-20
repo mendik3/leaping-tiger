@@ -42,6 +42,82 @@ static func put(f: Fighter, at: Vector2) -> void:
 	f.vel = Vector3.ZERO
 
 
+## A real Swing on hole `hole`: a lone `animal` stands behind its ball, at
+## rest on the ground at `at`, and holds Swing (packed InputFrames, aiming
+## along `way`) for `charge` of its charge time. With `chase` it then sprints
+## after the ball and Swings again (at `again`) whenever it rests within reach
+## ahead (as a player trying to push it on). It presses Swing `wait` s into
+## the fight (standing ready till then). Runs `secs` s more, or until the
+## ball rests. Returns {"v0": launch speed, "top": furthest path s the ball
+## reached, "end": (s, across) where it ended, "f_top": furthest path s the
+## fighter reached, "swings": how many, "events": {type: count}}.
+static func swing(hole: String, animal: String, at: Vector2, way: Vector2, charge: float, secs := 12.0,
+		chase := false, again := 0.5, wait := 0.0) -> Dictionary:
+	var s := round_on(hole, [animal])
+	var course := s.hazard as GolfFu
+	var spec := course.layout()
+	var f: Fighter = s.fighters[1]
+	var b := course.ball_for(1)
+	way = way.normalized()
+	b.pos = Vector3(at.x, 0.0, at.y)
+	b.vel = Vector3.ZERO
+	course.struck_from[1] = at
+	put(f, at - way * (f.stat("radius") + Rules.GONG_BALL_RADIUS + 0.3))
+	f.facing = way
+	var stand := Vector2(f.pos.x, f.pos.z)
+	while s.fight_time < wait - 0.001:
+		var idle := InputFrame.new()
+		idle.aim = way
+		s.step({1: InputFrame.unpack(idle.pack())})
+		b.pos = Vector3(at.x, 0.0, at.y)
+		b.vel = Vector3.ZERO
+		put(f, stand)
+	var hold := ceili(charge * f.stat("charge_time") / Rules.DT) + (3 if charge > 0.999 else 1)
+	var held := 0
+	var charging := true
+	var still := 0
+	var out := {"v0": 0.0, "top": -INF, "f_top": -INF, "swings": 0, "events": {}}
+	var events: Dictionary = out["events"]
+	for i in ceili(secs / Rules.DT):
+		var fr := InputFrame.new()
+		fr.aim = way
+		var bp := Vector2(b.pos.x, b.pos.z)
+		var fp := Vector2(f.pos.x, f.pos.z)
+		var v := Vector2(b.vel.x, b.vel.z)
+		if charging:
+			fr.swing = held < hold
+			held += 1
+			if held > hold + 2:
+				charging = false
+				out["swings"] = int(out["swings"]) + 1
+				hold = ceili(again * f.stat("charge_time") / Rules.DT) + 1
+		elif chase:
+			var ahead := (bp - fp).dot(way)
+			var side := absf((bp - fp).dot(way.orthogonal()))
+			if ahead > 0.3 and ahead < f.stat("reach") * 0.8 and side < 0.6 and v.length() < 1.5:
+				charging = true
+				held = 0
+			else:
+				var to := bp - way * 1.3 - fp
+				fr.move = to.normalized() if to.length() > 0.2 else Vector2.ZERO
+				fr.sprint = true
+		s.step({1: InputFrame.unpack(fr.pack())})
+		for ev: Dictionary in s.events:
+			events[String(ev["t"])] = int(events.get(String(ev["t"]), 0)) + 1
+		if float(out["v0"]) == 0.0 and v.length() < 0.5 and b.vel.length() > 0.5:
+			out["v0"] = Vector2(b.vel.x, b.vel.z).length()
+		out["top"] = maxf(float(out["top"]), GolfFuPath.path_coords(spec, Vector2(b.pos.x, b.pos.z)).x)
+		out["f_top"] = maxf(float(out["f_top"]), GolfFuPath.path_coords(spec, Vector2(f.pos.x, f.pos.z)).x)
+		if not chase and float(out["v0"]) > 0.0 and b.vel.length() < 0.02:
+			still += 1
+			if still > 45:
+				break
+		else:
+			still = 0
+	out["end"] = GolfFuPath.path_coords(spec, Vector2(b.pos.x, b.pos.z))
+	return out
+
+
 ## Two peers play hole `id` with bots for `ticks` ticks from the same inputs
 ## (poke(m: MatchSim, tick) may stir things up on both, the same way): their
 ## checksums must never differ, and a state saved at tick 700 and restored

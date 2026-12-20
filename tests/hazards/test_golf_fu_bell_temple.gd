@@ -27,46 +27,56 @@ func test_bot_gate() -> void:
 	t.done()
 
 
-## A ball struck on the ground at path spot (s0, a0), `turn` degrees off the
-## path's line, at a real Swing's launch speed (GolfFuStrike.shot_speed):
-## [the furthest s it reached, where it ends (s, across)].
-func _chute_shot(animal: String, charge: float, turn_deg: float, s0 := 81.0, a0 := 3.35) -> Array:
-	var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
-	var course := s.hazard as GolfFu
-	var spec := course.layout()
-	GolfFuTestKit.put(s.fighters[1], GolfFuPath.path_point(spec, 40.0, 0.0))
-	var b := course.ball_for(1)
-	var p := GolfFuPath.path_point(spec, s0, a0)
-	var way: Vector2 = (GolfFuPath.path_at(spec, s0)[1] as Vector2).rotated(deg_to_rad(turn_deg))
-	b.pos = Vector3(p.x, 0.0, p.y)
-	b.vel = Vector3(way.x, 0.0, way.y) * GolfFuStrike.shot_speed(animal, charge)
-	course.strokes[1] = 1
-	var top := -INF
-	for i in ceili(10.0 / Rules.DT):
-		s.step({1: InputFrame.new()})
-		top = maxf(top, GolfFuPath.path_coords(spec, Vector2(b.pos.x, b.pos.z)).x)
-	return [top, GolfFuPath.path_coords(spec, Vector2(b.pos.x, b.pos.z))]
+## A real Swing (GolfFuTestKit.swing) from `below` m under the chute's foot
+## (s 85.5), on the line `across`, `turn_deg` off the chute's own line.
+func _chute_swing(animal: String, charge: float, below: float, across: float, turn_deg := 0.0, chase := false) -> Dictionary:
+	var spec := GolfFuPath.course(HOLE)
+	var up: Vector2 = GolfFuPath.path_at(spec, 95.0)[1]
+	var at := GolfFuPath.path_point(spec, 85.5, across) - up * below
+	return GolfFuTestKit.swing(HOLE, animal, at, up.rotated(deg_to_rad(turn_deg)), charge, 14.0 if chase else 12.0, chase)
 
 
-## The monks' chute is a risk, never a free skip of the carry stair: only a
-## full Swing on its true line (from 4.5 m below its foot, s 85.5) climbs it,
-## for a light, a medium and a heavy alike. A Swing at three quarters' charge,
-## or a full one 2 degrees off the line (scrubbing the chute's lip), rolls all
-## the way back down past the stair's foot.
+## The monks' chute is a risk, never a free skip of the carry stair, the same
+## for a light, a medium and a heavy (real Swings, from 1 and 4 m below the
+## foot): a full Swing on its true line climbs it; a full one 2 degrees off
+## the line, or a Swing at 0.8 charge (a heavy's is as fast as a light's
+## full one), rolls all the way back down past the stair's foot.
 func test_the_chute_takes_only_a_full_swing_on_the_line() -> void:
 	for animal: String in ["mouse", "tiger", "elephant"]:
-		var full := _chute_shot(animal, 1.0, 0.0)
-		t.check(float(full[0]) > 108.0 and (full[1] as Vector2).x > 108.0,
-			"the %s's full Swing (%.1f m/s) up the chute's middle climbs it (rests at s %.1f)" % [
-				animal, GolfFuStrike.shot_speed(animal, 1.0), (full[1] as Vector2).x])
-		var soft := _chute_shot(animal, 0.75, 0.0)
-		t.check(float(soft[0]) < 108.0 and (soft[1] as Vector2).x < 85.5,
-			"the %s's Swing at 0.75 charge (%.1f m/s) gets to s %.1f and rolls back below the foot (s %.1f)" % [
-				animal, GolfFuStrike.shot_speed(animal, 0.75), soft[0], (soft[1] as Vector2).x])
-		var wide := _chute_shot(animal, 1.0, -2.0)
-		t.check(float(wide[0]) < 108.0 and (wide[1] as Vector2).x < 85.5,
-			"the %s's full Swing 2 degrees off the line scrubs the lip, gets to s %.1f and rolls back (s %.1f)" % [
-				animal, wide[0], (wide[1] as Vector2).x])
+		for below: float in [1.0, 4.0]:
+			var made := _chute_swing(animal, 1.0, below, 3.25)
+			t.check((made["end"] as Vector2).x > 108.0, "the %s's full Swing (%.1f m/s) from %.0f m below, on the line, climbs the chute (rests at s %.1f)" % [
+				animal, made["v0"], below, (made["end"] as Vector2).x])
+			for miss: Array in [[1.0, 2.0], [1.0, -2.0], [0.8, 0.0]]:
+				var r := _chute_swing(animal, miss[0], below, 3.25, miss[1])
+				t.check(float(r["top"]) < 108.0 and (r["end"] as Vector2).x < 85.5,
+					"the %s's Swing at %.1f charge, %+.0f degrees off, from %.0f m below, gets to s %.1f and rolls back past the foot (s %.1f)" % [
+						animal, miss[0], miss[1], below, r["top"], (r["end"] as Vector2).x])
+	t.done()
+
+
+## Balls only: after a miss a fighter that sprints after its ball and Swings
+## it on whenever it can is held at the chute's foot, so the ball never gets
+## up that way; and one knocked onto the chute slides back down off it.
+func test_fighters_cannot_climb_the_chute_after_their_ball() -> void:
+	for animal: String in ["mouse", "tiger", "elephant"]:
+		var r := _chute_swing(animal, 1.0, 2.0, 3.25, 2.0, true)
+		t.check(float(r["top"]) < 108.0 and float(r["f_top"]) < 85.5 + Rules.GOLF_FU_STAIRS_CHUTE_MOUTH,
+			"a %s chasing its missed ball never gets onto the chute (to s %.1f) nor the ball up (to s %.1f, %d Swings)" % [
+				animal, r["f_top"], r["top"], r["swings"]])
+		var s := GolfFuTestKit.round_on(HOLE, [animal])
+		var spec := (s.hazard as GolfFu).layout()
+		var f: Fighter = s.fighters[1]
+		GolfFuTestKit.put(f, GolfFuPath.path_point(spec, 98.0, 3.35))
+		f.pos.y = 0.0
+		var up: Vector2 = GolfFuPath.path_at(spec, 95.0)[1]
+		for i in ceili(3.0 / Rules.DT):
+			var fr := InputFrame.new()
+			fr.move = up
+			fr.sprint = true
+			s.step({1: InputFrame.unpack(fr.pack())})
+		var fs := GolfFuPath.path_coords(spec, Vector2(f.pos.x, f.pos.z)).x
+		t.check(fs < 98.0, "a %s on the chute running up it slides back down (from s 98 to s %.1f)" % [animal, fs])
 	t.done()
 
 

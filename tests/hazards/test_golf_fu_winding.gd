@@ -10,8 +10,6 @@ const WINDING := ["serpent_switchback", "pagoda_spiral"]
 ## wind too, with their own shape checks in test_golf_fu_<hole>.gd (their
 ## Legs may run 20 m apart, as Lantern Banks' hairpin does).
 const COURSE_HOLES := ["lantern_banks", "bell_temple", "waterfall_run"]
-## Winding holes that are flat by design (Lantern Banks).
-const FLAT := ["lantern_banks"]
 
 
 func _winding() -> Array[String]:
@@ -42,7 +40,7 @@ func test_the_new_holes_wind_and_the_old_ones_do_not() -> void:
 		var climb := 0.0
 		for h: float in spec["heights"]:
 			climb = maxf(climb, h)
-		t.check(climb >= 2.0 or id in FLAT, "%s goes up and down (%.1f m at its highest)" % [id, climb])
+		t.check(climb >= 2.0, "%s goes up and down (%.1f m at its highest)" % [id, climb])
 	t.done()
 
 

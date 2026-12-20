@@ -52,14 +52,18 @@ func _caught(s0: float, a0: float, speed: float, at: float, secs := 6.0) -> bool
 	return false
 
 
-## The gold lantern's phase is set so the opening full putt down the middle
-## (let go 1.0-1.4 s in, a light's to a heavy's full Swing) is never caught.
+## The gold lantern's phase is set so the opening full Swing down the middle
+## (a real one, a light's, a medium's and a heavy's, pressed in the first
+## 0.3 s) is never caught.
 func test_a_full_tee_putt_down_the_middle_passes_gold() -> void:
+	var spec := GolfFuPath.course(HOLE)
 	var all_clear := true
-	for at: float in [1.0, 1.2, 1.4]:
-		for speed: float in [13.3, 14.0, 14.7]:
-			all_clear = all_clear and not _caught(4.0, 0.0, speed, at, 3.0)
-	t.check(all_clear, "a full tee putt down the middle, let go 1.0-1.4 s in, is never caught by gold")
+	for press: float in [0.0, 0.3]:
+		for animal: String in ["mouse", "tiger", "elephant"]:
+			var r := GolfFuTestKit.swing(HOLE, animal, GolfFuPath.path_point(spec, 4.0, 0.0), GolfFuPath.path_at(spec, 4.0)[1],
+				1.0, 4.0, false, 0.5, press)
+			all_clear = all_clear and not (r["events"] as Dictionary).has("golf_fu_traps_catch")
+	t.check(all_clear, "a full tee Swing down the middle, pressed in the first 0.3 s, is never caught by gold")
 	t.check(_caught(31.0, 1.3, 0.0, 0.0, 5.0), "a ball left on gold's wire is caught as the lantern sweeps over it")
 	t.done()
 

@@ -53,14 +53,14 @@ static func gate(t: RuleTests, hole: String, strokes: int) -> float:
 	var animals: Array = Rules.ANIMALS.keys()
 	for animal: String in animals:
 		var took := GolfFuSolo.solo(hole, animal, limit)
-		t.check(took > 0.0, "%s: a lone %s bot plays it (holed in %.0f s; inf: not in %.0f s)" % [hole, animal, took, limit])
+		t.check(took > 0.0, "%s: a lone %s bot crash check (holed in %.0f s; inf: not in %.0f s)" % [hole, animal, took, limit])
 		if took > slowest:
 			slowest = took
 			who = animal
 	for k in GATE_SEEDS:
 		var animal: String = animals[(k * 5) % animals.size()]
 		var took := GolfFuSolo.solo(hole, animal, limit, 101 + k * 37)
-		t.check(took > 0.0, "%s: a lone %s bot (seed %d) plays it (holed in %.0f s; inf: not in %.0f s)" % [
+		t.check(took > 0.0, "%s: a lone %s bot (seed %d) crash check (holed in %.0f s; inf: not in %.0f s)" % [
 			hole, animal, 101 + k * 37, took, limit])
 		if took > slowest:
 			slowest = took
@@ -90,7 +90,7 @@ static func four_bots(t: RuleTests, hole: String, budget_s: float) -> void:
 			holed = holed or ev.get("t", "") == "golf_fu_cup"
 		if m.finished:
 			break
-	t.check(m.tick > 0, "%s: four bots play a Match on it (finished %s, holed %s, at %.0f s of %.0f)" % [
+	t.check(m.tick > 0, "%s: four bots crash check (finished %s, holed %s, at %.0f s of %.0f)" % [
 		hole, m.finished, holed, m.tick * Rules.DT, budget_s])
 
 
@@ -105,5 +105,5 @@ static func from_spot(t: RuleTests, hole: String, animal: String, s: float, acro
 		var ball := (sim.hazard as GolfFu).ball_for(1)
 		ball.pos = Vector3(spot.x, 0.0, spot.y)
 		ball.vel = Vector3.ZERO)
-	t.check(took > 0.0, "%s: a lone %s bot plays from its ball at s %.0f, %.1f across (holed in %.0f s; inf: not in %.0f s)" % [
+	t.check(took > 0.0, "%s: a lone %s bot crash check from its ball at s %.0f, %.1f across (holed in %.0f s; inf: not in %.0f s)" % [
 		hole, animal, s, across, took, budget_s])
