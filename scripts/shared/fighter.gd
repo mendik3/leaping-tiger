@@ -1280,10 +1280,11 @@ func _knockback(dt: float, arena_radius: float, hz: Hazard) -> void:
 	# A Recovery below the platform must actually rise to its surface before landing.
 	if pos.y < 0.0 and _rising_recovery():
 		return
-	if smash_out and hz.keeps_smashed(pos, stat("radius")):
-		smash_out = false  # stopped by a wall (Golf-Fu): it stays in, at zero Balance
 	if smash_out:
-		_fling_out(arena_radius)  # a Smash never lands back on the Arena
+		if hz.smash_flies_through():
+			skip_out()  # Golf-Fu: rung out where it comes down
+		else:
+			_fling_out(arena_radius)  # a Smash never lands back on the Arena
 		return
 	# Back over the Arena.
 	pos.y = 0.0
@@ -1385,6 +1386,8 @@ func _start_recovery(arena_radius: float, hz: Hazard) -> void:
 ## of sliding round it. Returns true if it was moving into one (a Flash Cut
 ## stops there).
 func _hit_solid(hz: Hazard) -> bool:
+	if smash_out and hz.smash_flies_through():
+		return false  # over Golf-Fu's walls: a Smash always rings out
 	var pushed := hz.resolve_solid(pos, stat("radius"))
 	var n := Vector2(pushed.x - pos.x, pushed.z - pos.z)
 	pos = pushed

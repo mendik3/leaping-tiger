@@ -369,18 +369,11 @@ func resolve_solid(pos: Vector3, radius: float) -> Vector3:
 	return Vector3(flat.x, pos.y, flat.y)
 
 
-## A Smash stopped by a wall stays in (Hazard.keeps_smashed): it lands
-## within Rules.GOLF_FU_SMASH_WALL_ROOM of one, past its own radius.
-func keeps_smashed(pos: Vector3, radius: float) -> bool:
-	var spec := layout()
-	if not winds(spec):
-		return false
-	if GolfFuWalls.near(spec, Vector2(pos.x, pos.z), radius + Rules.GOLF_FU_SMASH_WALL_ROOM):
-		return true
-	for g: GolfFuGimmick in gimmicks:
-		if g.keeps_smashed(self, pos, radius):
-			return true
-	return false
+## A Smash flies over the walls, and one that comes back down on the floor
+## is rung out where it lands (Hazard.smash_flies_through): a Smash always
+## rings out, and its fighter comes back at its footing.
+func smash_flies_through() -> bool:
+	return true
 
 
 func blocks_swing(from: Vector3, to: Vector3) -> bool:
@@ -458,7 +451,8 @@ func bot_goal(id: int, at: Vector2, to: Vector2) -> Vector2:
 
 
 ## The families' say on bot `id`'s shot (GolfFuGimmick.bot_shot): {"wait":
-## true} if any holds it, else the first "aim" and "charge" given.
+## true} if any holds it, else the first "aim" and "charge" given, and
+## "timed" if any timed it (Rules.golf_fu_bot_lead).
 func bot_shot(id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary:
 	var out := {}
 	for g: GolfFuGimmick in gimmicks:
@@ -468,6 +462,8 @@ func bot_shot(id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary
 		for k: String in ["aim", "charge"]:
 			if say.has(k) and not out.has(k):
 				out[k] = say[k]
+		if bool(say.get("timed", false)):
+			out["timed"] = true
 	return out
 
 

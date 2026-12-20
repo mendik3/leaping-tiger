@@ -62,6 +62,38 @@ func test_the_wall_holds_fighters_except_at_a_lined_up_door() -> void:
 	t.done()
 
 
+## A Smash inside the courtyard, in any direction, flies over the ring and
+## rings out (it was once flung on and caught by the ring for good).
+func test_a_smash_in_the_courtyard_always_rings_out() -> void:
+	var ring := _ring()
+	var centre: Vector2 = ring["centre"]
+	var r := float(ring["radius"])
+	var ok := true
+	var worst := ""
+	for k in 8:
+		var dir := Vector2.from_angle(k * TAU / 8.0)
+		var s := GolfFuTestKit.round_on(HOLE, ["elephant", "tiger"])
+		var f: Fighter = s.fighters[2]
+		var at := centre + dir * (r - 2.0)
+		f.pos = Vector3(at.x, (s.hazard as GolfFu).ground_height(Vector3(at.x, 0, at.y)), at.y)
+		f.vel = Vector3.ZERO
+		for i in 5:
+			s.step({})
+		f.balance = 0.0
+		f.apply_hit(dir, 0.3, Rules.GOLF_FU_KNOCK_MULT)
+		var out_at := -1.0
+		for i in ceili(6.0 / Rules.DT):
+			s.step({})
+			if s.ringout_times.has(2):
+				out_at = i * Rules.DT
+				break
+		if out_at < 0.0 or out_at > 2.0:
+			ok = false
+			worst = "Smashed toward %s: rung out at %.2f s" % [dir, out_at]
+	t.check(ok, "Smashed inside the courtyard, any way, it rings out within 2 s (%s)" % worst)
+	t.done()
+
+
 func _putt(at_time: float) -> bool:
 	var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
 	var course := s.hazard as GolfFu
@@ -113,7 +145,9 @@ func test_bots_wait_for_a_door() -> void:
 	t.done()
 
 
-func test_a_smash_into_the_ring_stops_there_and_lands() -> void:
+## Smashed hard at the shut ring from inside, the fighter does not stay in:
+## it flies over the wall and is rung out (a Smash always kills).
+func test_a_smash_into_the_shut_ring_rings_out() -> void:
 	var s := GolfFuTestKit.round_on(HOLE, ["elephant", "tiger"])
 	var ring := _ring()
 	var centre: Vector2 = ring["centre"]
@@ -126,12 +160,10 @@ func test_a_smash_into_the_ring_stops_there_and_lands() -> void:
 	f.balance = 0.0
 	f.apply_hit(way, 1.0, 3.0 * Rules.GOLF_FU_KNOCK_MULT, 1.0, 1.0)
 	var outs := 0
-	for i in roundi(8.0 / Rules.DT):
+	for i in roundi(3.0 / Rules.DT):
 		s.step({})
 		for ev: Dictionary in s.events:
 			if String(ev["t"]) == "ringout":
 				outs += 1
-	var d := Vector2(f.pos.x, f.pos.z).distance_to(centre)
-	t.check(outs == 0 and f.is_in() and f.state == Fighter.State.NORMAL and absf(f.pos.y) < 0.01 and d < float(ring["radius"]),
-		"a Smash into the shut ring stops there: it lands inside, on its feet (state %d, y %.1f, %.1f m out)" % [f.state, f.pos.y, d])
+	t.check(outs == 1, "a Smash into the shut ring flies over it and rings out (%d Ring-outs)" % outs)
 	t.done()

@@ -181,13 +181,6 @@ func hold(_course: GolfFu, at: Vector2, _y: float, _radius: float) -> Vector2:
 	return at
 
 
-## Whether one of this family's tall walls (those hold() keeps) stopped a
-## Smash landing here (Hazard.keeps_smashed: the fighter stays in at zero
-## Balance), as GolfFuWalls.near does for edge walls.
-func keeps_smashed(_course: GolfFu, _pos: Vector3, _radius: float) -> bool:
-	return false
-
-
 # --- Hidden balls ---------------------------------------------------------------
 
 ## Whether fighter id's ball is out of play for a moment (riding inside a
@@ -237,8 +230,10 @@ func bot_goal(_course: GolfFu, _id: int, _at: Vector2, to: Vector2) -> Vector2:
 ## `charge` (0..1; 0 a tap). Return {} for no say, or any of: "wait": true
 ## (hold it for now: a door not lined up, a gate shut, a ball to carry),
 ## "aim": Vector2 (play it this way instead), "charge": float (this hard
-## instead: a lacquer putt, a kicker's pace). A wait from any family holds;
-## else the first family's aim and charge are taken.
+## instead: a lacquer putt, a kicker's pace), "timed": true (you timed it:
+## the ball leaves Rules.golf_fu_bot_lead(charge) s from now, whatever the
+## animal). A wait from any family holds; else the first family's aim and
+## charge are taken.
 func bot_shot(_course: GolfFu, _id: int, _ball: Vector2, _aim: Vector2, _charge: float) -> Dictionary:
 	return {}
 

@@ -275,8 +275,7 @@ func test_knocked_off_the_bridge_it_comes_back_at_its_entry_end() -> void:
 		while Vector2(f.pos.x, f.pos.z).distance_to(mid) > 0.6 and i_on < 200:
 			s.step({2: _walk(dir)})
 			i_on += 1
-		# Knocked off, not Smashed (a Smash flying on into a Hedge stays in),
-		# and not so far it lands on the Leg beyond.
+		# Knocked off, not Smashed, and not so far it lands on the Leg beyond.
 		f.apply_hit(dir.orthogonal(), 1.0, 1.0)
 		var fell := false
 		for i in ceili(8.0 / Rules.DT):
@@ -311,9 +310,8 @@ func _hedge_spot(across_from_edge: float) -> Array:
 	return [GolfFu.path_point(spec, s_mid, side * (w + across_from_edge)), out, s_mid]
 
 
-## Knocked as hard as a Golf-Fu strike goes, with lift or without, and
-## Smashed at zero Balance: a Smash stopped by a wall stays in (open
-## question 2 in docs/golf-fu-course.md, Hazard.keeps_smashed).
+## Knocked as hard as a Golf-Fu strike goes, with lift or without: a Hedge
+## holds the fighter.
 func test_a_hedge_holds_a_fighter_however_hard_it_is_knocked() -> void:
 	var spec := _spec()
 	var ok := true
@@ -321,19 +319,14 @@ func test_a_hedge_holds_a_fighter_however_hard_it_is_knocked() -> void:
 	var cases := 0
 	for victim: String in ["mouse", "tiger", "elephant"]:
 		for charge: float in [0.5, 1.0]:
-			for lift: float in [1.0, 3.0, -1.0]:
+			for lift: float in [1.0, 3.0]:
 				var s := _round(HOLE, ["elephant", victim])
 				var f: Fighter = s.fighters[2]
 				var spot: Array = _hedge_spot(-1.5)
 				_put(f, spot[0])
 				for i in 10:
 					s.step({})
-				if lift < 0.0:
-					f.balance = 0.0  # a Smash
-				f.apply_hit(spot[1], charge, 3.0 * Rules.GOLF_FU_KNOCK_MULT, 1.0, absf(lift))
-				if lift < 0.0 and not f.smash_out:
-					ok = false
-					worst = "%s: no Smash at zero Balance" % victim
+				f.apply_hit(spot[1], charge, 3.0 * Rules.GOLF_FU_KNOCK_MULT, 1.0, lift)
 				cases += 1
 				for i in ceili(3.0 / Rules.DT):
 					s.step({})
@@ -341,10 +334,50 @@ func test_a_hedge_holds_a_fighter_however_hard_it_is_knocked() -> void:
 					if room < f.stat("radius") - 0.01 or s.ringout_times.has(2):
 						ok = false
 						worst = "%s charge %.1f lift %.0f: %.2f m inside the edge" % [victim, charge, lift, room]
-				if lift < 0.0 and (f.smash_out or not f.is_in()):
+	t.check(ok and cases >= 12, "knocked straight at it, with lift, it never goes over (%d knocks; %s)" % [cases, worst])
+	t.done()
+
+
+## A Smash always kills, walls or not: Smashed straight at the Hedge or
+## slanting along it, however weakly, the fighter flies over it and is rung
+## out within a couple of seconds, then comes back on the Leg it was Smashed
+## on (Hazard.smash_flies_through).
+func test_a_smash_into_a_hedge_always_rings_out() -> void:
+	var spec := _spec()
+	var course := Hazard.make(HOLE) as GolfFu
+	var ok := true
+	var worst := ""
+	var cases := 0
+	for victim: String in ["mouse", "tiger", "elephant"]:
+		for charge: float in [0.0, 1.0]:
+			for turn: float in [0.0, 0.6, -0.6]:
+				var s := _round(HOLE, ["elephant", victim])
+				var f: Fighter = s.fighters[2]
+				var spot: Array = _hedge_spot(-1.5)
+				_put(f, spot[0])
+				for i in 10:
+					s.step({})
+				f.balance = 0.0
+				f.apply_hit((spot[1] as Vector2).rotated(turn), charge, Rules.GOLF_FU_KNOCK_MULT)
+				cases += 1
+				if not f.smash_out:
 					ok = false
-					worst = "%s charge %.1f: Smashed into it, still flung off" % [victim, charge]
-	t.check(ok and cases >= 18, "knocked or Smashed straight at it, with lift, it never goes over (%d knocks; %s)" % [cases, worst])
+					worst = "%s: no Smash at zero Balance" % victim
+				var out_at := -1.0
+				var back := Vector2.INF
+				for i in ceili(8.0 / Rules.DT):
+					s.step({})
+					if out_at < 0.0 and s.ringout_times.has(2):
+						out_at = i * Rules.DT
+					var g: Fighter = s.fighters[2]
+					if out_at >= 0.0 and back == Vector2.INF and g.is_in():
+						back = Vector2(g.pos.x, g.pos.z)
+				var gap := absf(course.progress_at(back) - float(spot[2])) if back != Vector2.INF else INF
+				if out_at < 0.0 or out_at > 2.0 or gap > 15.0:
+					ok = false
+					worst = "%s charge %.1f turn %.1f: rung out at %.2f s, back %.1f m along from the Smash" % [
+						victim, charge, turn, out_at, gap]
+	t.check(ok and cases >= 18, "Smashed into a Hedge, it always rings out and comes back on its Leg (%d Smashes; %s)" % [cases, worst])
 	t.done()
 
 

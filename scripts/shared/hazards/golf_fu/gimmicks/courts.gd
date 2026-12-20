@@ -121,17 +121,6 @@ func hold(course: GolfFu, at: Vector2, _y: float, radius: float) -> Vector2:
 	return at
 
 
-## A Smash landing against the ring (where it holds) stays in.
-func keeps_smashed(course: GolfFu, pos: Vector3, radius: float) -> bool:
-	for ring: Dictionary in course.layout().get("court_rings", []):
-		var off := Vector2(pos.x, pos.z) - (ring["centre"] as Vector2)
-		var r := float(ring["radius"])
-		if absf(off.length() - r) < radius + Rules.GOLF_FU_SMASH_WALL_ROOM \
-				and not open_at(ring, off.angle(), course.clock):
-			return true
-	return false
-
-
 ## A ball at the wall where no door lines up with a gate bounces off it.
 func after_roll(course: GolfFu, sim: RoundSim, _id: int, shot: GongBall) -> void:
 	var at := Vector2(shot.pos.x, shot.pos.z)
@@ -206,13 +195,41 @@ func bot_goal(course: GolfFu, _id: int, at: Vector2, to: Vector2) -> Vector2:
 
 
 ## Bots putt through a gate from within GOLF_FU_COURT_BOT_NEAR m only when a
-## door will be lined up with it as the ball gets there (+-GOLF_FU_COURT_BOT_SLACK s) (at GOLF_FU_COURT_BOT_PACE m/s, after GOLF_FU_COURT_BOT_DELAY
-## s of charging).
-func bot_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2, _charge: float) -> Dictionary:
-	return {"wait": true} if _hold(course, ball, aim) else {}
+## door will be lined up with it as the ball gets there (+-GOLF_FU_COURT_BOT_SLACK s):
+## the ball leaves Rules.golf_fu_bot_lead(charge) s after this says go (a
+## "timed" shot, which the bot keeps to) and rolls there from the Swing's
+## launch speed (a tap's at GOLF_FU_COURT_BOT_PACE m/s).
+func bot_shot(course: GolfFu, _id: int, ball: Vector2, aim: Vector2, charge: float) -> Dictionary:
+	var timed := _timed(course, ball, aim)
+	if not timed:
+		return {}
+	return {"wait": true} if _hold(course, ball, aim, charge) else {"timed": true}
 
 
-func _hold(course: GolfFu, ball: Vector2, aim: Vector2) -> bool:
+## Whether a putt from `ball` along `aim` is one bot_shot times: through a
+## gate, from near enough.
+func _timed(course: GolfFu, ball: Vector2, aim: Vector2) -> bool:
+	for ring: Dictionary in course.layout().get("court_rings", []):
+		var cross := _crossing(ring, ball, ball + aim.normalized() * Rules.GOLF_FU_COURT_BOT_LOOK)
+		if cross == Vector2.INF:
+			continue
+		return gate_at(ring, (cross - (ring["centre"] as Vector2)).angle()) >= 0 \
+			and ball.distance_to(cross) <= Rules.GOLF_FU_COURT_BOT_NEAR
+	return false
+
+
+## Seconds from a bot being told go for a putt of this charge to the ball
+## rolling `dist` m (GolfFuCourts.bot_shot's reckoning).
+static func _putt_time(charge: float, dist: float) -> float:
+	var lead := Rules.golf_fu_bot_lead(charge)
+	var v := lerpf(Rules.PROP_KICK_MIN, Rules.PROP_KICK_SPIN, charge)
+	var left := v * v - 2.0 * Rules.GONG_BALL_FRICTION * dist
+	if charge <= 0.0 or left <= 0.0:
+		return lead + dist / Rules.GOLF_FU_COURT_BOT_PACE
+	return lead + (v - sqrt(left)) / Rules.GONG_BALL_FRICTION
+
+
+func _hold(course: GolfFu, ball: Vector2, aim: Vector2, charge: float) -> bool:
 	for ring: Dictionary in course.layout().get("court_rings", []):
 		var cross := _crossing(ring, ball, ball + aim.normalized() * Rules.GOLF_FU_COURT_BOT_LOOK)
 		if cross == Vector2.INF:
@@ -223,7 +240,7 @@ func _hold(course: GolfFu, ball: Vector2, aim: Vector2) -> bool:
 			return false  # into the wall whatever: no use waiting
 		if ball.distance_to(cross) > Rules.GOLF_FU_COURT_BOT_NEAR:
 			return false  # too far to time: it rolls up to the gate first
-		var when := course.clock + Rules.GOLF_FU_COURT_BOT_DELAY + ball.distance_to(cross) / Rules.GOLF_FU_COURT_BOT_PACE
+		var when := course.clock + _putt_time(charge, ball.distance_to(cross))
 		for k: float in [-1.0, 0.0, 1.0]:
 			if not open_at(ring, phi, when + k * Rules.GOLF_FU_COURT_BOT_SLACK):
 				return true

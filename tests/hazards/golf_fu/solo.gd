@@ -1,8 +1,24 @@
 class_name GolfFuSolo
 extends RefCounted
 ## One bot alone on a Golf-Fu hole, as test_golf_fu_bots plays it (inputs
-## through pack()/unpack(), as on the network), for the moving-floor
-## families' bot tests.
+## through pack()/unpack() and Rules.NET_INPUT_DELAY ticks late, as in a
+## Room), for the moving-floor families' bot tests.
+
+
+## A bot's inputs on their way to its fighter: each reaches it `delay` ticks
+## after the bot decided it (a Room's input delay), packed and unpacked as on
+## the network.
+class Late:
+	var _queue: Array[int] = []
+
+	func _init(delay: int) -> void:
+		for i in delay:
+			_queue.append(InputFrame.new().pack())
+
+	## This tick's decision in; the one that reaches the fighter now out.
+	func feed(frame: InputFrame) -> InputFrame:
+		_queue.append(frame.pack())
+		return InputFrame.unpack(_queue.pop_front())
 
 
 ## The seconds a lone `animal` bot takes to hole out on `hole` (INF if it
@@ -16,9 +32,9 @@ static func solo(hole: String, animal: String, budget: float, seed_value := 1, p
 	if prepare.is_valid():
 		prepare.call(s)
 	var brain := BotBrain.new(seed_value)
+	var late := Late.new(Rules.NET_INPUT_DELAY)
 	for i in ceili(budget / Rules.DT):
-		var frame := brain.think_in_sim(s, 1)
-		s.step({1: InputFrame.unpack(frame.pack())})
+		s.step({1: late.feed(brain.think_in_sim(s, 1))})
 		if s.phase != RoundSim.Phase.FIGHT:
 			break
 	return s.fight_time if course.holed else INF
