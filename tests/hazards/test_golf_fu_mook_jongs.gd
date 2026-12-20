@@ -212,17 +212,19 @@ func test_the_gauntlets_arms_never_cross() -> void:
 ## On the real hole, Bamboo Bend, whose lane is lacquered from the pace mark
 ## through the gauntlet (GolfFuLacquer): a ball let go from the mark beside
 ## the posts on the cue (the mark lights up GOLF_FU_GAUNTLET_RELEASE s before
-## the DONG) at every animal's softest Swing (the least charge a bot or player
-## can let go at: past a Combo tap, clear of the projectile window) gets
-## through with at least 0.3 s to spare either side; far off the cue it is
-## batted.
+## the DONG) at 8-11.2 m/s gets through with at least 0.3 s to spare either
+## side. That band holds every animal's bots' softest Swing (GolfFuStrike.
+## legal_charge: past a Combo tap, clear of the projectile window). Far off
+## the cue it is batted.
 func test_a_ball_let_go_on_the_cue_gets_through() -> void:
 	var hole := "new_bamboo_bend"
 	var list := GolfFuMookJongs.dummies(GolfFu.course(hole))
 	t.check(int(list[1]["group"]) == 0 and int(list[3]["k"]) == 2, "Bamboo Bend's gauntlet is its dummies 1-3")
 	var last := float(list[3]["s"])
 	var cue := Rules.GOLF_FU_GAUNTLET_CYCLE * 3.0 - 1.0 - Rules.GOLF_FU_GAUNTLET_RELEASE
-	var speeds: Array[float] = []
+	# The band in steps, and each animal's bots' softest Swing exactly (the
+	# mouse's, 11.24 m/s, is the band's tightest edge: 0.3 s early just holds).
+	var speeds: Array[float] = [8.0, 8.4, 8.8, 9.2, 9.6, 10.0, 10.4, 10.8, 11.2]
 	for animal: String in Rules.ANIMALS.keys():
 		var v := snappedf(GolfFuStrike.shot_speed(animal, GolfFuStrike.legal_charge(animal, 0.0)), 0.01)
 		if not speeds.has(v):
@@ -234,7 +236,7 @@ func test_a_ball_let_go_on_the_cue_gets_through() -> void:
 			var run := _from_mark(hole, cue + off, speed)
 			if int(run[0]) > 0 or float(run[1]) < last + 2.3:
 				missed.append("%.2f m/s %+.2f s" % [speed, off])
-	t.check(missed.is_empty(), "from the mark at every animal's softest Swing (%s m/s), up to 0.3 s early or late, every ball gets through (missed: %s)" % [str(speeds), str(missed)])
+	t.check(missed.is_empty(), "from the mark at %s m/s, up to 0.3 s early or late, every ball gets through (missed: %s)" % [str(speeds), str(missed)])
 	var late := _from_mark(hole, cue + 1.2, 8.1)
 	t.check(int(late[0]) > 0, "let go 1.2 s late it is batted (%d bats)" % late[0])
 	t.done()

@@ -441,10 +441,11 @@ const GOLF_FU_GAUNTLET_OPEN := 2.0
 const GOLF_FU_GAUNTLET_LAG := 0.7
 ## A ball's cue at a gauntlet: let go this long (s) before the DONG, from the
 ## pace mark GOLF_FU_GAUNTLET_MARK m before the first dummy, which lights up
-## then. On Bamboo Bend (lacquer, then the 0.6 m rise to the gauntlet) each
-## animal's softest Swing (8-11.2 m/s: the least charge past a Combo tap and
-## clear of the projectile window) let go on it gets through with at least
-## 0.3 s to spare either side (the arms are up GOLF_FU_GAUNTLET_OPEN s).
+## then. On Bamboo Bend (lacquer, then the 0.6 m rise to the gauntlet) a ball
+## at 8-11.2 m/s let go on it gets through with at least 0.3 s to spare
+## either side (the arms are up GOLF_FU_GAUNTLET_OPEN s). That holds each
+## animal's bots' softest Swing; a player's softer Swing (about 7.5 m/s for
+## most) gets through only if let go a little early.
 ## Walkers go in on the DONG.
 const GOLF_FU_GAUNTLET_RELEASE := 0.1
 const GOLF_FU_GAUNTLET_MARK := 11.0
