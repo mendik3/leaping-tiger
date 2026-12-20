@@ -777,49 +777,59 @@ const GOLF_FU_STAIRS_CHUTE_LANE := 0.25  ## m either side of the true line a bal
 const GOLF_FU_STAIRS_CHUTE_SCRUB := 30.0  ## m/s^2 of uphill speed the lips scrub off a ball off the line
 const GOLF_FU_STAIRS_CHUTE_MOUTH := 1.4  ## m into the chute's foot a fighter is held back from
 const GOLF_FU_STAIRS_CHUTE_SLIDE := 12.0  ## m/s a fighter on the chute slides down it
-## The tide (gimmicks/tide.gd): every GOLF_FU_TIDE_CYCLE s the shallows lie
-## drained GOLF_FU_TIDE_DRAINED s, flood over GOLF_FU_TIDE_TURN s, stay
-## flooded GOLF_FU_TIDE_FLOODED s and drain over GOLF_FU_TIDE_TURN s; they
-## count as flooded from half way up to half way down. Flooded, a ball's
-## speed eases toward GOLF_FU_TIDE_FLOW m/s downstream at GOLF_FU_TIDE_GRIP a
-## second, and fighters wade at GOLF_FU_WADE with no sprint; drained, balls
-## drag as in sand.
-const GOLF_FU_TIDE_CYCLE := 20.0
-const GOLF_FU_TIDE_DRAINED := 8.0
-const GOLF_FU_TIDE_TURN := 2.0
-const GOLF_FU_TIDE_FLOODED := 8.0
-const GOLF_FU_TIDE_FLOW := 2.0
+## The river (gimmicks/tide.gd, River Festival): always full, its current
+## running BACK toward the upstream bank. A ball in it eases toward
+## GOLF_FU_TIDE_FLOW m/s back at GOLF_FU_TIDE_GRIP a second (no felt drag);
+## a fighter in it wades at GOLF_FU_WADE with no sprint and is pulled back
+## at GOLF_FU_TIDE_PULL m/s (in a Dodge's roll too), faster than anyone
+## wades or Dodges: the boats are the only way across.
+const GOLF_FU_TIDE_FLOW := 4.0
 const GOLF_FU_TIDE_GRIP := 2.0
+const GOLF_FU_TIDE_PULL := 9.0
 const GOLF_FU_WADE := 0.6
-## Dragon boats: decks GOLF_FU_BOAT_LENGTH x GOLF_FU_BOAT_BEAM m gliding
-## downstream at GOLF_FU_BOAT_SPEED m/s, GOLF_FU_BOAT_GAP s apart. A ball
-## slower than GOLF_FU_BOAT_TAKE m/s (against the deck) on it rides; a faster
-## one bounces off the hull keeping GOLF_FU_BOAT_BOUNCE of its speed. At the
-## dock the load is tipped ashore at GOLF_FU_BOAT_TIP m/s.
+## Dragon boats: decks GOLF_FU_BOAT_LENGTH x GOLF_FU_BOAT_BEAM m. Each waits
+## docked at the upstream bank GOLF_FU_BOAT_WAIT s, sounding its horn
+## GOLF_FU_BOAT_HORN s before it leaves, glides down at GOLF_FU_BOAT_SPEED
+## m/s, waits GOLF_FU_BOAT_HOLD s at the far dock tipping its load ashore
+## (balls at GOLF_FU_BOAT_TIP m/s, landing GOLF_FU_BOAT_SHORE m past the
+## water; fighters on the last boat's length of the river, its landing, are
+## pushed ashore at GOLF_FU_BOAT_TIP_PUSH m/s), and spends
+## GOLF_FU_BOAT_UNDER s out of sight under the dock. A ball coming onto a
+## docked deck slower than GOLF_FU_BOAT_TAKE m/s rides; a faster one (or
+## any meeting a sailing boat) bounces off the hull keeping
+## GOLF_FU_BOAT_BOUNCE of its speed against it.
 const GOLF_FU_BOAT_LENGTH := 4.8
 const GOLF_FU_BOAT_BEAM := 1.6
 const GOLF_FU_BOAT_SPEED := 4.0
-const GOLF_FU_BOAT_GAP := 10.0
-const GOLF_FU_BOAT_TAKE := 3.0
+const GOLF_FU_BOAT_WAIT := 5.0
+const GOLF_FU_BOAT_OVERLAP := 0.6  ## m a docked boat's stern lies up on the bank (no water to cross boarding)
+const GOLF_FU_BOAT_HORN := 1.5
+const GOLF_FU_BOAT_HOLD := 1.5
+const GOLF_FU_BOAT_UNDER := 1.0
+const GOLF_FU_BOAT_TAKE := 11.0  ## (faster than any animal's softest Swing)
 const GOLF_FU_BOAT_BOUNCE := 0.5
 const GOLF_FU_BOAT_TIP := 2.0
-const GOLF_FU_BOAT_STERN := 1.2  ## m of deck at the stern a ball can board over
-const GOLF_FU_BOAT_SHORE := 0.3  ## m past the dock's edge a tipped ball lands
-const GOLF_FU_BOAT_UNDER := 1.0  ## s at least a boat spends out of sight under the dock
+const GOLF_FU_BOAT_TIP_PUSH := 4.0
+const GOLF_FU_BOAT_SHORE := 0.3
 ## Floating lanterns: soft Bumpers for balls (GOLF_FU_LANTERN_BOUNCE of the
 ## speed into them comes back), GOLF_FU_LANTERN_RADIUS m round, drifting
-## with the flood; only while it is flooded.
+## back with the current.
 const GOLF_FU_LANTERN_RADIUS := 0.45
 const GOLF_FU_LANTERN_BOUNCE := 0.3
-## Bots in the flood board a boat whose deck is within GOLF_FU_TIDE_BOT_BOARD m
-## and stay aboard while the ride takes them at least GOLF_FU_TIDE_BOT_RIDE m
-## on toward where they are going; they never putt into a boat on the water
-## (none within GOLF_FU_TIDE_BOT_CLEAR m of the first GOLF_FU_TIDE_BOT_LOOK m
-## of the line).
-const GOLF_FU_TIDE_BOT_BOARD := 3.0
-const GOLF_FU_TIDE_BOT_RIDE := 6.0
-const GOLF_FU_TIDE_BOT_CLEAR := 0.8
-const GOLF_FU_TIDE_BOT_LOOK := 12.0
+## Bots: going across the river they board a docked boat that leaves in no
+## less than GOLF_FU_TIDE_BOT_SLACK s, lining up on the bank behind its stern
+## (within GOLF_FU_TIDE_BOT_LINE m of its line) first; with none docked they
+## wait GOLF_FU_TIDE_BOT_BANK m up the bank. Their ball within
+## GOLF_FU_TIDE_BOT_PUTT m of the water is putted onto a docked deck that
+## leaves in no less than GOLF_FU_TIDE_BOT_PUTT_SLACK s, to arrive at about
+## GOLF_FU_TIDE_BOT_ARRIVE m/s.
+const GOLF_FU_TIDE_BOT_SLACK := 0.3
+const GOLF_FU_TIDE_BOT_PUTT_SLACK := 2.5
+const GOLF_FU_TIDE_BOT_LINE := 0.5
+const GOLF_FU_TIDE_BOT_BANK := 2.0
+const GOLF_FU_TIDE_BOT_PUTT := 12.0
+const GOLF_FU_TIDE_BOT_ARRIVE := 2.0
+const GOLF_FU_TIDE_BOT_THERE := 0.5  ## m from a deck's middle or its bank spot a bot stands still
 const GOLF_FU_BLOCK_C_END := 0  ## (marks the end of builder C's block)
 ## Optional keys for every winding hole (GolfFu.course resolves them once):
 ## - widths: the half-width at each waypoint (at a bend, its middle), eased
@@ -1008,9 +1018,13 @@ const GOLF_FU_COURSES := {
 		# up onto the dock; a step down onto the barge.
 		"rises": [Vector3(39.0, 0.6, 2.5), Vector3(49.0, -0.6, 2.5), Vector3(86.5, -0.4, 2.0), Vector3(90.5, -0.4, 2.0),
 			Vector3(94.5, -0.4, 2.0), Vector3(175.0, 0.4, 2.4), Vector3(179.0, 0.4, 2.4), Vector3(199.0, -0.3, 1.6)],
-		"tide": {"from": 100.0, "to": 170.0, "across": [-6.0, 6.0], "phase": 0.0,
-			"boats": [[-2.2, 0.0], [1.8, 10.0]],
+		# The river runs back to the upstream bank: two boats side by side
+		# are the way across (and a carry zone lets a golfer carry its ball
+		# aboard; bots putt theirs).
+		"tide": {"from": 100.0, "to": 170.0, "across": [-6.0, 6.0],
+			"boats": [[-1.9, 0.0], [1.9, 0.0]],
 			"lanterns": [[3.6, 0.14], [-4.2, 0.37], [0.4, 0.47], [-1.2, 0.69], [4.0, 0.83]]},
+		"carry": [[95.0, 174.0, -6.0, 6.0, false]],
 		"cup_track": [-3.0, 3.0, 6.0],
 		"along": {"tee": Vector2(4, 0), "cup": Vector2(214, 0),
 			"bumpers": [Vector3(22, 2.8, 1.2), Vector3(62, -2.4, 1.2), Vector3(58, 1.8, 1.0), Vector3(204, -3.0, 0.9),

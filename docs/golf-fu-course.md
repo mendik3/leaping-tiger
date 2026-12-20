@@ -85,7 +85,7 @@ Times corrected throughout:
 | 3 | Jade Pavilion | 161 m | lacquer ice and sticky rice; the giant abacus; the magnet jade | shove the abacus open (or shut on a rival); keep your feet on the lacquer | 2 |
 | 4 | Thunder Drums | 144 m | taiko drums (drum B throws fighters); gong walls; a dais kicker | ride drum B's beat across the gap, or walk the gong hairpin | 3 |
 | 5 | Bell Temple | 184 m | the carry stair; the turning courtyard; the temple bell | carry your ball up the stair or chance the chute; time the courtyard's doors | 3 |
-| 6 | River Festival | 219 m | the tide and dragon boats; the moving cup | wade the flood, wait for the ebb, or ride a boat | 4 |
+| 6 | River Festival | 219 m | the backward river and dragon boats; the moving cup | ride a boat across (the river sweeps swimmers and balls back) | 4 |
 | 7 | Dragon Spine | 244 m | the dragon mouth (ball); the crumbling dragon's back (fighter); a dragon-tongue kicker | cross the crumbling back before it falls, or walk the corner | 4 |
 | 8 | Waterfall Run | 275 m | the pachinko board; bamboo water wheels; streams | the wet lane under the wheels or the dry lane; down the peg board | 4 |
 | 9 | Cloud Stair | 291 m | the windy Plank; the see-saw bridge; cloud steps | the bridges (wind, tilt, no rails) or the long climb | 5 |
@@ -214,7 +214,7 @@ From the bench: everyone walks 5.5 m/s and sprints 7.4 m/s, a full Swing rolls a
 | Jade Pavilion | shove a lane open in the abacus | - (forced) | rivals shove it shut; lacquer skids | the hole's brawl |
 | Thunder Drums | drum B's fighter throw | 25 m, ~4.5 s | wait up to 5 s on the skin for the drummer's beat; any hit knocks you off; a strike in the air is a Ring-out into the gap | even in a crowd, good alone |
 | Bell Temple | carry the ball up the stair, or putt the chute | - | a hit while carrying drops the ball down the stair | the hole's carry fight |
-| River Festival | ride a dragon boat when flooded | ~2-3 s against wading | the boat's pace is set (4 m/s); rivals knock you overboard into the shallows | worth it only in a flood |
+| River Festival | ride a dragon boat (the only way over) | - | the boats wait 5 s and leave on the horn; rivals on both boats Swing, Parry and shoot across the gap; knocked overboard, the river sweeps you back to the bank | the hole's brawl |
 | Dragon Spine | the crumbling dragon's back | 19 m, ~3.5 s | stop on it (struck, Parrying, fighting) and you fall; it stays broken behind you for 8 s, so a follower can't use it | strong for the first across, shut for the next |
 | Waterfall Run | the dry lane beside each wheel | - | the wet lane is quicker for the ball but the paddles strike fighters | small, constant choice |
 | Cloud Stair | the windy Plank, the see-saw bridge | 25 m each, ~4.5 s | gusts push fighters off the Plank; the see-saw tips under rivals; no rails | about even with a rival near; good alone (a few seconds) |
@@ -391,23 +391,23 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
 ### 6. River Festival: 219 m
 - **Mood:** lantern-festival night on the river. Dragon boats with drummers, paper lanterns floating, fireworks over a market quay, reflections everywhere.
 - **Shape:** a market quay Leg, a bend down to **the river Leg** (12 m wide), a dock, a bend, and a short Leg to a **barge green**.
-- **Gimmicks:**
-  - **The tide** (s 100-170), in a `GOLF_FU_TIDE_CYCLE` of 20 s: drained 8 s, flooding 2 s, flooded 8 s, draining 2 s.
-    - **Flooded:** the shallows float balls slowly downstream (speed eased toward the 2 m/s flow), and fighters wade at `GOLF_FU_WADE` 0.6x with no sprint.
-    - **Drained:** a muddy riverbed (sand rules for balls, normal walking).
-    - The shallows are floor, so wading fighters are never rung out.
-  - **Dragon boats:**
-    - Two low festival boats glide down the always-deep middle channel at `GOLF_FU_BOAT_SPEED` 4 m/s in a loop.
-    - They reach the dock (s 172), tip their load ashore, and go out of sight under the dock to reappear upstream.
-    - A ball that rolls slowly (3 m/s or less) onto a boat's low open stern, or comes to rest on its deck, rides it. **Fighters may step aboard too** and ride. (Open question 3.)
-  - **Floating lanterns:** five lanterns drift in the flood as soft Bumpers for balls. They are scenery for fighters.
+- **Gimmicks (changed after the user's playtest):**
+  - **The backward river** (s 100-170): always full, its current running BACK to the upstream bank.
+    - A ball in it eases toward `GOLF_FU_TIDE_FLOW` 4 m/s back, so even a full drive comes back and rests on the bank, playable.
+    - A fighter in it wades at `GOLF_FU_WADE` 0.6x with no sprint and is pulled back at `GOLF_FU_TIDE_PULL` 9 m/s, in a Dodge's roll, a Flash Cut and a Swing too: nobody can wade or Dodge across. The water is floor: nobody is rung out in it, everyone ends up back on the bank.
+    - The last boat's length before the dock is the landing (a slipway): there the water pushes fighters ashore at 4 m/s instead.
+  - **Dragon boats:** two side by side, 3.8 m apart (their decks 2.2 m apart: Swings, Parries and projectiles reach across).
+    - They wait docked at the upstream bank `GOLF_FU_BOAT_WAIT` 5 s, their sterns 0.6 m up on the bank so you step aboard dry. 1.5 s before they leave, a gong sounds (the horn), the pennants flash red and "ALL ABOARD!" shows.
+    - They glide down at 4 m/s (about 16 s), wait 1.5 s at the far dock tipping their load ashore, go under the dock 1 s and dock upstream again: a 23.8 s trip.
+    - A fighter on a deck rides it (the deck is rigid: round the bend its inner side is slower). Knocked off, the river sweeps it back to the bank: the fight for a place aboard, then the fight on the water for who stays.
+    - **Balls cross on a boat:** a ball that rolls onto a docked deck slower than `GOLF_FU_BOAT_TAKE` 11 m/s (any animal's softest Swing) rides it to the far dock and is tipped ashore; a harder one, or any ball meeting a sailing boat, bounces off the hull into the river. Or carry it aboard: a carry zone covers the bank, the river and the dock (s 95-174), so you can pick your ball up on the bank and walk it aboard; knocked overboard, it drops into the river and comes back.
+  - **Floating lanterns:** five lanterns drift back with the current as soft Bumpers for balls. They are scenery for fighters.
   - **The moving cup:** on the moored barge the cup slides across a 6 m groove, `GOLF_FU_CUP_SWING` 6 s each way and back (a smooth sine), so you lead your putt. Two stone lions narrow the approach.
 - **Climbs and narrows (added after the holes-3 review):** the quay stands 1.2 m up and crosses a 6 m canal bridge with a 0.6 m hump (s 38-50); three 0.4 m steps lead down to the river (s 86-95), two up onto the dock (s 175-179), and one 0.3 m down onto the barge. The kickoff stays 13 m wide.
-- **Fighter's choice:** arrive drained and walk; arrive flooded and wade at 3.3 m/s, ride a boat at 4 m/s, or wait for the ebb. Knocking rivals off boats is the hole's brawl.
+- **Fighter's choice:** none about how: the boats are the only way over. Get your ball aboard (putt it on, or carry it), get yourself aboard before the horn, and stay aboard.
 - **Way out of the scrum:** the wide quay round the market stalls.
 - **Bots:**
-  - Walk when drained; board a boat if one is within 3 m when flooded; else wade.
-  - Never aim the ball at a boat at first.
+  - Play their ball onto a docked boat from the bank (a tap or a soft Swing), line up behind its stern and board, and stay at the deck's middle to the far dock; with no boat docked they wait on the bank.
   - Lead the moving cup by its known position at the ball's arrival.
 
 ### 7. Dragon Spine: 244 m
@@ -656,27 +656,17 @@ A paper lantern hangs low from a wire strung between two red poles beyond the ra
 - **Engine:** medium (the floor test reads tile state).
 - **Layout data:** a bridge with `tiles: 2.0` (tile length).
 
-### The tide, dragon boats and floating lanterns (River Festival)
-**Engine: hard. Simplest version:**
-- The **heightfield never changes**. The tide switches a zone's **surface** on the clock (mud, then shallows), and the water plane rising is visual only.
-- **Boats** are moving rectangles whose positions are a pure function of the clock (a loop).
-
-The rules:
-- **Tide shallows:**
-  - In the flooded phase, ball speed eases toward the flow (`GOLF_FU_TIDE_FLOW` 2 m/s downstream, `GOLF_FU_TIDE_GRIP` 2 per s); fighters wade at `GOLF_FU_WADE` 0.6x, no sprint.
-  - Drained, the zone has sand rules for balls.
-  - Telegraph: two strokes of a river bell and water creeping in at the edges 2 s before flooding; floating lanterns rise.
-- **Boats:**
-  - Deck 4.8 × 1.6 m, `GOLF_FU_BOAT_SPEED` 4 m/s along a fixed line, `GOLF_FU_BOAT_GAP` 10 s apart.
-  - A ball on the deck moves with it. Its low stern takes a ball rolling at 3 m/s or less.
-  - A fighter on the deck is drifted with it.
-  - At the dock the boat tips its load ashore at 2 m/s, then goes out of sight to reappear upstream.
-  - Hulls are moving Bumpers for balls in the water. A fighter knocked off lands in the shallows.
-- **Floating lanterns:** they loop with the flood as soft Bumpers (restitution 0.3) for balls.
-- **State:** none beyond which ball rides which boat (derivable each tick from positions; keep a per-ball boat index for the snapshot).
-- **Readability:** a tide gauge post with painted marks; boats' drummers beat faster near the dock.
+### The backward river, dragon boats and floating lanterns (River Festival)
+Changed after the user's playtest ("make the water never drain away, and pull you and the ball BACK ... so that the boats are the only way to pass safely"). The family keeps its data key `tide`.
+- **The heightfield never changes**; boats and lanterns are pure functions of the clock.
+- **The river:** always full; its current runs back to the upstream bank. Balls ease toward `GOLF_FU_TIDE_FLOW` 4 m/s back (`GOLF_FU_TIDE_GRIP` 2 per s, no felt drag); fighters wade at `GOLF_FU_WADE` 0.6x, no sprint, pulled back at `GOLF_FU_TIDE_PULL` 9 m/s (`fighter_drift`, inside `Fighter.step`; in a Dodge's roll, a Flash Cut and a Swing, which move without drift, the family's `round_step` pulls them, as every rollback peer runs it). The last boat's length is the landing, pushing fighters ashore (`GOLF_FU_BOAT_TIP_PUSH` 4 m/s).
+- **Boats:** deck 4.8 x 1.6 m, each `[across, phase]`; River Festival's two sail side by side at -1.9 and +1.9. A trip: docked `GOLF_FU_BOAT_WAIT` 5 s (stern `GOLF_FU_BOAT_OVERLAP` 0.6 m up on the bank; horn at `GOLF_FU_BOAT_HORN` 1.5 s left), sailing at 4 m/s, `GOLF_FU_BOAT_HOLD` 1.5 s at the far dock, `GOLF_FU_BOAT_UNDER` 1 s under it. Events `golf_fu_tide_horn`, `_depart`, `_arrive`.
+  - A fighter on a deck moves with the deck's own point under it (rigid, so round a bend too).
+  - A ball rolling onto a **docked** deck slower than `GOLF_FU_BOAT_TAKE` 11 m/s rides it, and at the far dock is tipped ashore at 2 m/s; anything else bounces off the hull (`GOLF_FU_BOAT_BOUNCE`). A ball carried aboard (carry zone) rides in its fighter's arms.
+- **Floating lanterns:** they drift back with the current as soft Bumpers (restitution 0.3) for balls.
+- **State:** which ball rides which boat, and the golfers' animals (bot hooks).
+- **Readability:** the pennants on the boats flash red and "ALL ABOARD!" shows in the last 1.5 s, with a gong (the existing gate gong, pitched down; a real horn sound is still to make); a deeper gong as they leave.
 - **Bots:** see the hole.
-- **Engine:** high (moving floor contact, surface switching, snapshot of boats).
 
 ### Pachinko board
 - **The rule:** a steep straight of the path with peg Bumpers in staggered rows, and slot divider walls at its foot. Existing physics only, with no random draw.
