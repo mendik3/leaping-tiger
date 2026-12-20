@@ -9,7 +9,7 @@ const WINDING := ["serpent_switchback", "pagoda_spiral"]
 ## The redesigned course's holes (docs/golf-fu-course.md) built so far: they
 ## wind too, with their own shape checks in test_golf_fu_<hole>.gd (their
 ## Legs may run 20 m apart, as Lantern Banks' hairpin does).
-const COURSE_HOLES := ["lantern_banks", "waterfall_run", "bell_temple"]
+const COURSE_HOLES := ["lantern_banks", "bell_temple", "waterfall_run"]
 ## Winding holes that are flat by design (Lantern Banks).
 const FLAT := ["lantern_banks"]
 

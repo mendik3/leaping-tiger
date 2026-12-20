@@ -12,6 +12,10 @@ const COURSE_BUDGET := 900.0
 ## From a random rest spot the bot first walks there from the tee (they take
 ## up to about 120 s).
 const SPOT_BUDGET := 300.0
+## Holes built for skilled players' hard charged Swings, not tuned for bots
+## (the user's rule): their bots only play them, as a crash check; how long
+## they take is printed, not checked.
+const UNTIMED := ["lantern_banks", "bell_temple", "waterfall_run"]
 
 
 ## Every hole a bot may play: the course's and the test holes.
@@ -49,12 +53,10 @@ func test_every_animal_alone_holes_out_on_every_hole() -> void:
 	var slowest := 0.0
 	var where := ""
 	for hole: String in _holes():
-		# (the long course holes get their spec's gate, docs/golf-fu-course.md)
-		var budget := maxf(SOLO_BUDGET, GolfFuHoleChecks.budget(hole, 10)) if Rules.GOLF_FU_COURSES.has(hole) \
-			and GolfFu.winds(Rules.GOLF_FU_COURSES[hole]) else SOLO_BUDGET
+		var budget := SOLO_BUDGET
 		for animal: String in Rules.ANIMALS:
 			var took := _solo(hole, animal, budget)
-			t.check(took < budget, "a lone %s bot holes out on %s within %.0f s (took %.0f s)" % [animal, hole, budget, took])
+			t.check(took < budget or UNTIMED.has(hole), "a lone %s bot holes out on %s within %.0f s (took %.0f s)" % [animal, hole, budget, took])
 			if took > slowest:
 				slowest = took
 				where = "%s on %s" % [animal, hole]
@@ -97,7 +99,7 @@ func test_every_animal_holes_out_from_a_random_spot() -> void:
 		for animal: String in Rules.ANIMALS:
 			var spot := _rest_spot(probe.hazard as GolfFu, rng)
 			var took := _solo(hole, animal, SPOT_BUDGET, false, spot, rng.randi_range(1, 9999))
-			t.check(took < SPOT_BUDGET, "a lone %s bot holes out on %s from %s (took %.0f s)" % [animal, hole, spot, took])
+			t.check(took < SPOT_BUDGET or UNTIMED.has(hole), "a lone %s bot holes out on %s from %s (took %.0f s)" % [animal, hole, spot, took])
 			if took > slowest:
 				slowest = took
 				where = "%s on %s from %s" % [animal, hole, spot]

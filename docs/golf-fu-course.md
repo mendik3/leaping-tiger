@@ -305,7 +305,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
   - Take the gate if it is open and they can reach the gate line in time (a pure function of the gate tick and the distance).
   - Never strike the gong for others at first.
   - Before each putt across a lantern's wire, predict and wait (see Trap lanterns, Bots). Fall back on the clear lanes: the stream lane past gold. On the bridge there is no clear lane, so a bot that can't find a window within the gate's time walks the ball round.
-- **As built (holes-2 branch):** the tee is 16 m wide, the return Leg narrows to 7 m at s 126-134, and the cup sits 3.4 m from the green's end wall (s 175; a lone mouse bot, whose softest Swing is too hard for a short putt, holes out off the wall's rebound or from 20 m out) and the koi pond sits in the corner beside it (s 177, across -4.2).
+- **As built (holes-2 branch):** the tee is 16 m wide, the return Leg narrows to 7 m at s 126-134, and the green's koi pond fills the corner by the end wall (s 177.8, across -5.2), so no ball rests in a pocket where every shot is Dunked.
 
 ### 3. Jade Pavilion: 161 m (short hole)
 - **Mood:** a moonlit winter palace. Red-lacquer halls with jade roofs under snow, braziers glowing, frost on the balustrades, lantern light on polished floors.
