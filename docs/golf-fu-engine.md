@@ -78,7 +78,7 @@ these and nothing else (no family names in `bot_brain.gd`):
 
 - `bot_keep_off(course, id, at, rivals) -> Array`: floor piece indices not to walk onto now (a see-saw with a rival on it, tiles not whole, the Plank before a gust). `rivals` are the other fighters' (x, z). Never the piece the bot stands on. Every family's answers count.
 - `bot_goal(course, id, at, to) -> Vector2`: somewhere to walk instead of `to` (a gate to wait at, the ball to carry, a drum to step on). The first family with a say wins.
-- `bot_shot(course, id, ball, aim, charge) -> Dictionary`: the bot is about to play its ball along `aim`, letting go at `charge` (0..1, 0 a tap). `{}` for no say; `{"wait": true}` holds it (the bot walks and waits as usual, and it counts as no stall); `{"aim": Vector2}` and/or `{"charge": float}` play it differently. A wait from any family holds; else the first aim and charge given are used.
+- `bot_shot(course, id, ball, aim, charge) -> Dictionary`: the bot is about to play its ball along `aim`, letting go at `charge` (0..1, 0 a tap). `{}` for no say; `{"wait": true}` holds it (the bot walks and waits as usual, and it counts as no stall); `{"aim": Vector2}` and/or `{"charge": float}` play it differently. A wait from any family holds; else the first aim and charge given are used, unless a later family's say has `"timed": true` (a striker's pace through its arms, which must win over a floor's softened putt). Families are asked in key order, each with the aim and charge decided so far, so a striker times the shot really played.
 
 Two more say what those three cannot (builder B's strikers):
 

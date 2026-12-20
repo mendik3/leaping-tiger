@@ -29,7 +29,7 @@ func test_the_lacquer_starts_at_the_pace_mark() -> void:
 		and GolfFuLacquer.on(course, GolfFu.path_point(spec, 79.0, 1.5))
 		and GolfFuLacquer.on(course, GolfFu.path_point(spec, 100.0, 2.0))
 		and not GolfFuLacquer.on(course, GolfFu.path_point(spec, 103.0, 0.0)),
-		"lacquer from s 78 to the gauntlet's end, not before or after")
+		"lacquer from s 78 (2 m past the pace mark at s 76) to the gauntlet's end, not before or after")
 	t.done()
 
 
@@ -78,25 +78,68 @@ func test_the_gauntlet_is_a_timed_blockade() -> void:
 
 
 ## On the hole itself (its real lacquer and rise): a ball let go from the
-## pace mark beside the posts on the cue, at every animal's softest Swing,
-## runs the wave through; let go well late, an arm bats it.
-func test_a_soft_ball_on_the_cue_runs_the_gauntlet() -> void:
+## pace mark beside the posts on the cue, as hard as any animal's full or
+## three-quarter Swing (11.4-14.7 m/s), runs the wave through with 0.3 s to
+## spare either side; the softest Swings get through on the cue only from
+## 10.7 m/s (the light animals'); let go well early or late, an arm bats it.
+func test_a_full_swing_on_the_cue_runs_the_gauntlet() -> void:
 	var cue := Rules.GOLF_FU_GAUNTLET_CYCLE * 3.0 - 1.0 - Rules.GOLF_FU_GAUNTLET_RELEASE
-	var speeds: Array[float] = []
+	var speeds: Array[float] = [11.4, 12.0, 12.6, 13.2, 13.8, 14.4, 14.7]
 	for animal: String in Rules.ANIMALS.keys():
-		var v := snappedf(GolfFuStrike.shot_speed(animal, GolfFuStrike.legal_charge(animal, 0.0)), 0.01)
-		if not speeds.has(v):
-			speeds.append(v)
+		for c: float in [0.75, 1.0]:
+			var v := snappedf(GolfFuStrike.shot_speed(animal, c), 0.01)
+			if not speeds.has(v):
+				speeds.append(v)
+	speeds.sort()
 	var missed: Array = []
 	for speed: float in speeds:
-		for off: float in [-0.2, 0.0, 0.2]:
+		for off: float in [-0.3, 0.0, 0.3]:
 			var run := _from_mark(cue + off, speed)
 			if int(run[0]) > 0 or float(run[1]) < 101.5:
 				missed.append("%.1f m/s %+.1f s (s %.1f)" % [speed, off, float(run[1])])
-	t.check(missed.is_empty(), "on the cue at every animal's softest Swing (%s m/s) every ball gets past the gauntlet (missed: %s)" % [
+	for speed: float in [10.72, 11.24]:
+		var run := _from_mark(cue, speed)
+		if int(run[0]) > 0 or float(run[1]) < 101.5:
+			missed.append("soft %.2f m/s (s %.1f)" % [speed, float(run[1])])
+	t.check(missed.is_empty(), "on the cue at %s m/s every ball gets past the gauntlet (missed: %s)" % [
 		str(speeds), str(missed)])
+	var early := _from_mark(cue - 1.0, 14.0)
+	t.check(int(early[0]) > 0 and float(early[1]) < 101.5, "a full Swing 1 s early is batted back (%d bats)" % int(early[0]))
 	var late := _from_mark(cue + 1.2, 9.0)
-	t.check(int(late[0]) > 0 and float(late[1]) < 101.5, "1.2 s late it is batted back (%d bats)" % int(late[0]))
+	t.check(int(late[0]) > 0 and float(late[1]) < 101.5, "a soft one 1.2 s late is batted back (%d bats)" % int(late[0]))
+	t.done()
+
+
+## A bot's shot down the lacquered gauntlet lane: whatever the families
+## settle on (lacquer softens a putt, the dummies time it), every shot let
+## go is one the dummies call clear: their timed pace wins over lacquer's.
+func test_the_dummies_pace_wins_on_the_lacquer() -> void:
+	var s := GolfFuTestKit.round_on(HOLE, ["tiger"])
+	var course := s.hazard as GolfFu
+	var spec := course.layout()
+	var mooks: GolfFuMookJongs = null
+	for g: GolfFuGimmick in course.gimmicks:
+		if g is GolfFuMookJongs:
+			mooks = g
+	var spots: Array[Vector2] = []
+	for at: float in [79.0, 82.0, 85.0]:
+		spots.append(GolfFu.path_point(spec, at, 1.6))
+	var bad: Array = []
+	var played := 0
+	for i in ceili(Rules.GOLF_FU_GAUNTLET_CYCLE / 0.05):
+		while s.fight_time < 8.0 + i * 0.05 - 0.0001:
+			s.step({})
+		for ball: Vector2 in spots:
+			var aim := ball.direction_to(GolfFu.path_point(spec, 91.0, 1.6))
+			for charge: float in [1.0, 0.75]:
+				var say := course.bot_shot(1, ball, aim, charge)
+				if bool(say.get("wait", false)):
+					continue
+				var c := float(say.get("charge", charge))
+				played += 1
+				if not mooks.clear_shot(course, ball, aim, GolfFuStrike.shot_speed("tiger", c), GolfFuStrike.shot_delay("tiger", c)):
+					bad.append("t %.2f s %.0f charge %.2f -> %.2f" % [s.fight_time, course.progress_at(ball), charge, c])
+	t.check(played > 0 and bad.is_empty(), "%d shots let go over a cycle, every one clear of the arms (not: %s)" % [played, str(bad)])
 	t.done()
 
 

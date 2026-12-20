@@ -436,7 +436,7 @@ func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, charge: floa
 		if putt and real * real - 2.0 * Rules.GONG_BALL_FRICTION * course.ball_drag_mult(cup) * ahead > Rules.GOLF_FU_CUP_SPEED * Rules.GOLF_FU_CUP_SPEED:
 			continue  # (its softest Swing would run over the cup: not a putt)
 		if _safe(course, ball, aim, real, GolfFuStrike.shot_delay(animal, c)):
-			return {"charge": c}
+			return {"charge": c, "timed": true}
 		charges.append(c)
 	# Wait, if some pace gets through later in the turn.
 	charges.push_front(charge)

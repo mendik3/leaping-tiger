@@ -439,16 +439,17 @@ const GOLF_FU_MOOK_BOUNCE := 0.9
 const GOLF_FU_GAUNTLET_CYCLE := 4.0
 const GOLF_FU_GAUNTLET_OPEN := 2.0
 const GOLF_FU_GAUNTLET_LAG := 0.7
-## A ball's cue at a gauntlet: let go this long (s) before the DONG, from the
-## pace mark GOLF_FU_GAUNTLET_MARK m before the first dummy, which lights up
-## then. On Bamboo Bend (lacquer, then the 0.6 m rise to the gauntlet) a ball
-## at 8-11.2 m/s let go on it gets through with at least 0.3 s to spare
-## either side (the arms are up GOLF_FU_GAUNTLET_OPEN s). That holds each
-## animal's bots' softest Swing; a player's softer Swing (about 7.5 m/s for
-## most) gets through only if let go a little early.
+## A ball's cue at a gauntlet: let go this long (s) before the DONG (0: on
+## it), from the pace mark GOLF_FU_GAUNTLET_MARK m before the first dummy,
+## which lights up then. On Bamboo Bend (lacquer from 2 m past it, then the
+## 0.6 m rise to the gauntlet) a ball as hard as any animal's full or
+## three-quarter Swing (11.4-14.7 m/s) let go on it gets through with at
+## least 0.3 s to spare either side (the arms are up GOLF_FU_GAUNTLET_OPEN
+## s); the light animals' softest Swing (10.7-11.2) just gets through on it,
+## and a heavier one's (8 m/s) must go about 1 s early.
 ## Walkers go in on the DONG.
-const GOLF_FU_GAUNTLET_RELEASE := 0.1
-const GOLF_FU_GAUNTLET_MARK := 11.0
+const GOLF_FU_GAUNTLET_RELEASE := 0.0
+const GOLF_FU_GAUNTLET_MARK := 15.0
 ## Bots play a ball through a gauntlet beside its posts, to this many m past the last.
 const GOLF_FU_GAUNTLET_BEYOND := 6.0
 ## Bots: the longest a bot waits for a dummy's (or any striker's) gap before

@@ -6,7 +6,7 @@ extends GolfFuGimmickView
 ## so the look never promises a gap that is not there), MookJongFx smears,
 ## hits and reversals, and the gauntlet's clack, clack, clack, DONG. A
 ## gauntlet's pace mark (GOLF_FU_GAUNTLET_MARK m before its first dummy)
-## lights up GOLF_FU_GAUNTLET_RELEASE s before the DONG, a ball's cue, with
+## lights up GOLF_FU_GAUNTLET_RELEASE s before the DONG (0: on it), a ball's cue, with
 ## a soft tick; walkers go in on the DONG.
 
 ## Seconds the arms take to lift or drop (the drop is the warning).
