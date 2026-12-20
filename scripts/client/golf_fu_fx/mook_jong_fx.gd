@@ -1,65 +1,37 @@
 class_name MookJongFx
 extends GolfFuFx
-## The Wooden dummy (mook jong) (client only, look only): dry-brush motion
-## smears behind its arms as they sweep, wood chips and sparks when an arm
-## strikes a ball or a fighter, and a gold "reversal" flash with swirl arrows
-## when a Parry turns its spin round.
+## The Wooden dummy (mook jong) (client only, look only): its arms' red wraps
+## glow orange while a gauntlet's arms come down (the warning) and flash on a
+## strike, wood chips and sparks when an arm strikes a ball or a fighter, and
+## a gold "reversal" flash with swirl arrows when a Parry turns its spin round.
 ##
 ##   var fx := MookJongFx.new(); view.add_child(fx)
 ##   fx.setup(prop.get_node("arms"), 2.4)   # GolfFuProps.mook_jong(sweep)'s "arms" and its sweep
 ##   fx.hit(at, dir)                         # an arm strikes at `at`, knocking along dir
 ##   fx.reversal(at, new_sign)               # a Parry turned it (+1 / -1, as rotation.y's sign)
 ##
-## Nothing is called per frame: the effect reads the arms node's turn and each
-## "arm_<k>"'s lift itself, so the smears follow the arms, grow with the tip
-## speed and fade out while the arms are up (or set_lift(0..1) overrides). A
-## grouped dummy that never reverses only calls hit(). Each arm's smear is a
-## mesh built once in setup(); its sweep, strength and gold are instance
-## shader parameters, so a spinning dummy allocates nothing per frame.
-## Budget: 3 smear draws; a hit at most 18 bits (chips 10, sparks 4, dust 4),
-## 1 ring, 1 glow; a reversal at most 10 sparkles, 2 rings, 1 glow.
+## Nothing is called per frame: the effect reads each "arm_<k>"'s lift itself
+## (set_lift(0..1) overrides it) and lights the prop's "glow_mat" wraps while
+## the lift falls, fading over FLARE_TIME s after they are down.
+## Budget: no draws of its own while the dummy just turns; a hit at most 18
+## bits (chips 10, sparks 4, dust 4), 1 ring, 1 glow; a reversal at most 10
+## sparkles, 2 rings, 1 glow, the arrows.
 
-const SMEAR_SEGS := 14
-const SMEAR_MAX := 1.4  ## rad of arc a smear can trail
-const SMEAR_TIME := 0.38  ## s of motion a smear spans
-const FULL_TIP_SPEED := 3.5  ## m/s of arm tip at which the smear is fully drawn
+const FLARE_TIME := 0.8  ## s the wraps' warning glow takes to fade once the arms are down
+const FLARE_GLOW := 1.9  ## the wraps' emission while the arms come down
+const FLASH_GLOW := 2.5  ## the wraps' emission at a strike or reversal
 const WOOD: Array[Color] = [Color("8a5a32"), Color("b98a55"), Color("e2c48e")]
 const SPARK: Array[Color] = [Color("fff3c4"), Color("ffd27a"), Color("ffffff")]
-const SMEAR := Color("fff0d0")
 const REVERSAL_TIME := 0.55
-
-## The smear: a band along UV.x (0 at the arm, 1 SMEAR_MAX behind it), cut off
-## past `sweep` and fading towards it; COLOR.a is the band's own weight (soft
-## sweep or the inked tip line), COLOR.rgb 1 for cream, 0 for ink.
-const SMEAR_SHADER := """
-shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled;
-instance uniform float sweep = 0.0;
-instance uniform float strength = 0.0;
-instance uniform float gold = 0.0;
-%s
-void fragment() {
-	float t = UV.x / max(sweep, 0.001);
-	if (t > 1.0) discard;
-	float bristle = noise(vec2(UV.y * 24.0, UV.x * 9.0)) * 0.65 + noise(vec2(UV.y * 57.0, UV.x * 20.0)) * 0.35;
-	float edge = smoothstep(0.0, 0.22, UV.y) * smoothstep(1.0, 0.78, UV.y);
-	float keep = smoothstep(t * 0.85 - 0.1, t * 0.85 + 0.06, bristle * 0.9 + 0.12);
-	vec3 cream = mix(vec3(1.0, 0.87, 0.65), vec3(1.0, 0.68, 0.12), gold);
-	vec3 ink = mix(vec3(0.03, 0.02, 0.02), vec3(1.0, 0.6, 0.08), gold);
-	ALBEDO = mix(ink, cream, COLOR.r) * (0.86 + 0.24 * bristle);
-	ALPHA = clamp(COLOR.a * strength * edge * keep * (1.0 - t * 0.6), 0.0, 1.0);
-}
-"""
-
-static var _smear_shader: Shader
+const WARN := Color("ff6a1a")  ## the wraps' warning orange
+const FLASH := Color("ffbf4d")  ## their strike flash (GolfFuProps.mook_jong's own)
 
 var arms: Node3D  ## the prop's spinning arms
 var reach := 2.4
 var _arm_nodes: Array[Node3D] = []
-var _smears: Array[MeshInstance3D] = []
-var _last_turn := 0.0
-var _speed := 0.0  ## rad/s, smoothed
 var _lift_override := -1.0
+var _last_lift := 0.0
+var _flare := 0.0
 var _rev_t := -1.0  ## s into a reversal, or -1
 var _rev_sign := 1.0
 var _arrows: MeshInstance3D
@@ -68,31 +40,16 @@ var _wrap_flash := 0.0
 
 
 ## arms_node: GolfFuProps.mook_jong()'s "arms" (its "arm_<k>" children are
-## read for their heights, turns and lift); sweep: the knob tips' reach (m).
+## read for their heights and lift); sweep: the knob tips' reach (m).
 func setup(arms_node: Node3D, sweep := 2.4) -> void:
 	arms = arms_node
 	reach = sweep
-	_last_turn = arms.rotation.y
 	_arm_nodes.clear()
 	for child in arms.get_children():
 		if child is Node3D and String(child.name).begins_with("arm_"):
 			_arm_nodes.append(child as Node3D)
-	var root := arms.get_parent()
-	if root != null and root.has_meta("glow_mat"):
-		_glow_mat = root.get_meta("glow_mat") as StandardMaterial3D
-	if _smear_shader == null:
-		_smear_shader = Shader.new()
-		_smear_shader.code = SMEAR_SHADER % LIN
-	var mat := ShaderMaterial.new()
-	mat.shader = _smear_shader
-	var mesh := _smear_mesh()
-	for i in _arm_nodes.size():
-		var node := MeshInstance3D.new()
-		node.mesh = mesh
-		node.material_override = mat
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(node)
-		_smears.append(node)
+	_glow_mat = meta_mat(arms.get_parent(), "glow_mat")
+	_last_lift = _lift()
 	_arrows = ribbon(self, Color.WHITE, 0.3)
 	if arms.is_inside_tree():
 		place(arms.global_position, reach * 2.0)
@@ -102,6 +59,11 @@ func setup(arms_node: Node3D, sweep := 2.4) -> void:
 ## the arms' own hinges.
 func set_lift(level: float) -> void:
 	_lift_override = level
+
+
+## How bright the wraps glow now (their emission energy).
+func wrap_glow() -> float:
+	return FLASH_GLOW * _wrap_flash if _flare <= 0.0 else maxf(FLASH_GLOW * _wrap_flash, FLARE_GLOW * _flare)
 
 
 ## An arm strikes something at `at`, knocking it along dir: wood chips fly,
@@ -120,7 +82,7 @@ func hit(at: Vector3, dir: Vector3) -> void:
 
 ## A Parry turned the dummy round: a gold flash and ensō round the post, gold
 ## sparkles, two swirl arrows sweeping the new way (new_sign: the new spin's
-## sign, as rotation.y's); the smears flash gold for a moment.
+## sign, as rotation.y's).
 func reversal(at: Vector3, new_sign := 1.0) -> void:
 	_rev_t = 0.0
 	_rev_sign = signf(new_sign) if new_sign != 0.0 else 1.0
@@ -135,31 +97,21 @@ func reversal(at: Vector3, new_sign := 1.0) -> void:
 func _reset() -> void:
 	_rev_t = -1.0
 	_wrap_flash = 0.0
+	_flare = 0.0
+	if _glow_mat != null:
+		_glow_mat.emission_energy_multiplier = 0.0
 
 
-## One arc band reused by every arm: in the arm's frame (arm along -Z, up +Y),
-## from the arm (UV.x 0) back round SMEAR_MAX (UV.x 1), a broad soft sweep
-## from 0.3 of the reach out, and a narrow inked line at the tip.
-func _smear_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for band: Array in [[0.3, 1.02, Color(1, 1, 1, 0.6), 0.0], [0.86, 1.06, Color(0, 0, 0, 0.5), 0.01]]:
-		var r0 := reach * float(band[0])
-		var r1 := reach * float(band[1])
-		var col: Color = band[2]
-		var y := float(band[3])
-		for i in SMEAR_SEGS:
-			var u0 := float(i) / SMEAR_SEGS
-			var u1 := float(i + 1) / SMEAR_SEGS
-			var d0 := Vector3.FORWARD.rotated(Vector3.UP, -u0 * SMEAR_MAX)
-			var d1 := Vector3.FORWARD.rotated(Vector3.UP, -u1 * SMEAR_MAX)
-			var v: Array[Vector3] = [d0 * r0, d0 * r1, d1 * r1, d1 * r0]
-			var uv: Array[Vector2] = [Vector2(u0, 0), Vector2(u0, 1), Vector2(u1, 1), Vector2(u1, 0)]
-			for k: int in [0, 1, 2, 0, 2, 3]:
-				st.set_color(col)
-				st.set_uv(uv[k])
-				st.add_vertex(v[k] + Vector3.UP * y)
-	return st.commit()
+## How far the arms are up (0 down .. 1 up), their mean.
+func _lift() -> float:
+	if _lift_override >= 0.0:
+		return _lift_override
+	if _arm_nodes.is_empty():
+		return 0.0
+	var sum := 0.0
+	for arm in _arm_nodes:
+		sum += clampf(arm.rotation.x / GolfFuProps.MOOK_ARM_UP, 0.0, 1.0)
+	return sum / _arm_nodes.size()
 
 
 func _tick(delta: float) -> void:
@@ -168,31 +120,19 @@ func _tick(delta: float) -> void:
 		if _rev_t > REVERSAL_TIME:
 			_rev_t = -1.0
 	_wrap_flash = maxf(0.0, _wrap_flash - delta * 4.0)
+	if arms != null and is_instance_valid(arms):
+		# The arms coming down is the warning: the wraps glow while they drop.
+		var lift := _lift()
+		if lift < _last_lift - 0.001:
+			_flare = 1.0
+		elif delta > 0.0:
+			_flare = maxf(0.0, _flare - delta / FLARE_TIME)
+		_last_lift = lift
 	if _glow_mat != null:
-		_glow_mat.emission_energy_multiplier = 2.5 * _wrap_flash
-	if arms == null or not is_instance_valid(arms) or delta <= 0.0:
-		return
-	var turn := arms.rotation.y
-	var raw := angle_difference(_last_turn, turn) / delta
-	_last_turn = turn
-	_speed = lerpf(_speed, raw, 1.0 - exp(-12.0 * delta))
-	var tip := absf(_speed) * reach
-	var strength := clampf(tip / FULL_TIP_SPEED, 0.0, 1.0)
-	var sweep := clampf(absf(_speed) * SMEAR_TIME / SMEAR_MAX, 0.0, 1.0)
-	var gold := 0.0 if _rev_t < 0.0 else 1.0 - _rev_t / REVERSAL_TIME
-	var to_parent := global_transform.affine_inverse() if is_inside_tree() else Transform3D()
-	var mirror := Basis.from_scale(Vector3(-1, 1, 1)) if _speed < 0.0 else Basis()
-	for i in _arm_nodes.size():
-		var arm := _arm_nodes[i]
-		var lift := _lift_override
-		if lift < 0.0:
-			lift = clampf(arm.rotation.x / GolfFuProps.MOOK_ARM_UP, 0.0, 1.0)
-		var frame := arms.global_transform * Transform3D(Basis(Vector3.UP, arm.rotation.y), arm.position)
-		_smears[i].transform = to_parent * Transform3D(frame.basis * mirror, frame.origin)
-		_smears[i].set_instance_shader_parameter("sweep", sweep)
-		_smears[i].set_instance_shader_parameter("strength", strength * (1.0 - lift))
-		_smears[i].set_instance_shader_parameter("gold", gold)
-	_draw_arrows()
+		_glow_mat.emission_energy_multiplier = wrap_glow()
+		_glow_mat.emission = WARN if FLARE_GLOW * _flare > FLASH_GLOW * _wrap_flash else FLASH
+	if arms != null and is_instance_valid(arms):
+		_draw_arrows()
 
 
 ## While a reversal plays: two gold swirl arrows round the post, sweeping the
