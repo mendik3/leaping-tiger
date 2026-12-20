@@ -7407,6 +7407,337 @@ GOLF_FU_LOOPS = {"golf_fu_jong_whirr", "golf_fu_wheel_turn", "golf_fu_stream", "
                  "golf_fu_court_turn", "golf_fu_boat_paddle"}
 
 
+# --- The Hot Bao Twist (docs/twist-hot-bao.md) --------------------------------------
+# A steaming, angry bao bun drops onto a Fighter; any strike its holder lands passes it
+# on; when its fuse runs out it goes off with a comic POMF and the holder is Stunned.
+# The gameplay cues are mono (3D at the holder); twist_bao is the stinger. Every
+# whistle sits on D minor pentatonic notes. Funny, never explosive: no cracks, no booms.
+
+BAO_WARN_SECONDS = 1.0        # Rules.BAO_WARN: bao_drop's plop lands this far in
+BAO_ARC_SECONDS = 0.22        # bao_pass: the "boop" as the bun lands from its 0.25 s arc
+BAO_HISS_SECONDS = 2.0        # bao_hiss loop; every rate in it is a whole number of cycles in this
+BAO_KETTLE = "D6"             # bao_hiss's whistle at pitch_scale 1; the client glides it up to A6
+BAO_PANIC_SECONDS = 1.0       # bao_hiss_panic loop (layered on in the last Rules.BAO_PANIC s)
+BAO_PANIC_KETTLE = "A6"       # where bao_hiss's whistle ends up, so the two layers agree
+BAO_PANIC_WARBLE_HZ = 10.0    # the frantic warble of the panic whistle
+BAO_PANIC_WARBLE = 0.035      # its depth (a fraction of the pitch)
+BAO_LID_RATTLES = 9           # steamer-lid clacks in one panic loop
+BAO_DIZZY_SECONDS = 1.5       # bao_dizzy loop: one Rules.BAO_STUN
+BAO_DIZZY_FIGURE = ("D6", "F6", "A6", "G6", "F6", "C6")  # the woozy flute circle, one loop
+BAO_DIZZY_TWEETS = ("D7", "A7", "F7", "D7")  # little birds circling over the head
+BAO_STINGER_CALL = [(0.0, "D5"), (0.12, "D5"), (0.16, "F5"), (0.26, "F5"), (0.30, "G5"),
+                    (0.40, "G5"), (0.45, "A5"), (0.72, "A5")]  # twist_bao's kettle climbing the call
+BAO_STINGER_WHISTLE = 0.32    # the kettle's level in twist_bao: it carries the stinger's loudness
+BAO_STINGER_LID = 0.8         # the lid clatter's level in twist_bao
+BAO_LID_DRIVE = 3.0           # saturation on the lid clatter
+BAO_STINGER_BUN = 0.45        # the bun's boing in twist_bao
+FIRECRACKER_STINGER_DRIVE = 1.6  # rounds twist_firecrackers' peaky pops so it sits with the other Twist stingers
+
+
+def _loop_freq(freq: float, seconds: float) -> float:
+    """The nearest frequency with a whole number of cycles in a loop of `seconds`."""
+    return round(freq * seconds) / seconds
+
+
+def _loop_wobble(rng: np.random.Generator, n: int, rate: float) -> np.ndarray:
+    """Smooth zero-mean random wobble (std 1) under `rate` Hz, circular, so it loops
+    seamlessly and leaves a frequency it modulates on its loop grid."""
+    g = fft_band(noise(rng, n), high=rate, slope=2.0)
+    g -= g.mean()
+    return g / (np.std(g) + 1e-12)
+
+
+def _loop_reverb(x: np.ndarray, rng: np.random.Generator, length: float, tc: float, wet: float,
+                 brightness: float = 5000.0) -> np.ndarray:
+    """reverb(), but the tail wraps round to the start, so a loop stays seamless."""
+    t = times(length)
+    ir = fft_band(noise(rng, len(t)), high=brightness) * decay(t, tc)
+    ir /= np.sqrt(np.sum(ir ** 2)) + 1e-12
+    return x + wet * np.fft.irfft(np.fft.rfft(x) * np.fft.rfft(ir, len(x)), len(x))
+
+
+def _kettle(freq: np.ndarray | float, n: int, rng: np.random.Generator, centre: float,
+            breath: float = 0.35) -> np.ndarray:
+    """A kettle whistle: a near-pure tone (a touch of 2nd harmonic) inside a breathy
+    band of steam noise round `centre` Hz. Seamless if `freq` loops seamlessly."""
+    f = np.broadcast_to(np.asarray(freq, dtype=float), (n,))
+    tone = osc(f, n) + 0.14 * osc(2 * f, n)
+    air = fft_band(noise(rng, n), centre * 0.8, centre * 1.25, slope=4.0)
+    return tone + breath * air / (np.std(air) * 3 + 1e-12)
+
+
+def _steam(rng: np.random.Generator, n: int, low: float = 2500.0, high: float = 9000.0) -> np.ndarray:
+    """Steam hiss: bright band-passed noise (circular, so it loops), std 1."""
+    s = fft_band(noise(rng, n), low, high)
+    return s / (np.std(s) + 1e-12)
+
+
+def _bamboo_clack(rng: np.random.Generator, freq: float, tc: float = 0.008) -> np.ndarray:
+    """The bamboo steamer lid knocking on its basket: a light, hollow tok with a
+    dry click, peak 1."""
+    out = wood_tok(freq, 0.07, tc) + 0.5 * wood_tok(freq * 0.53, 0.07, tc * 1.6)
+    place(out, click(rng, 0.003, 1500, 8000), 0.0, 0.4)
+    return _end_fade(_norm(out))
+
+
+def _dough_plop(rng: np.random.Generator) -> np.ndarray:
+    """The bun landing: a soft doughy plop (a round low thump, a wet squish whose
+    'vowel' falls) with a little squash 'boing', peak 1."""
+    out = silence(0.32)
+    place(out, _norm(body_thump(240.0, 95.0, 0.25, 0.045)), 0.0, 1.0)
+    place(out, _squelch(rng, 0.12, 950.0, 380.0, q=4.0, grit=70.0), 0.0, 0.55)
+    place(out, _slap(rng, 0.03, 300.0, 2500.0, 0.007), 0.0, 0.3)
+    place(out, _spring(0.24, [(0.0, pitch("D5")), (0.24, pitch("A4"))], wobble=15.0, depth=0.06,
+                       harmonics=0.3), 0.025, 0.22)
+    return _end_fade(_norm(out), 0.02)
+
+
+def bao_drop(rng: np.random.Generator) -> np.ndarray:
+    """The Hot Bao's warning: the bun falls from the sky with a slide whistle sinking
+    from D7 to D5 (slow at first, then plunging, a tumbling wobble, a rush of air
+    growing as it nears) and lands on its holder's head at 1.0 s (BAO_WARN) with a
+    soft doughy plop and a little boing."""
+    total = BAO_WARN_SECONDS + 0.32
+    out = silence(total)
+    fall = BAO_WARN_SECONDS - 0.03
+    tf = times(fall)
+    x = tf / fall
+    f = pitch("D7") * (pitch("D5") / pitch("D7")) ** (x ** 1.35)
+    f *= 1 + 0.012 * np.sin(2 * np.pi * 7.0 * tf)
+    tone = osc(f, len(tf)) + 0.15 * osc(2 * f, len(tf)) + 0.04 * osc(3 * f, len(tf))
+    breath = fft_band(noise(rng, len(tf)), 1500, 6000) * 0.06
+    env = np.clip(tf / 0.05, 0, 1) * (0.55 + 0.45 * x) * np.clip((fall - tf) / 0.012, 0, 1)
+    place(out, (tone + breath) * env, 0.0, 0.42)
+    rush = fft_band(noise(rng, len(tf)), 500, 3500) * x ** 3 * np.clip((fall - tf) / 0.02, 0, 1)
+    place(out, _norm(rush), 0.0, 0.12)
+    place(out, _dough_plop(rng), BAO_WARN_SECONDS, 1.0)
+    return out
+
+
+def bao_hiss(rng: np.random.Generator) -> np.ndarray:
+    """The bun's fuse, a seamless 2 s loop: steam hissing out of the bun (bright
+    noise with a slow surge and fast turbulence, a breathy lower roar) and a kettle
+    whistle on D6 that breathes and flutters a little, over a doughy simmer of
+    bubbles. The client glides its pitch up (to A6 at the blast) and raises it."""
+    n = len(times(BAO_HISS_SECONDS))
+    t = np.arange(n) / SR
+    surge = 1 + 0.25 * np.sin(2 * np.pi * 0.5 * t) + 0.12 * np.sin(2 * np.pi * 1.5 * t + 1.0)
+    turbulence = 0.75 + 0.25 * np.clip(_loop_wobble(rng, n, 40.0) / 2.5, -1, 1)
+    hiss = _steam(rng, n) * surge * turbulence
+    roar = _steam(rng, n, 500.0, 2000.0) * surge
+    f0 = _loop_freq(pitch(BAO_KETTLE), BAO_HISS_SECONDS)
+    f = f0 * (1 + 0.003 * _loop_wobble(rng, n, 5.0))
+    kettle = _kettle(f, n, rng, f0) * (1 + 0.12 * np.sin(2 * np.pi * 1.0 * t + 0.4))
+    simmer = np.zeros(n)
+    for i in range(10):  # the bun's filling burbling under the steam
+        bub = _bubble(float(rng.uniform(380.0, 900.0)), 0.04, 1.6, 0.01)
+        _place_wrapped(simmer, bub, (i + rng.uniform(-0.3, 0.3)) * BAO_HISS_SECONDS / 10, rng.uniform(0.5, 1.0))
+    out = 0.12 * hiss + 0.06 * roar + 0.5 * kettle / np.max(np.abs(kettle)) + 0.12 * simmer
+    return _zero_start(_loop_start(out))
+
+
+def bao_hiss_panic(rng: np.random.Generator) -> np.ndarray:
+    """The last BAO_PANIC seconds, a seamless 1 s loop layered over bao_hiss: the
+    kettle screaming on A6 (where bao_hiss's whistle has climbed to) with a frantic
+    10 Hz warble, steam spitting in bursts and the steamer lid rattling."""
+    n = len(times(BAO_PANIC_SECONDS))
+    t = np.arange(n) / SR
+    f0 = _loop_freq(pitch(BAO_PANIC_KETTLE), BAO_PANIC_SECONDS)
+    f = f0 * (1 + BAO_PANIC_WARBLE * np.sin(2 * np.pi * BAO_PANIC_WARBLE_HZ * t))
+    kettle = _kettle(f, n, rng, f0, breath=0.5) + 0.06 * osc(3 * f, n)
+    kettle *= 0.8 + 0.2 * np.sin(2 * np.pi * BAO_PANIC_WARBLE_HZ * t + 1.3)
+    spit = _steam(rng, n, 3000.0, 10000.0) * (0.3 + 0.7 * np.sin(np.pi * 4.0 * t) ** 4)
+    lid = np.zeros(n)
+    for i in range(BAO_LID_RATTLES):
+        at = (i + rng.uniform(-0.25, 0.25)) * BAO_PANIC_SECONDS / BAO_LID_RATTLES
+        _place_wrapped(lid, _bamboo_clack(rng, float(rng.uniform(1600.0, 2400.0)), 0.006), at,
+                       rng.uniform(0.5, 1.0))
+    out = 0.5 * kettle / np.max(np.abs(kettle)) + 0.12 * spit + 0.35 * lid
+    return _zero_start(_loop_start(out))
+
+
+def bao_pass(rng: np.random.Generator) -> np.ndarray:
+    """The bun tagged on: a comic hand-off 'thwip' (a quick whistle flicking up from
+    about 700 Hz to 2.6 kHz in a little swish) as it leaves, then a squishy 'boop'
+    on D5 (swooping down into the note) with a light slap as it lands on the new
+    holder at 0.22 s."""
+    total = BAO_ARC_SECONDS + 0.2
+    out = silence(total)
+    tw = times(0.12)
+    flick = osc(sweep(700.0, 2600.0, len(tw)), len(tw)) * swell(tw, 0.05, 1.5, 0.025)
+    place(out, _end_fade(flick), 0.0, 0.35)
+    place(out, _swish(rng, 0.14, 1200.0, 5000.0, q=2.5, peak_at=0.35), 0.0, 0.3)
+    tb = times(0.18)
+    fb = pitch("D5") * (1 + 0.4 * np.exp(-tb / 0.018))
+    boop = (osc(fb, len(tb)) + 0.3 * osc(2 * fb, len(tb))) * attack_decay(tb, 0.006, 0.05)
+    place(out, _end_fade(boop), BAO_ARC_SECONDS, 1.0)
+    place(out, _squelch(rng, 0.08, 1300.0, 500.0, q=5.0, grit=90.0), BAO_ARC_SECONDS, 0.35)
+    place(out, _slap(rng, 0.03, 600.0, 5000.0, 0.006), BAO_ARC_SECONDS, 0.5)
+    return out
+
+
+def bao_blast(rng: np.random.Generator) -> np.ndarray:
+    """The fuse runs out: the kettle shrieks up from A6 to D7 for a moment, cut off by
+    a big soft POMF (a round low thud and a 'pom' falling from D3, a muffled whump of
+    air), a powdery flour hiss blooming and settling, then a sad deflating squeak
+    sagging from A5 to A4 with a rubbery flutter and a last little 'pfft'."""
+    total = 1.25
+    out = silence(total)
+    shriek_len = 0.14
+    ts = times(shriek_len)
+    f = pitch("A6") * (pitch("D7") / pitch("A6")) ** ((ts / shriek_len) ** 0.7)
+    f *= 1 + 0.03 * np.sin(2 * np.pi * 14.0 * ts)
+    shriek = osc(f, len(ts)) + 0.25 * osc(2 * f, len(ts)) + 0.1 * osc(3 * f, len(ts))
+    shriek += _steam(rng, len(ts), 2000.0, 8000.0) * 0.15
+    place(out, _end_fade(shriek * np.clip(ts / 0.02, 0, 1), 0.004), 0.0, 0.32)
+    pomf_at = shriek_len
+    tp = times(0.6)
+    thud = _norm(body_thump(130.0, 48.0, 0.6, 0.11))
+    pom = osc(pitch("D3") * (1 + 0.5 * np.exp(-tp / 0.015)), len(tp)) * attack_decay(tp, 0.004, 0.07)
+    whump = _norm(fft_band(noise(rng, len(tp)), 80.0, 900.0) * attack_decay(tp, 0.008, 0.09))
+    mmf = _norm(fft_band(noise(rng, len(tp)), 150.0, 600.0) * attack_decay(tp, 0.03, 0.18))
+    place(out, saturate(thud + 0.6 * pom + 0.7 * whump + 0.3 * mmf, 1.5), pomf_at, 1.0)
+    tf = times(0.8)
+    flour = fft_band(noise(rng, len(tf)), 3000.0, 10000.0) * _rough(rng, len(tf), 250.0)
+    place(out, _norm(flour * attack_decay(tf, 0.03, 0.22)), pomf_at + 0.01, 0.22)
+    td = times(0.62)
+    fd = vx.curve([(0.0, pitch("A5")), (0.15, pitch("G5")), (0.45, pitch("D5")), (0.62, pitch("A4"))],
+                  len(td), log=True)
+    rate = 30.0 - 12.0 * td / 0.62  # the rubbery stick-slip slows as the air runs out
+    flutter = fft_band(0.5 + 0.5 * np.sign(np.sin(2 * np.pi * np.cumsum(rate) / SR)), high=300.0)
+    squeak = osc(fd, len(td)) + 0.5 * osc(2.01 * fd, len(td)) + 0.2 * osc(3 * fd, len(td))
+    env = np.clip(td / 0.03, 0, 1) * np.clip((0.62 - td) / 0.12, 0, 1)
+    squeak = squeak * (0.35 + 0.65 * np.clip(flutter, 0, 1)) * env
+    squeak += fft_band(noise(rng, len(td)), 800.0, 3000.0) * 0.15 * env
+    place(out, _end_fade(squeak), 0.5, 0.3)
+    tz = times(0.1)
+    pfft = fft_band(noise(rng, len(tz)), 600.0, 3000.0) * attack_decay(tz, 0.005, 0.025)
+    place(out, _end_fade(_norm(pfft)), 1.1, 0.12)
+    return out
+
+
+def bao_dizzy(rng: np.random.Generator) -> np.ndarray:
+    """Stunned, a seamless 1.5 s loop: a woozy flute circle (D6 F6 A6 G6 F6 C6, each
+    note scooping in and wobbling) with little birds tweeting round the head."""
+    n = len(times(BAO_DIZZY_SECONDS))
+    out = np.zeros(n)
+    step = BAO_DIZZY_SECONDS / len(BAO_DIZZY_FIGURE)
+    for i, name in enumerate(BAO_DIZZY_FIGURE):
+        length = step * 1.15  # a little overlap: legato
+        tn = times(length)
+        f = pitch(name) * (1 - 0.03 * np.exp(-tn / 0.03)) * (1 + 0.018 * np.sin(2 * np.pi * 4.0 * tn + i))
+        tone = osc(f, len(tn)) + 0.25 * osc(2 * f, len(tn))
+        tone += fft_band(noise(rng, len(tn)), pitch(name) * 1.5, pitch(name) * 4) * 0.12
+        env = np.clip(tn / 0.04, 0, 1) * np.clip((length - tn) / 0.08, 0, 1)
+        _place_wrapped(out, tone * env, i * step, 0.5)
+    for i, name in enumerate(BAO_DIZZY_TWEETS):
+        for k in range(2):  # "tweet-tweet"
+            tt = times(0.045)
+            ft = pitch(name) * sweep(0.8, 1.15, len(tt))
+            chirp = osc(ft, len(tt)) * attack_decay(tt, 0.004, 0.012)
+            _place_wrapped(out, _end_fade(chirp, 0.004), 0.1 + i * BAO_DIZZY_SECONDS / 4 + k * 0.07
+                           + rng.uniform(-0.02, 0.02), 0.3)
+    return _zero_start(_loop_start(_loop_reverb(out, rng, 0.5, 0.12, 0.2)))
+
+
+def twist_bao(rng: np.random.Generator) -> np.ndarray:
+    """Hot Bao: the bamboo steamer's lid rattling up on the steam (bamboo clacks
+    coming faster, the lid flipping off with a puff of steam), a kettle whistle
+    climbing the call D5 F5 G5 A5 with a growing warble, a squishy 'boing' as the
+    bun bounces out, and a small gong tap on D5 to finish."""
+    total = 1.6
+    lid, steam, whistle, bun, tap = (silence(total) for _ in range(5))
+    at = 0.0
+    for i, gap in enumerate((0.075, 0.065, 0.055, 0.047, 0.04, 0.035)):
+        place(lid, _bamboo_clack(rng, float(rng.uniform(1600.0, 2300.0))), at, 0.55 + 0.06 * i)
+        at += gap
+    place(lid, _bamboo_clack(rng, 1250.0, 0.012), at + 0.03, 1.0)  # the lid flips off
+    lid = saturate(lid, BAO_LID_DRIVE)  # rounds the clacks so they carry without spiking
+    puff_at = at + 0.03
+    tp = times(0.5)
+    puff = _steam(rng, len(tp), 1500.0, 9000.0) * attack_decay(tp, 0.02, 0.12)
+    place(steam, puff, puff_at, 0.25)
+    call_at = puff_at + 0.04
+    call_len = BAO_STINGER_CALL[-1][0]
+    tc = times(call_len)
+    f = vx.curve([(t, pitch(n)) for t, n in BAO_STINGER_CALL], len(tc), log=True)
+    f *= 1 + 0.012 * np.clip((tc - 0.4) / 0.3, 0, 1) * np.sin(2 * np.pi * 7.0 * tc)
+    kettle = _kettle(f, len(tc), rng, pitch("G5"), breath=0.45)
+    env = np.clip(tc / 0.06, 0, 1) * np.clip((call_len - tc) / 0.03, 0, 1) * (0.7 + 0.3 * tc / call_len)
+    place(whistle, kettle * env, call_at, 1.0)
+    boing_at = call_at + call_len - 0.01
+    place(bun, _spring(0.36, [(0.0, pitch("D4")), (0.06, pitch("A4")), (0.36, pitch("D4"))], wobble=12.0,
+                       depth=0.08, harmonics=0.4), boing_at, 0.8)
+    place(bun, _squelch(rng, 0.12, 1100.0, 420.0, q=4.0, grit=70.0), boing_at, 0.5)
+    place(bun, _norm(body_thump(220.0, 100.0, 0.2, 0.04)), boing_at, 0.5)
+    tap_at = boing_at + 0.05
+    place(tap, _norm(gong(pitch("D5"), total - tap_at)), tap_at, 0.45)
+    place(tap, click(rng, 0.004, 1500, 7000), tap_at, 0.2)
+    mix = (pan(lid, -0.35) * BAO_STINGER_LID + pan(steam, 0.1) + pan(whistle, 0.25) * BAO_STINGER_WHISTLE + pan(bun, 0.0) * BAO_STINGER_BUN
+           + stereo(tap, tap * 0.9))
+    return stereo_reverb(mix, rng, 0.9, 0.22, 0.22)
+
+
+def twist_firecrackers(rng: np.random.Generator) -> np.ndarray:
+    """Firecracker String: a fuse catching with a fizz, then a lion-dance beat (taiko
+    'dong dong', cymbal 'chang') under a string of cracker pops running from left to
+    right like the little Nian bolting across the Arena, a dizi darting up the call
+    D5 F5 G5 A5, and a last bang with a small gong and paper shreds raining down."""
+    total = 1.7
+    left, right = silence(total), silence(total)
+    tz = times(0.3)  # the fuse catching
+    fizz = fft_band(noise(rng, len(tz)), 2000.0, 8000.0) * _rough(rng, len(tz), 80.0)
+    fizz = _norm(fizz * attack_decay(tz, 0.01, 0.12))
+    place(left, fizz, 0.0, 0.6)
+    place(right, fizz, 0.0, 0.45)
+    start, end = 0.22, 1.08
+    place(left, _cracker_pop(rng, 1.0), start, 0.8)
+    place(right, _cracker_pop(rng, 1.0), start + 0.004, 0.8)
+    at = start + 0.06
+    while at < end:  # the string pops behind the running Nian, left to right
+        position = -0.9 + 1.8 * (at - start) / (end - start)
+        pop = pan(_cracker_pop(rng, float(rng.uniform(0.2, 0.8))), position) * rng.uniform(0.45, 0.8)
+        place(left, pop[:, 0], at)
+        place(right, pop[:, 1], at)
+        at += rng.uniform(0.03, 0.07)
+    drums = silence(total)
+    for beat_at, gain in ((start, 1.0), (start + 0.25, 0.8), (start + 0.5, 0.9)):
+        place(drums, taiko(rng, 66.0, 0.5, 0.14, slap=0.3), beat_at, gain)
+    for c, side in enumerate((left, right)):
+        place(side, drums, 0.0, 0.7)
+        place(side, cymbal(rng, 0.5, 0.12, low=3000.0 + 300 * c), start + 0.75, 0.3)  # "chang"
+    line = play_phrase([("D5", 1), ("F5", 1), ("G5", 1), ("A5", 4)], 0.09,
+                       lambda f, d: dizi(f * (1 + 0.006 * np.sin(2 * np.pi * 6.0 * times(d))), d, rng, 0.4)
+                       * np.clip(times(d) / 0.02, 0, 1) * np.clip((d - times(d)) / 0.04, 0, 1),
+                       total, start=0.32)
+    lr = pan(line, 0.2) * 0.22
+    left += lr[:, 0]
+    right += lr[:, 1]
+    bang_at = end + 0.02
+    for c, side in enumerate((left, right)):
+        place(side, _cracker_pop(rng, 1.0), bang_at + 0.003 * c, 0.9)
+        place(side, taiko(rng, 58.0, 0.6, 0.2, slap=0.25), bang_at, 0.8)
+        place(side, _norm(gong(pitch("A4"), total - bang_at)), bang_at, 0.3 if c else 0.33)
+        _sprinkle(rng, side, bang_at + 0.05, total - 0.05, 12,
+                  lambda: _end_fade(fft_band(noise(rng, 900), 2500.0, 9000.0) * decay(times(900 / SR), 0.004)),
+                  0.08, 0.35)
+    mix = stereo(left, right)
+    peak = np.max(np.abs(mix))
+    mix = np.tanh(FIRECRACKER_STINGER_DRIVE * mix / peak)
+    return stereo_reverb(mix, rng, 0.7, 0.15, 0.2, 6000.0)
+
+
+BAO_EFFECTS = {
+    "bao_drop": (bao_drop, 0.04),
+    "bao_hiss": (bao_hiss, 0.0),  # loop
+    "bao_hiss_panic": (bao_hiss_panic, 0.0),  # loop
+    "bao_pass": (bao_pass, 0.04),
+    "bao_blast": (bao_blast, 0.06),
+    "bao_dizzy": (bao_dizzy, 0.0),  # loop
+}
+BAO_LOOPS = {"bao_hiss", "bao_hiss_panic", "bao_dizzy"}
+
+
 EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = {
     "projectile_panda": (projectile_panda, 0.035),
     "projectile_bear": (projectile_bear, 0.035),
@@ -7450,6 +7781,8 @@ EFFECTS: dict[str, tuple[Callable[[np.random.Generator], np.ndarray], float]] = 
     "twist_coconuts": (twist_coconuts, 0.15),
     "ground_quake": (ground_quake, 0.3),
     "twist_gong": (twist_gong, 0.4),
+    "twist_firecrackers": (twist_firecrackers, 0.3),
+    "twist_bao": (twist_bao, 0.3),
     "ui_click": (ui_click, 0.02),
     "ui_join": (ui_join, 0.1),
     "ice_crack": (ice_crack, 0.1),
@@ -7477,13 +7810,14 @@ EFFECTS.update(DRAGON_EFFECTS)
 EFFECTS.update(NIAN_EFFECTS)
 EFFECTS.update(PUPPET_STAGE_EFFECTS)
 EFFECTS.update(GOLF_FU_EFFECTS)
+EFFECTS.update(BAO_EFFECTS)
 BOSS_LEVEL_OFFSET_DB.update(GOLF_FU_LEVEL_DB)
 BOSS_LEVEL_OFFSET_DB.update(GOLF_FU_GIMMICK_LEVEL_DB)
 for _i in range(HIT_NOTE_COUNT):
     EFFECTS[f"hit_note_{_i}"] = ((lambda i: lambda rng: hit_note(i, rng))(_i), 0.15)
 for _i in range(HIT_NOTE_COUNT):
     EFFECTS[f"hit_gliss_{_i}"] = ((lambda i: lambda rng: hit_gliss(i, rng))(_i), 0.2)
-LOOPS = {"swing_charge"} | AI_LOOPS | UNICORN_LOOPS | JUNK_LOOPS | GOLF_FU_LOOPS
+LOOPS = {"swing_charge"} | AI_LOOPS | UNICORN_LOOPS | JUNK_LOOPS | GOLF_FU_LOOPS | BAO_LOOPS
 
 
 # The hit notes play one after another in a run, so they are matched by
