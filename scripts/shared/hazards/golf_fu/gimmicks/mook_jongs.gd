@@ -412,10 +412,14 @@ func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, charge: floa
 	if _safe(course, ball, aim, speed, GolfFuStrike.shot_delay(animal, charge)):
 		return {}
 	var tries: Array[float] = []
+	if charge <= 0.0:
+		tries.append(-1.0)  # a tap stays a tap: it only waits for its gap
 	var cup := course.cup()
 	var ahead := (cup - ball).dot(aim)
 	var putt := ahead > 0.0 and absf((cup - ball).cross(aim)) < Rules.GOLF_FU_CUP_RADIUS * 0.6
-	if putt:
+	if charge <= 0.0:
+		pass
+	elif putt:
 		# A putt: as fast as still drops, so it spends least time under the arms.
 		for arrive: float in [0.95, 0.85, 0.75, 0.65]:
 			var va := Rules.GOLF_FU_CUP_SPEED * arrive
@@ -425,6 +429,8 @@ func bot_shot(course: GolfFu, id: int, ball: Vector2, aim: Vector2, charge: floa
 			tries.append(speed * mult)
 	var charges: Array[float] = []
 	for v: float in tries:
+		if v < 0.0:
+			continue
 		var c := GolfFuStrike.legal_charge(animal, GolfFuStrike.shot_charge(animal, v))
 		var real := GolfFuStrike.shot_speed(animal, c)
 		if putt and real * real - 2.0 * Rules.GONG_BALL_FRICTION * course.ball_drag_mult(cup) * ahead > Rules.GOLF_FU_CUP_SPEED * Rules.GOLF_FU_CUP_SPEED:

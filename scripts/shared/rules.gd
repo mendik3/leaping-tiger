@@ -433,14 +433,14 @@ const GOLF_FU_MOOK_BOUNCE := 0.9
 ## * GOLF_FU_GAUNTLET_LAG s for GOLF_FU_GAUNTLET_OPEN s. Neighbours turn
 ## opposite ways, a sixth of a turn apart, like gears.
 const GOLF_FU_GAUNTLET_CYCLE := 4.0
-const GOLF_FU_GAUNTLET_OPEN := 1.6
+const GOLF_FU_GAUNTLET_OPEN := 2.0
 const GOLF_FU_GAUNTLET_LAG := 0.7
 ## A ball's cue at a gauntlet: let go this long (s) before the DONG, from the
 ## pace mark GOLF_FU_GAUNTLET_MARK m before the first dummy, which lights up
-## then (after the third clack). On lacquer a soft Swing (6.5-8 m/s) let go
-## on it gets through; 7-7.5 m/s with 0.2 s to spare either side. Walkers go
-## in on the DONG.
-const GOLF_FU_GAUNTLET_RELEASE := 0.7
+## then (after the third clack). On lacquer any soft Swing (6.5-8 m/s) let
+## go on it gets through with at least 0.3 s to spare either side (the arms
+## are up GOLF_FU_GAUNTLET_OPEN s). Walkers go in on the DONG.
+const GOLF_FU_GAUNTLET_RELEASE := 0.45
 const GOLF_FU_GAUNTLET_MARK := 11.0
 ## Bots play a ball through a gauntlet beside its posts, to this many m past the last.
 const GOLF_FU_GAUNTLET_BEYOND := 6.0

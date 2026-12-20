@@ -3153,7 +3153,9 @@ func _golf_unstick(me: Fighter, course: GolfFu, f: InputFrame) -> void:
 		return
 	if course.clock - _golf_walk_since > GOLF_FU_UNSTICK_TIME:
 		f.sprint = true
-		if me.dodge_cooldown <= 0.0:
+		# (never a Dodge off the edge: a bot dithering by its ball at the side)
+		var lands := at + f.move.normalized() * Rules.DODGE_SPEED * Rules.DODGE_TIME
+		if me.dodge_cooldown <= 0.0 and course.on_floor(lands, 0.0, me.stat("radius")):
 			f.dodge = true
 			_golf_walk_since = course.clock
 

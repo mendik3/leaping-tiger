@@ -221,22 +221,21 @@ class Polish extends GolfFuGimmick:
 
 
 ## A ball let go from the pace mark beside the posts on the cue (the mark
-## lights up GOLF_FU_GAUNTLET_RELEASE s before the DONG) at a soft Swing's
-## pace gets through (7-7.5 m/s with 0.2 s to spare); on the DONG it is batted.
+## lights up GOLF_FU_GAUNTLET_RELEASE s before the DONG) at any soft Swing's
+## pace gets through, with at least 0.3 s to spare either side; far off the
+## cue it is batted.
 func test_a_ball_let_go_on_the_cue_gets_through() -> void:
 	var first := float(_dummy(GAUNTLET[0])["s"])
 	var cue := Rules.GOLF_FU_GAUNTLET_CYCLE * 3.0 - 1.0 - Rules.GOLF_FU_GAUNTLET_RELEASE
-	var clean := 0
-	var tried := 0
+	var missed: Array = []
 	for speed: float in [6.5, 7.0, 7.5, 8.0]:
-		for off: float in ([-0.2, 0.0, 0.2] if speed >= 7.0 and speed <= 7.5 else [0.0]):
-			tried += 1
+		for off: float in [-0.3, -0.15, 0.0, 0.15, 0.3]:
 			var run := _from_mark(first, cue + off, speed)
-			if int(run[0]) == 0 and float(run[1]) > float(_dummy(GAUNTLET[2])["s"]) + 2.3:
-				clean += 1
-	t.check(clean == tried, "from the mark on the cue at 6.5-8 m/s (7-7.5 also 0.2 s early or late): %d of %d through" % [clean, tried])
-	var late := _from_mark(first, cue + Rules.GOLF_FU_GAUNTLET_RELEASE, 7.0)
-	t.check(int(late[0]) > 0, "let go on the DONG instead it is batted (%d bats)" % late[0])
+			if int(run[0]) > 0 or float(run[1]) < float(_dummy(GAUNTLET[2])["s"]) + 2.3:
+				missed.append("%.1f m/s %+.2f s" % [speed, off])
+	t.check(missed.is_empty(), "from the mark at 6.5-8 m/s, up to 0.3 s early or late, every ball gets through (missed: %s)" % [str(missed)])
+	var late := _from_mark(first, cue + 1.2, 7.0)
+	t.check(int(late[0]) > 0, "let go 1.2 s late it is batted (%d bats)" % late[0])
 	t.done()
 
 
@@ -381,9 +380,18 @@ func _solo(hole: String, animal: String, budget: float) -> float:
 
 
 func test_bots_hole_out_past_the_dummies() -> void:
-	for animal: String in ["tiger", "elephant", "mouse"]:
+	for animal: String in Rules.ANIMALS.keys():
 		var took := _solo(HOLE, animal, 150.0)
 		t.check(took < 150.0, "a lone %s bot holes out on %s (%.0f s)" % [animal, HOLE, took])
+	t.done()
+
+
+## Every animal's lone bot holes out on the real hole, Bamboo Bend, past
+## dummy A, through the gauntlet and under dummy B.
+func test_every_bot_holes_out_on_bamboo_bend() -> void:
+	for animal: String in Rules.ANIMALS.keys():
+		var took := _solo("new_bamboo_bend", animal, 150.0)
+		t.check(took < 150.0, "a lone %s bot holes out on new_bamboo_bend (%.0f s)" % [animal, took])
 	t.done()
 
 
