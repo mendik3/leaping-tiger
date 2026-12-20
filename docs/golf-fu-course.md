@@ -73,7 +73,7 @@ Times corrected throughout:
   - every stream ending in its pool
   - no taper steeper than 0.2 m of half-width per metre
   - the abacus starting closed (every gap under 0.9 m, the narrowest fighter)
-  - walkers of each size, and balls, fitting through the gauntlet's wave with at least 0.3 s of slack
+  - balls at 8-11.2 m/s fitting through the gauntlet's wave with at least 0.3 s of slack (tested); walkers of each size fitting through (measured, not yet a test: only 0.05-0.35 s on the early side)
 - The script holds every waypoint, width station, height and obstacle position, for a builder to copy.
 
 ## The course at a glance
@@ -255,8 +255,10 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - **Fighters** walking in beside the posts at 5.5 m/s get through if they reach dummy 1's sweep from 0.05-0.35 s before the DONG (by side) to 0.9-1.35 s after it (heavy, radius 0.7, to light), measured with the 2 s opening. So walking in on the DONG is safe, with most of the slack on the late side. The Front-runner can walk it.
     - **A ball:** the polished lacquer starts at the pace mark (s 78), so the approach barely slows a ball, though the 0.6 m rise to the gauntlet does.
       - The mark (s 80) lights, with a soft tick, `GOLF_FU_GAUNTLET_RELEASE` 0.1 s before the DONG: the ball's cue.
-      - Each animal's softest Swing from the mark gets through when let go on the cue, with at least 0.3 s to spare either side. That is 8-8.1 m/s for heavies and mediums, and 10.7-11.2 m/s for lights. Tested on Bamboo Bend.
-      - Lights have no softer Swing. Their charge below the projectile window (under 0.34 for the mouse) is still a Combo tap (under `COMBO_TAP_TIME` 0.17 s), so their least Swing is just past the window (charge 0.66-0.73).
+      - A ball at 8-11.2 m/s from the mark gets through when let go on the cue, with at least 0.3 s to spare either side. Tested on Bamboo Bend.
+      - That band holds each animal's bots' softest Swing: 8-8.1 m/s for heavies and mediums, 10.7-11.2 m/s for lights. For lights, a charge below the projectile window is still mostly a Combo tap.
+      - A player's softer Swing (about 7.5 m/s for heavies and mediums, a little more for the rabbit, frog and duck) gets through only if let go about 0.3 s early.
+      - The band's edges are tight: the mouse's 11.24 m/s has just 0.3 s on the early side, and 8 m/s about 0.35 s on the late side. A change to the Swing's ball speeds may move it.
       - Before, the approach was normal floor, and lights could never make it.
       - At 6.5 m/s or slower the ball never makes it: the rise slows it into dummy 3's arms.
     - Early or late, an arm bats it back.
@@ -829,7 +831,7 @@ All of these live inside the Golf-Fu Hazard, `RoundSim`'s Golf-Fu branches, `Fig
   - a boat carries a ball to the dock
   - the pachinko board is deterministic
   - a bead slides and stops, and blocks a fighter
-- **Kept gimmicks:** the gauntlet passes a 6.5 m/s ball and a heavy walker entering on the DONG, and bats back a ball 0.6 s off. Each kicker's numbers hold. A Riser near a rail can't throw a ball over it.
+- **Kept gimmicks:** the gauntlet passes an 8-11.2 m/s ball let go on the cue, and bats back one let go 1.2 s late. Each kicker's numbers hold. A Riser near a rail can't throw a ball over it.
 - **Bots, gating each hole:** a lone bot of each archetype holes out on 20 seeds within twice the hole's expected time (length / 5.5 + 2.0 s per stroke, times 1.5 for gimmicks).
 
 ## Suggested build order (one builder helper each, Fable review on each)

@@ -9,14 +9,20 @@ Branch `worktree-agent-adbd2c3f30ca45b25` (= golf-fu/strikers). main (ball surfa
 - The ball cue `GOLF_FU_GAUNTLET_RELEASE` is now **0.1 s** before the DONG.
   - The 0.45 s from round 3 was tuned on a flat stand-in for lacquer.
   - On the real hole, the 0.6 m rise before the gauntlet slows the ball, which moves the window.
-- **Finding:** lights have no soft Swing.
-  - Anything below the projectile window is still a Combo tap (`COMBO_TAP_TIME` 0.17 s).
-  - So the least Swing a light can make is charge 0.66-0.73, which is 10.7-11.2 m/s.
-  - Heavies' and mediums' least Swing is 8-8.1 m/s.
+- The bots' softest legal Swing (`GolfFuStrike.legal_charge`, which includes bot margins):
+  - lights: charge 0.66-0.73, which is 10.7-11.2 m/s;
+  - heavies and mediums: 8-8.1 m/s.
+  - For lights, a charge below the projectile window is still mostly a Combo tap.
   - The spec's "charge 0.1-0.3 for everyone" was wrong.
+  - Players can go softer, to about 7.5 m/s for most. That pace is clear only up to 0.1 s before the DONG, so it needs letting go about 0.3 s early.
+  - For rabbit, frog and duck, the 0.66 is a float tie in `legal_charge`: a nudge to the tap time or the projectile window flips it to about 0.34.
 - The test now runs on new_bamboo_bend with builder A's real lacquer, not the stand-in.
-  - Every animal's softest Swing, let go 0.3 s early to 0.3 s late, gets through.
-  - Let go 1.2 s late, it is batted.
+  - It covers 8-11.2 m/s in steps, plus each animal's exact softest speed, each let go 0.3 s early to 0.3 s late. All get through.
+  - Let go 1.2 s late, the ball is batted.
+- **The margin is tight.**
+  - The mouse's 11.24 m/s has exactly 0.3 s on the early side, and 8 m/s has 0.35 s on the late side.
+  - A longer opening barely helps: 2.2 s gave only +0.05 s.
+  - main's shot rework may move this. The test `test_strike_speeds_match_a_real_swing` will catch speed drift.
 - Clear release windows on Bamboo Bend, relative to the DONG:
 
   | Speed (m/s) | Clear window (s) |
@@ -27,7 +33,9 @@ Branch `worktree-agent-adbd2c3f30ca45b25` (= golf-fu/strikers). main (ball surfa
   | 11.2 | -0.4 to +0.85 |
 
 - Walkers beside the posts at 5.5 m/s get through if they reach dummy 1's sweep between 0.05-0.35 s before the DONG and 0.9-1.35 s after it. The spec is updated.
-- **Decision:** the cue tick now lands 0.1 s before the DONG, so the two nearly coincide. It may be worth a listen.
+- **Decisions:**
+  - The cue tick now lands 0.1 s before the DONG, so the two nearly coincide. It may be worth a listen.
+  - Should player Swings under 8 m/s also fit? That would need a different design.
 
 ### Bots (item 2)
 - Every animal holes out alone on every striker test hole and on new_bamboo_bend. The rabbit takes 27 s on test_mook_jongs.
@@ -55,7 +63,7 @@ Branch `worktree-agent-adbd2c3f30ca45b25` (= golf-fu/strikers). main (ball surfa
     - The gong gate's projectile strike has no `"by"`.
 
 ### Results
-- `--import` is clean. test_rules: ALL TESTS PASSED. smoke.sh: PASS.
+- `--import` is clean. test_rules: ALL TESTS PASSED (rerun after the band test). smoke.sh: PASS on 03be29d. The changes since then are tests, docs and comments only.
 
 ### Still open from before
 - The `bot_target` and `bot_swing` hooks: keep them, or fold them in?
