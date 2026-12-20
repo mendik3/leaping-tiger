@@ -47,7 +47,7 @@ func test_bot_gate() -> void:
 
 func test_bots_from_the_streams_and_slots() -> void:
 	var limit := GolfFuHoleChecks.budget(HOLE, STROKES)
-	GolfFuHoleChecks.from_spot(t, HOLE, "elephant", 60.0, 2.8, limit)  # stream 1, near its pool
+	GolfFuHoleChecks.from_spot(t, HOLE, "elephant", 60.0, -2.8, limit)  # stream 1, near its pool
 	GolfFuHoleChecks.from_spot(t, HOLE, "mouse", 118.0, -2.0, limit)  # above the board
 	GolfFuHoleChecks.from_spot(t, HOLE, "tiger", 142.0, 1.1, limit, 3)  # in the sand slot
 	GolfFuHoleChecks.from_spot(t, HOLE, "duck", 178.0, -3.3, limit, 5)  # stream 2, near its pool

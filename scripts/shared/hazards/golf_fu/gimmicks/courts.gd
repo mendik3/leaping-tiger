@@ -177,7 +177,11 @@ static func _crossing(ring: Dictionary, at: Vector2, to: Vector2) -> Vector2:
 ## Bots through the wall: to the gate the walk crosses at, wait there on this
 ## side (GOLF_FU_COURT_BOT_WAIT m off the wall) until a door lines up, then
 ## straight through.
-func bot_goal(course: GolfFu, _id: int, at: Vector2, to: Vector2) -> Vector2:
+## A spot just past the wall while the bot's own ball is inside (a stand
+## behind a ball resting against the wall, its line into the court) is no
+## reason to go out and back in: the bot stands inside instead,
+## GOLF_FU_COURT_BOT_INSIDE m off the wall.
+func bot_goal(course: GolfFu, id: int, at: Vector2, to: Vector2) -> Vector2:
 	var t := course.clock
 	for ring: Dictionary in course.layout().get("court_rings", []):
 		var cross := _crossing(ring, at, to)
@@ -185,6 +189,11 @@ func bot_goal(course: GolfFu, _id: int, at: Vector2, to: Vector2) -> Vector2:
 			continue
 		var centre: Vector2 = ring["centre"]
 		var r := float(ring["radius"])
+		var d_to := to.distance_to(centre)
+		var own := course.ball_for(id)
+		var ball_in := own != null and Vector2(own.pos.x, own.pos.z).distance_to(centre) < r
+		if ball_in and at.distance_to(centre) < r and d_to < r + Rules.GOLF_FU_COURT_DEPTH + Rules.GOLF_FU_COURT_BOT_WAIT:
+			return centre + (to - centre) / d_to * (r - Rules.GOLF_FU_COURT_BOT_INSIDE)
 		var phi := (cross - centre).angle()
 		var g := 0 if _off(phi, float(ring["gates"][0])) <= _off(phi, float(ring["gates"][1])) else 1
 		var way := Vector2.from_angle(float(ring["gates"][g]))
