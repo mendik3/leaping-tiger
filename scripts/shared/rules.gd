@@ -569,6 +569,12 @@ const GOLF_FU_BEAD_BOT_OPEN := 14.0
 ## Bots: how near (m) the planned spot a bot must stand to play its ball
 ## through a gap.
 const GOLF_FU_BEAD_BOT_AT := 0.5
+## Bots: how far (m) past a bead's edge plus their own room they walk round
+## a bead in their way.
+const GOLF_FU_BEAD_BOT_ROUND := 0.3
+## Bots: after this long (s) on one unchanged abacus plan they leave it to
+## the brain's own play (its rescue) until the ball or the plan moves.
+const GOLF_FU_BEAD_BOT_GIVE_UP := 8.0
 ## How much of a ball's speed into a bead comes back: heavy wooden beads
 ## deaden a ball, so one off a shut rod doesn't skate far back down the
 ## lacquer.

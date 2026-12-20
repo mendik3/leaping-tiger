@@ -101,14 +101,11 @@ static func legal_charge(animal: String, charge: float) -> float:
 	return charge
 
 
-## A charge clear of every animal's projectile window (for a family that
-## doesn't know the fighter's animal): up past the widest window, as a Swing
-## let go inside one fires a projectile instead and never plays the ball.
-static func clear_of_window(charge: float) -> float:
-	var shortest := INF
-	for animal: String in Rules.ANIMALS:
-		shortest = minf(shortest, stat(animal, "charge_time"))
-	var clear := (Rules.PROJECTILE_WINDOW + Rules.DT) / shortest if shortest > 0.0 and shortest < INF else 0.1
-	if absf(charge - Rules.PROJECTILE_CHARGE) < clear:
-		return Rules.PROJECTILE_CHARGE + clear
-	return charge
+## A family's softened or hardened shot charge kept a Swing that plays the
+## ball: a tap (0) stays a tap; a charge inside this animal's projectile
+## window (where a Swing fires instead) is moved just past it.
+static func out_of_window(animal: String, charge: float) -> float:
+	var time := stat(animal, "charge_time")
+	if charge <= 0.0 or not Rules.projectile_ready(charge, time):
+		return charge
+	return Rules.PROJECTILE_CHARGE + (Rules.PROJECTILE_WINDOW + Rules.DT) / time

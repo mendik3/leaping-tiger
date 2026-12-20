@@ -245,7 +245,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
   - A 17 m tee lawn (s 0-18) tapers to 12 m round the first bend, then to 9 m before dummy A (s 52-59.5).
   - The fairway tapers again (s 81.5-89) into a 6 m walled lane, **the dummy gauntlet** (s 88.5-101.5), then the 6 m bamboo gate round the bend to s 116.
   - It widens to a 13 m green (s 140-150).
-  - Widths changed after the user's first play: a wider kickoff, and wide and narrow stretches in turn.
+  - Widths changed on the coordinator's brief after the first play: a wider kickoff, and wide and narrow stretches in turn.
 - **Gimmicks:**
   - **The dummy gauntlet:** three wooden dummies in a row (s 91, 95, 99; sweep 2.3 m), one group, neighbours turning opposite ways like gears.
     - Their tips stop 0.7 m from the bamboo walls, so no ball slips past.
@@ -318,7 +318,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - Fighters skid: they gain and lose walking speed slowly, and knocks carry 1.5x, so the hall's open sides are deadly.
     - The lacquer runs on over the green (to s 158).
   - **Sticky rice:** white rice-paste patches stop a ball dead, and fighters wade through them at 60%. Two patches lie on the tee court, one beside the green, and a catch line behind the cup.
-  - **The giant abacus:** three rods across the hall (s 111, 116, 121), three red beads each (1 m radius). At the start every gap on every rod is 0.6-0.8 m, too narrow for a ball (1.3 m) or the narrowest fighter (0.9 m, a light).
+  - **The giant abacus:** three rods across the hall (s 109.5, 116, 122.5: spaced 6.5 m so a ball can rest between them), three red beads each (1 m radius). Heavy wooden beads deaden a ball (it keeps 30% of its speed off one), so a ball off a shut rod does not skate back down the lacquer. At the start every gap on every rod is 0.6-0.8 m, too narrow for a ball (1.3 m) or the narrowest fighter (0.9 m, a light).
     - A strike shoves a bead along its rod; on lacquer it slides far.
     - Beads knock beads, so you can open a lane for yourself, or close one on a rival.
   - **The magnet jade:** a jade charm 2.8 m right of the cup pulls balls within 4.5 m. On the slick green it can sling a putt round into the cup, or out past it into the rice.

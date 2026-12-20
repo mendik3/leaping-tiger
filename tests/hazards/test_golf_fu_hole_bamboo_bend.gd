@@ -156,3 +156,29 @@ func _walk_in(at: float) -> Array:
 		for ev: Dictionary in s.events:
 			strikes += 1 if String(ev["t"]) == "golf_fu_mook_jongs_strike" else 0
 	return [strikes, course.progress_at(Vector2(f.pos.x, f.pos.z))]
+
+
+func test_lone_bots_hole_out_on_bamboo_bend() -> void:
+	Gate.lone_bots(t, HOLE, Rules.ANIMALS.keys(), [1])
+	t.done()
+
+
+func test_four_bots_finish_bamboo_bend() -> void:
+	Gate.four_bots(t, HOLE)
+	t.done()
+
+
+## Client prediction in the quiet lane, on the lacquer and in the gauntlet.
+func test_prediction_replay_on_bamboo_bend() -> void:
+	Gate.prediction(t, HOLE, [Vector2(16.0, -4.6), Vector2(84.0, 1.0), Vector2(95.0, 0.0)])
+	t.done()
+
+
+## Rollback with balls sent at the ski-jump and down the lacquer.
+func test_rollback_on_bamboo_bend() -> void:
+	var got := Gate.rollback_with(t, HOLE, [[400, 1, Vector2(82.0, -1.6), 13.0], [420, 2, Vector2(80.0, 0.0), 8.0],
+		[600, 3, Vector2(82.0, -1.6), 8.0]])
+	var events: Dictionary = got["events"]
+	t.check(events.has("golf_fu_kickers_launch") and events.has("golf_fu_kickers_back"),
+		"the rollback run launched a ball off the ski-jump and turned one back (%s)" % [events.keys()])
+	t.done()
