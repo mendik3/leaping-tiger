@@ -457,7 +457,7 @@ Path distance is `s` from the tee, across is `+` to the golfer's right, as in th
     - Fighters weigh their archetype weight and balls 0.2. The end heights swing ±1.2 m.
     - Balls roll downhill.
     - Fighters are drifted downhill at up to 2 m/s, so you walk uphill at first, then down. A rival stepping onto the far end holds it down against you.
-    - **It rocks** (added after the holes-3 review): a bronze bell hung under its pivot rocks the deck side to side on a 6 s cycle (`GOLF_FU_SEESAW_SWAY`): 3.4 s calm, then a roll pushing fighters across at up to 1.6 m/s. Time your step on with the calm.
+    - **It rocks** (added after the holes-3 review): a bronze bell hung under its pivot rocks the deck side to side on a 6 s cycle (`GOLF_FU_SEESAW_SWAY`): 3 s calm (a timed walk over its void span takes about 2.8 s), then a roll pushing fighters across at up to 1.6 m/s. Time your step on with the calm.
   - **Cloud steps:** each hairpin climbs a 0.5 m step over 1.6 m in its middle (`rises` in the hole data).
 - **Way out of the scrum:** a quiet lane behind a row of stone posts.
 - **Fighting:** the scrum, both bridges (sumo on a plank), the summit.

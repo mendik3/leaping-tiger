@@ -625,7 +625,7 @@ const GOLF_FU_TILE_RISE := 0.5
 ## void span (20 m, 13 m) if you step on as it starts; mid-roll, the push
 ## (about 2.2 x top m over the roll) carries a walker off its 3 m deck.
 const GOLF_FU_DRAGON_SWAY := Vector4(7.0, 3.0, 2.0, 0.0)
-const GOLF_FU_SEESAW_SWAY := Vector4(6.0, 3.4, 1.6, 1.5)
+const GOLF_FU_SEESAW_SWAY := Vector4(6.0, 3.0, 1.6, 1.5)
 const GOLF_FU_SWAY_BOT_SLACK := 0.3  ## s of calm to spare a bot wants before it steps on
 const GOLF_FU_TILE_BOT_CLEAR := 6.0  ## m: a bot crosses only with no rival this near the tiles
 ## Turning courtyard (gimmicks/courts.gd): a round floor with a ring wall
