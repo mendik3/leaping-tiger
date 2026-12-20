@@ -77,18 +77,25 @@ func test_the_gauntlet_is_a_timed_blockade() -> void:
 	t.done()
 
 
-## On the hole itself (its real lacquer): a soft ball let go from the pace
-## mark on the cue runs the wave through; let go well late, an arm bats it.
+## On the hole itself (its real lacquer and rise): a ball let go from the
+## pace mark beside the posts on the cue, at every animal's softest Swing,
+## runs the wave through; let go well late, an arm bats it.
 func test_a_soft_ball_on_the_cue_runs_the_gauntlet() -> void:
 	var cue := Rules.GOLF_FU_GAUNTLET_CYCLE * 3.0 - 1.0 - Rules.GOLF_FU_GAUNTLET_RELEASE
+	var speeds: Array[float] = []
+	for animal: String in Rules.ANIMALS.keys():
+		var v := snappedf(GolfFuStrike.shot_speed(animal, GolfFuStrike.legal_charge(animal, 0.0)), 0.01)
+		if not speeds.has(v):
+			speeds.append(v)
 	var missed: Array = []
-	for speed: float in [6.5, 7.5]:
+	for speed: float in speeds:
 		for off: float in [-0.2, 0.0, 0.2]:
 			var run := _from_mark(cue + off, speed)
 			if int(run[0]) > 0 or float(run[1]) < 101.5:
 				missed.append("%.1f m/s %+.1f s (s %.1f)" % [speed, off, float(run[1])])
-	t.check(missed.is_empty(), "on the cue at 6.5-7.5 m/s every ball gets past the gauntlet (missed: %s)" % [str(missed)])
-	var late := _from_mark(cue + 1.2, 7.0)
+	t.check(missed.is_empty(), "on the cue at every animal's softest Swing (%s m/s) every ball gets past the gauntlet (missed: %s)" % [
+		str(speeds), str(missed)])
+	var late := _from_mark(cue + 1.2, 9.0)
 	t.check(int(late[0]) > 0 and float(late[1]) < 101.5, "1.2 s late it is batted back (%d bats)" % int(late[0]))
 	t.done()
 
@@ -117,7 +124,7 @@ func _from_mark(launch: float, speed: float) -> Array:
 	var ball := course.ball_for(1)
 	var from := GolfFu.path_point(spec, 91.0 - Rules.GOLF_FU_GAUNTLET_MARK, 1.6)
 	var along := from.direction_to(GolfFu.path_point(spec, 91.0, 1.6))
-	ball.pos = Vector3(from.x, 0.0, from.y)
+	ball.pos = Vector3(from.x, course.floor_height(from), from.y)
 	ball.vel = Vector3(along.x * speed, 0, along.y * speed)
 	var bats := 0
 	for i in ceili(5.0 / Rules.DT):

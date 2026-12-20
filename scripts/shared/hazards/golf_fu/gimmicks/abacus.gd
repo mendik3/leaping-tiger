@@ -154,7 +154,7 @@ func round_step(course: GolfFu, sim: RoundSim) -> void:
 			continue
 		var at := Vector2(float(ev["x"]), float(ev["z"]))
 		for j in count:
-			if bead_at(spec, j).distance_to(at) <= float(rod_of(spec, j)["r"]) + 0.5:
+			if bead_at(spec, j).distance_to(at) <= float(rod_of(spec, j)["r"]) + Rules.GOLF_FU_BEAD_PROJECTILE_ROOM:
 				shove(spec, sim, j, Vector2(float(ev.get("fx", 0.0)), float(ev.get("fz", 0.0))) * Rules.GOLF_FU_BEAD_STRIKE, at)
 				break
 	# A fighter knocked into a bead (its pace into it last tick; walking is too slow).
