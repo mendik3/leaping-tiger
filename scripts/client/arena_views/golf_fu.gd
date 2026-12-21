@@ -42,6 +42,32 @@ const RAVINES := {
 	"thunder_drums": [Color("5a3a2c"), 0.0],
 }
 const RAVINE_Y := -2.6
+## A winding hole's fairway shader (_ribbon), and each hole's mown look to
+## suit its mood (docs/golf-fu-course.md): pattern 0 bands across the path,
+## 1 a chequer, 2 waved bands, 3 slanted bands; band: m per band; contrast:
+## how much lighter and darker the bands are; grain: fine mottling; specks:
+## the share of 0.33 m cells with a fleck of speck_colour (petals, frost, ash).
+const FLOOR_SHADER := preload("res://scripts/client/arena_views/golf_fu_floor.gdshader")
+const FLOOR_LOOKS := {
+	# Misty jade dawn: soft broad bands, gold motes of light.
+	"bamboo_bend": {"pattern": 0, "band": 2.4, "contrast": 0.05, "grain": 0.04, "specks": 0.03, "speck_colour": Color("e8d68a")},
+	# Lantern-lit palace garden: a neat chequered lawn.
+	"lantern_banks": {"pattern": 1, "band": 2.2, "contrast": 0.045, "grain": 0.035},
+	# Moonlit winter palace: a wide chequer under frost.
+	"jade_pavilion": {"pattern": 1, "band": 2.8, "contrast": 0.04, "grain": 0.03, "specks": 0.12, "speck_colour": Color("e6eef2")},
+	# Drum-temple festival: bold bands, red paper confetti.
+	"thunder_drums": {"pattern": 0, "band": 2.0, "contrast": 0.07, "grain": 0.045, "specks": 0.04, "speck_colour": Color("d0493a")},
+	# Monastery at dusk: wide quiet bands, mossy mottling, cedar needles.
+	"bell_temple": {"pattern": 0, "band": 3.0, "contrast": 0.04, "grain": 0.06, "specks": 0.05, "speck_colour": Color("5a4a36")},
+	# The festival river: bands that ripple like water.
+	"river_festival": {"pattern": 2, "band": 2.2, "contrast": 0.06, "grain": 0.04, "specks": 0.03, "speck_colour": Color("ffcf5a")},
+	# Ember twilight: bands dusted with ash.
+	"dragon_spine": {"pattern": 0, "band": 2.2, "contrast": 0.06, "grain": 0.05, "specks": 0.1, "speck_colour": Color("4a4040")},
+	# Bright mill noon: slanted bands, crisp and fresh.
+	"waterfall_run": {"pattern": 3, "band": 2.0, "contrast": 0.07, "grain": 0.035},
+	# Golden sunset over the clouds: a soft chequer with blossom petals.
+	"cloud_stair": {"pattern": 1, "band": 2.6, "contrast": 0.045, "grain": 0.03, "specks": 0.04, "speck_colour": Color("f2c4cf")},
+}
 const LOST_WATER := Color("2f6f86")  ## a lost-ball zone's water
 const FAIRWAY_WIDTH := 6.4
 const GREEN_RADIUS := 3.4
@@ -282,7 +308,8 @@ func _rail_posts(trim: Material) -> void:
 			var a := _outline[k - 1]
 			var b := _outline[k]
 			run += a.distance_to(b)
-			if run >= POST_STEP and _outline_railed[k]:
+			# (Not right beside where a floor piece leaves: its own rails are there.)
+			if run >= POST_STEP and _outline_railed[k] and GolfFuFloor.piece_room(_spec, b) < -0.4:
 				run = 0.0
 				var out := GolfFu.path_nearest(_spec, b)[0] as Vector2
 				var spot := b + out.direction_to(b) * RAIL_THICK * 0.5
@@ -656,11 +683,15 @@ func _cap(out: Array[Vector2], s: float, turn: float) -> void:
 		_outline_railed.append(railed)
 
 
-## The fairway itself: a vertex-coloured ribbon along the path (rows along,
-## ACROSS columns across) and a half disc at each end, at the ground's height.
+## The fairway itself: a ribbon along the path (rows along, ACROSS columns
+## across) and a half disc at each end, at the ground's height, drawn by
+## golf_fu_floor.gdshader per pixel (so its edges stay crisp at any distance)
+## from what each vertex carries: UV (s along, across), UV2 (room inside
+## the edge, slope), CUSTOM0 (bunker and lost-water distance, rail on each side).
 func _ribbon() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
 	var rows := ceili(_length / RIBBON_STEP)
 	var base := 0
 	for i in rows + 1:
@@ -668,11 +699,14 @@ func _ribbon() -> void:
 		var along: Array = GolfFu.path_at(_spec, s)
 		var d: Vector2 = along[1]
 		var w := GolfFu.width_at(_spec, s)
+		var left := (along[0] as Vector2) - Vector2(-d.y, d.x) * w
+		var right := (along[0] as Vector2) + Vector2(-d.y, d.x) * w
+		var rails := Vector2(_rail_drawn(s, -1.0, left), _rail_drawn(s, 1.0, right))
+		var slope := _slope(along[0], d)
 		for j in ACROSS + 1:
 			var off := lerpf(-w, w, float(j) / ACROSS)
 			var at := (along[0] as Vector2) + Vector2(-d.y, d.x) * off
-			st.set_color(_ribbon_colour(at, s, off))
-			st.add_vertex(Vector3(at.x, _h(at), at.y))
+			_floor_vertex(st, at, Vector2(s, off), w - absf(off), slope, rails)
 	_grid_indices(st, base, rows + 1, ACROSS + 1)
 	base += (rows + 1) * (ACROSS + 1)
 	# The two round ends, as polar grids (rings out from the end, angle round).
@@ -681,24 +715,105 @@ func _ribbon() -> void:
 		var d: Vector2 = along[1]
 		var start := Vector2(-d.y, d.x).angle() + (PI if s > 0.0 else 0.0)
 		var w := GolfFu.width_at(_spec, s)
+		var railed := float(GolfFu.railed(_spec, s, 1.0) and GolfFu.railed(_spec, s, -1.0))
+		var slope := _slope(along[0], d)
 		var rings := 16
 		var spokes := 40
 		for i in rings + 1:
 			var r := w * i / rings
 			for j in spokes + 1:
 				var at := (along[0] as Vector2) + Vector2.from_angle(start + PI * j / spokes) * r
-				st.set_color(_ribbon_colour(at, s, r))  # r: how near the rail, as off is on the ribbon
-				st.add_vertex(Vector3(at.x, _h(at), at.y))
+				# s and across carry on past the end (the mown pattern
+				# continues); the room inside the edge is round the end.
+				var rel := at - (along[0] as Vector2)
+				_floor_vertex(st, at, Vector2(s + rel.dot(d), rel.dot(Vector2(-d.y, d.x))), w - r, slope,
+					Vector2(railed, railed))
 		_grid_indices(st, base, rings + 1, spokes + 1)
 		base += (rings + 1) * (spokes + 1)
 	st.generate_normals()
 	var ground := MeshInstance3D.new()
 	ground.mesh = st.commit()
-	var m := ModelKit.mat(Color.WHITE)
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	ground.material_override = m
+	ground.material_override = _floor_material()
 	add_child(ground)
+
+
+## One fairway vertex: where it is, (s, across), how far inside the edge,
+## the slope along, and whether each side's rail is drawn (1) or not (0).
+func _floor_vertex(st: SurfaceTool, at: Vector2, path: Vector2, room: float, slope: float, rails: Vector2) -> void:
+	var pc := path if path.x >= 0.0 and path.x <= _length else GolfFu.path_coords(_spec, at)
+	st.set_uv(path)
+	st.set_uv2(Vector2(room, slope))
+	st.set_custom(0, Color(_sand_room(at, pc), _lost_room(at, pc), rails.x, rails.y))
+	st.add_vertex(Vector3(at.x, _h(at), at.y))
+
+
+## Whether the rail along this side is drawn at s (not an "open" stretch, nor
+## where a floor piece leaves the band): as _path_outline has it.
+func _rail_drawn(s: float, side: float, edge: Vector2) -> float:
+	return float(GolfFu.railed(_spec, s, side) and GolfFuFloor.piece_room(_spec, edge) < 0.0)
+
+
+## How steeply the ground climbs along the path here (m per m).
+func _slope(at: Vector2, d: Vector2) -> float:
+	return absf(_h(at + d * 0.3) - _h(at - d * 0.3)) / 0.6
+
+
+## How far inside a rectangle a point is (m; below 0 outside).
+static func _rect_room(rect: Rect2, p: Vector2) -> float:
+	return minf(minf(p.x - rect.position.x, rect.end.x - p.x), minf(p.y - rect.position.y, rect.end.y - p.y))
+
+
+## How far inside a bunker this spot is (m; below 0 outside), as
+## GolfFu.in_sand has them: plain rectangles and patches along the path (pc:
+## the spot's (s, across)).
+func _sand_room(at: Vector2, pc: Vector2) -> float:
+	var best := -10.0
+	for sand: Rect2 in _spec["sand"]:
+		best = maxf(best, _rect_room(sand, at))
+	for patch: Rect2 in _spec.get("path_sand", []):
+		best = maxf(best, _rect_room(patch, pc))
+	return best
+
+
+## How far inside a lost-ball zone's rectangle this spot is (m; below 0
+## outside). Its circles are the shader's (lost_circles), exact per pixel.
+func _lost_room(at: Vector2, pc: Vector2) -> float:
+	var best := -10.0
+	for zone: Variant in _spec["lost"]:
+		if zone is Rect2:
+			best = maxf(best, _rect_room(zone as Rect2, at))
+	for patch: Rect2 in _spec.get("path_lost", []):
+		best = maxf(best, _rect_room(patch, pc))
+	return best
+
+
+## The fairway's material: this hole's palette and look (FLOOR_LOOKS).
+func _floor_material() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = FLOOR_SHADER
+	var look: Dictionary = FLOOR_LOOKS.get(_course, {})
+	m.set_shader_parameter("rough_colour", _palette[0])
+	m.set_shader_parameter("mown_colour", _palette[1])
+	m.set_shader_parameter("sand_colour", _palette[2])
+	m.set_shader_parameter("water_colour", LOST_WATER)
+	m.set_shader_parameter("line_colour", Color("e0d0a1"))
+	m.set_shader_parameter("speck_colour", look.get("speck_colour", Color.WHITE))
+	m.set_shader_parameter("cup", _spec["cup"])
+	m.set_shader_parameter("green_radius", GREEN_RADIUS)
+	m.set_shader_parameter("tee_s", _s_tee)
+	m.set_shader_parameter("pattern", int(look.get("pattern", 0)))
+	m.set_shader_parameter("band", float(look.get("band", 2.2)))
+	m.set_shader_parameter("contrast", float(look.get("contrast", 0.05)))
+	m.set_shader_parameter("grain", float(look.get("grain", 0.04)))
+	m.set_shader_parameter("specks", float(look.get("specks", 0.0)))
+	var circles := PackedVector3Array()
+	for zone: Variant in _spec["lost"]:
+		if zone is Vector3 and circles.size() < 8:
+			circles.append(zone as Vector3)
+	m.set_shader_parameter("lost_count", circles.size())
+	circles.resize(8)
+	m.set_shader_parameter("lost_circles", circles)
+	return m
 
 
 ## Two triangles a cell over a grid of vertices from `base`, `rows` by
@@ -709,45 +824,6 @@ func _grid_indices(st: SurfaceTool, base: int, rows: int, cols: int) -> void:
 			var k := base + i * cols + j
 			for v: int in [k, k + cols, k + 1, k + 1, k + cols, k + cols + 1]:
 				st.add_index(v)
-
-
-## A winding hole's ground colour: mown bands across the path, a strip of
-## rough along each rail, the tee, the green round the cup, bunkers, a white
-## line at the edge and a faint contour every half metre of height.
-func _ribbon_colour(at: Vector2, s: float, off: float) -> Color:
-	var rough: Color = _palette[0]
-	var mown: Color = _palette[1]
-	var w := GolfFu.width_at(_spec, s)
-	var c := mown.lightened(0.05) if int(floor(s / 2.2)) % 2 == 0 else mown.darkened(0.07)
-	if absf(off) > w - 0.8:
-		c = rough.lightened(0.04 * sin(at.x * 1.7 + at.y * 2.3) * sin(at.x * 0.6 - at.y * 1.1))
-	if absf(s - _s_tee) < 1.4 and absf(off) < w - 0.8:
-		c = mown.lightened(0.1)
-	var d := at.distance_to(_spec["cup"])
-	if d < GREEN_RADIUS + 0.45:
-		c = mown.darkened(0.04)
-	if d < GREEN_RADIUS:
-		c = mown.lightened(0.16)
-		if absf(d - 1.3) < 0.12 or absf(d - 2.3) < 0.12:
-			c = mown.lightened(0.24)
-	for sand: Rect2 in _spec["sand"]:
-		if sand.grow(0.15).has_point(at):
-			c = (_palette[2] as Color).darkened(0.3)
-		if sand.has_point(at):
-			c = _palette[2]
-			if int(floor((s + 100.0) / 0.5)) % 2 == 0:
-				c = c.darkened(0.08)
-	if GolfFu.in_sand(_spec, at):
-		c = _palette[2]
-		if int(floor((s + 100.0) / 0.5)) % 2 == 0:
-			c = c.darkened(0.08)
-	if GolfFu.in_lost(_spec, at):
-		c = LOST_WATER.lightened(0.1 * sin(at.x * 2.1 + at.y * 1.3))
-	if fposmod(_h(at), 0.5) < 0.035:
-		c = c.lightened(0.12)
-	if absf(off) > w - 0.12 and GolfFu.railed(_spec, s, signf(off)):
-		c = Color("e0d0a1")
-	return c
 
 
 ## The fairway's slab: rock edges SLAB m thick all round, under them stone
