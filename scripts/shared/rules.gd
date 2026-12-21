@@ -6,7 +6,7 @@ extends RefCounted
 ## Smash splat; never set in a real match.
 static var demo_smash := false
 ## Debug only (`-- --twist ID` on the host, with Twists on): every Twist is
-## this one (a Rules.TWISTS key) and the first starts DEMO_TWIST_FIRST seconds
+## this one (a Rules.TWISTS key, or "all" for each in turn) and the first starts DEMO_TWIST_FIRST seconds
 ## into a Round. Travels in match_start like demo_smash, so every peer plays it.
 static var demo_twist := ""
 const DEMO_TWIST_FIRST := 2.0
@@ -4625,6 +4625,10 @@ const AI_TAUNTS_ANIMAL := {
 # time; none start in sudden death. Coded in scripts/shared/twists.gd, part of
 # the deterministic Match simulation on every peer (ADR 0005, ADR 0011).
 const TWISTS_DEFAULT_ON := true
+## Mayhem mode (a Room switch shown with Twists on): every Twist in turn, back
+## to back: the first at fight_time MAYHEM_FIRST, then one every MAYHEM_EVERY s.
+const MAYHEM_FIRST := 3.0
+const MAYHEM_EVERY := 10.0
 ## fight_time of the first twist, then a random gap between the end of one and
 ## the start of the next.
 const TWIST_FIRST := 12.0

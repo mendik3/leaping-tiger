@@ -18,7 +18,7 @@ var drops: Array = []        ## coconuts: [x, z, seconds until it lands], one pe
 var peach: Vector2 = Vector2.ZERO  ## where the golden peach sits
 var history: Array[String] = []    ## every twist this round, in order (playtest log)
 var seed_value: int = 0            ## replays this round's twists (playtest log)
-var only: String = ""              ## debug (--twist): every twist is this one
+var only: String = ""              ## --twist: every twist is this one; "all" (Mayhem mode too): each in turn
 var began_at: float = 0.0          ## fight_time the running twist started at
 ## Firecracker String: the Nian's lane, a chord from lane_from (where it
 ## appears) to lane_to (where it runs off), seconds since the twist began, and
@@ -87,13 +87,15 @@ func round_step(sim: RoundSim) -> void:
 
 
 func _start(sim: RoundSim) -> void:
-	var pool: Array = Rules.TWISTS.keys() if only == "" else [only]
+	var pool: Array = Rules.TWISTS.keys() if only == "" or only == "all" else [only]
 	if sim.hazard is GongGolf or sim.hazard is GolfFu:
 		for k: String in Rules.TWISTS_NOT_IN_BALL_GAMES:
 			pool.erase(k)
 	if pool.is_empty():
 		next_at = sim.fight_time + Rules.TWIST_GAP_MAX  # nothing that fits this mode
 		return
+	if only == "all":  # debug (--twist all): every Twist in turn
+		pool = [pool[(pool.find(_last) + 1) % pool.size()]]
 	if pool.size() > 1:
 		pool.erase(_last)
 	began_at = sim.fight_time
@@ -169,8 +171,8 @@ func _end(sim: RoundSim) -> void:
 	drops.clear()
 	_bao_clear()
 	next_at = sim.fight_time + _rng.randf_range(Rules.TWIST_GAP_MIN, Rules.TWIST_GAP_MAX)
-	if only != "":  # debug (--twist): one every DEMO_TWIST_EVERY seconds
-		next_at = maxf(sim.fight_time, began_at + Rules.DEMO_TWIST_EVERY)
+	if only != "":  # Mayhem mode or --twist: one every MAYHEM_EVERY / DEMO_TWIST_EVERY seconds
+		next_at = maxf(sim.fight_time, began_at + (Rules.MAYHEM_EVERY if only == "all" else Rules.DEMO_TWIST_EVERY))
 	sim.events.append({"t": "twist_end"})
 
 
@@ -496,6 +498,11 @@ func strike_landed(sim: RoundSim, by: Fighter, to: Fighter) -> void:
 
 
 ## Whether fighter id holds the bun now (the warning included).
+## The Twist that ran last (Mayhem mode carries its turns over from the round before).
+func set_last(id: String) -> void:
+	_last = id
+
+
 func bao_holding(id: int) -> bool:
 	return kind == "bao" and bao_phase != BaoPhase.AFTER and bao_holder == id and id != -1
 

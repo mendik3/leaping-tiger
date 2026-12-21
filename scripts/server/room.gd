@@ -21,6 +21,7 @@ var in_match: bool = false
 var players: Dictionary = {}  ## fighter id -> {"name", "animal", "wins", "team", "bot"} (a bot also "level"), join order
 var arena_choice: String = Rules.RANDOM_ARENA  ## an arena id, or Rules.RANDOM_ARENA
 var twists: bool = Rules.TWISTS_DEFAULT_ON  ## random happenings mid-round (glossary: Twist)
+var mayhem: bool = false  ## Mayhem mode: with Twists on, every Twist in turn, back to back
 ## Training mode (ADR 0012): one person and a dummy bot (Rules.DUMMY_MODES),
 ## a Match that never ends, no Twists or Teams. Set with set_training().
 var training: bool = false
@@ -257,6 +258,13 @@ func set_twists(on: bool) -> void:
 	broadcast_state()
 
 
+func set_mayhem(on: bool) -> void:
+	if in_match or training:
+		return
+	mayhem = on
+	broadcast_state()
+
+
 ## Teams mode on or off. Turning it on deals everyone out to the two teams in
 ## join order, so the teams start as even as they can be.
 func set_teams(on: bool) -> void:
@@ -402,7 +410,7 @@ func start_match() -> String:
 	_resync_at.clear()
 	_ran_at.clear()
 	_hits.clear()
-	var start := {"seed": _rng.randi(), "entries": entries, "arena": arena_choice, "twists": twists,
+	var start := {"seed": _rng.randi(), "entries": entries, "arena": arena_choice, "twists": twists, "mayhem": mayhem,
 		"teams": teams, "delay": input_delay, "demo_smash": Rules.demo_smash, "demo_twist": Rules.demo_twist, "practice": training,
 		"mode": mode, "stocks": stock_count, "boss": boss_choice, "rung": boss_rung, "hole": hole_choice}
 	session = RollbackSession.new(match_from(start))
@@ -424,6 +432,7 @@ static func match_from(start: Dictionary) -> MatchSim:
 		Rules.boss_of_mode(String(start.get("mode", "")), String(start.get("boss", ""))), int(start.get("rung", 0)),
 		String(start.get("hole", Rules.GOLF_FU_FULL_COURSE)))
 	m.demo_smash = bool(start.get("demo_smash", false))
+	m.mayhem = bool(start.get("mayhem", false))
 	m.use_demo_twist(String(start.get("demo_twist", "")))
 	return m
 
@@ -669,7 +678,7 @@ func broadcast_state() -> void:
 			entry["level"] = p["level"]
 		list.append(entry)
 	var data := {"code": code, "phase": "match" if in_match else "lobby", "players": list,
-		"arena": arena_choice, "twists": twists, "teams": teams, "team_wins": team_wins.duplicate(),
+		"arena": arena_choice, "twists": twists, "mayhem": mayhem, "teams": teams, "team_wins": team_wins.duplicate(),
 		"mode": mode, "stocks": stock_count, "boss": boss_choice, "rung": boss_rung, "boss_reached": boss_reached,
 		"hole": hole_choice,
 		"played": matches_played, "match_winner": match_winner, "match_team": match_team,

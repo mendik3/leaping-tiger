@@ -339,6 +339,7 @@ var _twist_cue: TwistCue
 var _mist: MistReveal  ## the Round-start mist torn off the Arena
 var _ink_backdrop: InkBackdrop  ## the ink-wash valley behind the menu and Room
 var _twists_check: WackoToggle  ## Wacko mode: Twists on or off
+var _mayhem_button: Button  ## Mayhem mode (shown with Wacko mode on): every Twist in turn
 var _balance_bars: Dictionary = {}  ## id -> BalanceGauge
 var _director: TrailerDirector = null  ## --trailer-shot: a staged shot for the trailer, no server
 var _cam_fov: float = 50.0  ## the camera's field of view before kicks (a trailer shot sets its own)
@@ -688,6 +689,9 @@ func _refresh_lobby() -> void:
 	_refresh_room_buttons()
 	_arena_select.set_choice(String(room.get("arena", Rules.RANDOM_ARENA)))
 	_twists_check.set_pressed_no_signal(bool(room.get("twists", Rules.TWISTS_DEFAULT_ON)))
+	_mayhem_button.set_pressed_no_signal(bool(room.get("mayhem", false)))
+	_mayhem_label(_mayhem_button.button_pressed)
+	_mayhem_button.visible = _twists_check.visible and _twists_check.button_pressed
 	var mine := _player(my_id)
 	var picks := {}
 	for p in room["players"]:
@@ -5444,6 +5448,14 @@ func _build_ui() -> void:
 		_sfx.play("ui_click", -3.0)
 		Net.set_twists(on))
 	lbox.add_child(_twists_check)
+	_mayhem_button = MenuKit.button(lbox, "", Callable(), 18)
+	_mayhem_button.toggle_mode = true
+	_mayhem_button.tooltip_text = "Mayhem mode: every Twist in turn, a new one every %d seconds" % int(Rules.MAYHEM_EVERY)
+	_mayhem_button.toggled.connect(func(on: bool) -> void:
+		_sfx.play("ui_click", -3.0)
+		_mayhem_label(on)
+		Net.set_mayhem(on))
+	_mayhem_label(false)
 	# Start sits at the foot of the column, the one big gold thing on the screen.
 	var push := Control.new()
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -6333,6 +6345,7 @@ func _refresh_room_buttons() -> void:
 		at = _hole_picker.item_count - 1
 	_hole_picker.select(maxi(0, at))
 	_twists_check.visible = not training and not golf and not boss
+	_mayhem_button.visible = _twists_check.visible and _twists_check.button_pressed
 	_arena_select.visible = not golf and not boss
 	_dummy_button.visible = training
 	if training:
@@ -6369,3 +6382,7 @@ func _apply_room_opts() -> void:
 	if opts.has("teams"):
 		Net.set_teams(true)
 
+
+## The Mayhem mode button's words for on or off.
+func _mayhem_label(on: bool) -> void:
+	_mayhem_button.text = "MAYHEM MODE: ON" if on else "Mayhem mode: off"

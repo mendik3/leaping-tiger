@@ -69,6 +69,11 @@ var demo_smash: bool = false
 ## Debug (--twist ID on the host): every Twist is this one, the first early.
 ## Set with use_demo_twist().
 var demo_twist: String = ""
+## Mayhem mode (Room switch, with Twists on): every Twist in turn, one every
+## MAYHEM_EVERY seconds. Set before the first round, like demo_twist.
+var mayhem: bool = false
+## The last Twist Mayhem mode ran, so the turns carry on from round to round.
+var mayhem_last: String = ""
 var sim: RoundSim = null
 ## This tick's events: the Round's own (RoundSim.events) plus the Match's
 ## ("round_over", "match_over", "left"). For effects, scoring and logs only.
@@ -139,6 +144,8 @@ func step(inputs: Dictionary) -> void:
 	var was_over := sim.phase == RoundSim.Phase.OVER
 	Rules.demo_smash = demo_smash  # RoundSim reads it; one Match per process
 	sim.step(inputs)
+	if mayhem and sim.twists.kind != "":
+		mayhem_last = sim.twists.kind
 	events = sim.events.duplicate()
 	if gong_golf:
 		_mirror_gong_score()
@@ -455,6 +462,10 @@ func use_demo_twist(id: String) -> void:
 
 
 func _demo_twist_round() -> void:
-	if sim != null and demo_twist != "" and Rules.TWISTS.has(demo_twist):
+	if sim != null and demo_twist != "" and (Rules.TWISTS.has(demo_twist) or demo_twist == "all"):
 		sim.twists.only = demo_twist
 		sim.twists.next_at = Rules.DEMO_TWIST_FIRST
+	elif sim != null and mayhem:
+		sim.twists.only = "all"
+		sim.twists.next_at = Rules.MAYHEM_FIRST
+		sim.twists.set_last(mayhem_last)

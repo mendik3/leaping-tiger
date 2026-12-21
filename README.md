@@ -65,7 +65,7 @@ Princess Sparkle is hidden: in fighter select type `eternalflame`, or press Up U
 | Right mouse in Gongball | Tap as the ball reaches you to trap it (or head it); hold to dribble a slow ball at your feet, walking a little slower. Gamepad: left trigger (Parry is B there) |
 | E, Q or middle mouse | Signature: your animal's special move, then a cooldown (shown at the bottom of the screen) |
 
-Twists, random happenings mid-round, are on by default: falling coconuts, a panicked little Nian dragging a popping firecracker string across the arena, an earthquake that throws everyone about the Arena, a golden peach that restores balance and your signature, and a gong that makes every hit harder. Untick them in the Room to play without.
+Twists, random happenings mid-round, are on by default: falling coconuts, a panicked little Nian dragging a popping firecracker string across the arena, an earthquake that throws everyone about the Arena, a golden peach that restores balance and your signature, and a gong that makes every hit harder. Untick them in the Room to play without. With them on, **Mayhem mode** runs every Twist in turn, a new one every 10 seconds.
 
 ## Run a dedicated server
 
