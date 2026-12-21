@@ -198,13 +198,26 @@ func _follow() -> void:
 	_ring.global_position = Vector3(at.x, _water_y + RING_HEIGHT * 0.5 - 6.0, at.z)
 
 
+## One compiled Shader per shader text, shared by every hole (they differ
+## only in their material's parameters), so moving to the next hole on the
+## full course doesn't compile them again.
+static var _shaders: Dictionary = {}
+
+
+static func _shader(code: String) -> Shader:
+	var sh: Shader = _shaders.get(code)
+	if sh == null:
+		sh = Shader.new()
+		sh.code = code
+		_shaders[code] = sh
+	return sh
+
+
 func _plane(code: String, y: float, priority: int) -> MeshInstance3D:
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2(SURFACE_SIZE, SURFACE_SIZE)
-	var sh := Shader.new()
-	sh.code = code
 	var m := ShaderMaterial.new()
-	m.shader = sh
+	m.shader = _shader(code)
 	m.render_priority = priority
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -226,10 +239,8 @@ func _build_ring(sky: Dictionary) -> void:
 	ring.cap_bottom = false
 	ring.radial_segments = 64
 	ring.rings = 1
-	var sh := Shader.new()
-	sh.code = RING_SHADER
 	var m := ShaderMaterial.new()
-	m.shader = sh
+	m.shader = _shader(RING_SHADER)
 	m.render_priority = -20
 	var haze: Color = sky["haze"]
 	var horizon: Color = sky["sky_horizon"]
