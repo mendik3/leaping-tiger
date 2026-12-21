@@ -4,7 +4,10 @@ extends SceneTree
 ## meets the band), to check the floor's look and that the decks sit cleanly
 ## on it. Per hole: <out>/floor_<id>.png, a sheet of the course camera at the
 ## tee, a low close-up of the fairway, the green, and two frames per piece
-## (both mouths, from beside it). Needs a window; keep it off-screen:
+## (both mouths, from beside it). Needs a window, and the project starts
+## maximised, so it flashes a full-size window onto the screen before moving
+## it off: helpers must NOT run it while the user is at the computer.
+## Off-screen:
 ##   godot --path . --position 4000,4000 --resolution 960x540 \
 ##     --script res://tools/golf_floor_shot.gd -- <out dir> [hole,hole...]
 

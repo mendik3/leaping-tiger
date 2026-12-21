@@ -42,31 +42,20 @@ Open follow-ups:
 - **A second move while vanished.** While vanished, the Monkey's player can reappear with a staff strike: he stretches his staff out to full length in a long, narrow line along his aim (like the Monkey King's growing staff). It's a new strike, so decide with the user whether a Parry can turn it back, its reach, width, power and drain (tunables in `rules.gd`), and which button triggers it (Signature again already means "reappear"; Swing while vanished is one option).
 - A sound for the staff strike (sound-effects-master).
 
-### Golf-Fu course redesign (paused 2026-12-19; about two-thirds done)
-The plan: nine winding minigolf holes (130-300 m each) built around gimmicks. Spec: `docs/golf-fu-course.md`; sketches: `docs/golf-fu-sketches/` (`overview.png` shows all nine). How the code is split: `docs/golf-fu-engine.md` (each gimmick family is its own file under `scripts/shared/hazards/golf_fu/gimmicks/`, with its own test hole, view handler and tests).
+### Golf-Fu course redesign (in main, released in 0.3.3 on 2026-12-22)
+Nine winding minigolf holes built around gimmicks, in this order: Bamboo Bend, Lantern Banks, Jade Pavilion, Thunder Drums, Bell Temple, River Festival, Dragon Spine, Waterfall Run, Cloud Stair. Spec: `docs/golf-fu-course.md`; sketches: `docs/golf-fu-sketches/`; how the code is split: `docs/golf-fu-engine.md` (each gimmick family is its own file under `scripts/shared/hazards/golf_fu/gimmicks/`, with its own test hole, view handler and tests). The old holes are gone. The user played the full course several times; Fable reviews on every piece; the rules-reviewer found no must-fix; test_rules and smoke.sh pass.
 
-**In main (reviewed, tests and smoke pass):**
-- the course engine: modules, the floor interface, Bridges, walls and hedges, gimmick hooks
-- the fighter rules: equal speeds in Golf-Fu; the Front-runner (15 m ahead: no sprint and a red lantern, off below 10 m); front rows rotating each hole; landing on another Leg is a Ring-out; 4 s respawn; no time limit
-- bot fixes: lone bots always hole out
-- the moving floors (builder C): windy Plank with the jade wind dragon, see-saw, crumbling tiles, turning courtyard, carry zones, tide and dragon boats
-- the ball surfaces (builder A): lacquer, rice, koi ponds and stream, kickers, rocket strips, ball-only pachinko pegs, magnet jade, gong walls, moving cup, one-way trap lanterns, dragon mouth
-- the HUD: off-screen ball arrow, "your ball went HERE" moment, hole map, flyover, hole picker
-- all the obstacle models (`golf_fu_props.gd`), effects (`scripts/client/golf_fu_fx/`) and sounds (`assets/audio/sfx/golf_fu_*`)
+**After the user's playtest (2026-12-21):**
+- the dragon mouth (Dragon Spine) swallows a ball at any pace while open, is wider (catch 1.3 m, ALIGN 0.5), has a glowing aim lane, and the tail leaves the ball 3 m before the dragon-tongue kicker, lined up for a full-Swing jump
+- River Festival's carry markings follow the path's bends on the water (Bell Temple's carry stair uses the same code; its paw toes clip the next riser slightly, cosmetic)
+- each hole has its own code-only scenery (`scripts/client/arena_views/golf_fu_scenery.gd`); holes no longer build the Dojo's scenery
+- the fairway is drawn per pixel by `golf_fu_floor.gdshader` (a mown pattern per hole); the Plank and gong-gate bridge decks cover only the gap
 
-**Paused branches on GitHub (each ends with a "WIP (paused)" commit; build/REPORT.md, where saved, has the details):**
-1. `golf-fu/strikers` (builder B): spinning dummies and the three-dummy gauntlet, water-wheels, gong gate, temple bell, abacus, taiko drums. Reviewed twice, with all must-fixes done. Last two asks were in progress: widen the gauntlet's timing slack from about 0.1 s to at least 0.3 s, with a test; fix the lone rabbit bot on `test_mook_jongs` and make the bot tests cover every animal. Then the rules-reviewer, merge to main, and smoke.
-2. `golf-fu/holes-1-bamboo-jade-thunder`: Bamboo Bend, Jade Pavilion and Thunder Drums are laid out with their non-striker gimmicks, with hole tests. It had merged the strikers and was working on slow bots at the abacus (worse on lacquer). The user played Jade Pavilion, Bamboo Bend and Thunder Drums once; no feedback yet.
-3. `golf-fu/holes-2-lantern-bell-waterfall`: Lantern Banks, Bell Temple and Waterfall Run are built (16 m tees, wide and narrow stretches), merged with main and the strikers, with hole tests, rollback runs and screenshots; it needs a Fable review and the user's play.
-   - Known: a ball resting against the courtyard's inside wall just beside a gate can still stall a bot.
-   - Known: bots' pachinko-board play and the lone mouse's green play are chaotic; re-run the hole gates after the charged-Swing bot rework.
-4. `golf-fu/holes-3-river-dragon-cloud`: River Festival, Dragon Spine and Cloud Stair, early. It was writing the hole tests when paused, and they may not pass yet.
-
-**Combined (2026-12-20):** `golf-fu/all-holes` merges holes 1, 3 and 2 onto main for one playtest of all nine holes, in the spec's order with Cloud Stair last. The old holes (ember_links, serpent_switchback, pagoda_spiral, the old straight Cloud Stair and Dragon Spine test copies and new_bamboo_bend) are gone from the course, the Room's picker and the tests; tests that used them now run on the nine holes, `proving_ground` or a gimmick family's test hole. A striker's bot say is now `"paced"` (its pace wins over a floor's softened charge); `"timed"` keeps main's meaning (Rules.golf_fu_bot_lead). Bot runs on Bamboo Bend and Thunder Drums are crash checks only (main's charged-Swing bots take far longer on Thunder Drums than the branch's did). Not on main yet: waits for the user's play.
-
-**To resume:** finish 1 and merge it. Then each hole branch merges main, finishes its holes (with bots holing out alone for every animal, a 4-bot match finishing, rollback checks, and screenshots), gets a Fable review and the rules-reviewer, and merges. The user plays each batch. Then:
-- the stage-designer does nine code-only backdrops and floor textures, once the user is happy with the hole shapes
-- a playtester balance bench, then smoke
+**Open:**
+- the abacus works out a bot plan for every fighter, humans too, every tick (`abacus.gd` round_step, `_note_plan`): a cost, not a bug; limit it to bots only if that stays deterministic
+- abacus bot code still has inline gaps (0.3, 0.35, 0.4) that belong in rules.gd
+- River Festival's decorative scenery boats may read as real dragon boats (ask the user)
+- `tools/golf_floor_shot.gd` needs a real window (the project starts maximised); helpers must not run it on the user's screen
 
 **Decisions made:**
 - pachinko pegs are ball-only (fighters step over them)
