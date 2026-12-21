@@ -338,11 +338,12 @@ func _ravine() -> void:
 		surface.roughness = 0.12
 		surface.metallic = 0.25
 	var water_y := _lowest() + RAVINE_Y
-	ModelKit.part(self, ModelKit.box(Vector3(half.x * 2.0 + 16.0, 0.1, half.y * 2.0 + 14.0)), surface,
-		Vector3(middle.x, water_y, middle.y))
 	if _winding:
+		# The water itself is GolfFuScenery's endless surface (build_backdrop).
 		_winding_dressing(middle, half, water_y, ModelKit.mat(_palette[3]), _glow_mat(_palette[4], 1.8))
 		return
+	ModelKit.part(self, ModelKit.box(Vector3(half.x * 2.0 + 16.0, 0.1, half.y * 2.0 + 14.0)), surface,
+		Vector3(middle.x, water_y, middle.y))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(_course) + 7
 	var trim := ModelKit.mat(_palette[3])
@@ -856,6 +857,21 @@ func _winding_dressing(middle: Vector2, half: Vector2, water_y: float, trim: Mat
 			"thunder_drums":
 				_floating_lantern(at, glow, trim)
 				_floating_lantern(Vector3(at.x + 2.0, water_y, middle.y + half.y + rng.randf_range(2.5, 5.0)), glow, trim)
+			# Each hole's own along its far side (GolfFuScenery's moods), not bamboo everywhere.
+			"dragon_spine":
+				_basalt_spire(at, rng, trim, glow)
+			"cloud_stair":
+				_cloud(at + Vector3.UP * 1.2, rng)
+				if rng.randf() < 0.4:
+					_pine(at + Vector3.UP * 0.6, rng)
+			"waterfall_run":
+				_mossy_rock(at, rng, trim, 0.0)
+				if rng.randf() < 0.5:
+					_pine(at + Vector3.UP * 0.6, rng)
+			"bell_temple":
+				_pine(at + Vector3.UP * 0.6, rng)
+				if rng.randf() < 0.4:
+					_floating_lantern(Vector3(at.x + 2.0, water_y, middle.y + half.y + rng.randf_range(2.5, 5.0)), glow, trim)
 			_:
 				_bamboo_clump(at, rng, trim)
 				if rng.randf() < 0.6:
@@ -1195,5 +1211,17 @@ func _dunk_ring(at: Vector3) -> void:
 
 func backdrop_palette() -> Dictionary:
 	if _winding:
-		return {"near_hill": _hole_skin.darkened(0.1), "underside": false}
+		var p := GolfFuScenery.palette(_course)
+		p["near_hill"] = _hole_skin.darkened(0.1)
+		return p
 	return {"near_hill": _hole_skin.darkened(0.1)}
+
+
+## A winding hole's own sky, surface, set pieces and horizon, along all of it
+## (the Backdrop's valley and props stand round the origin, so it hides them).
+func build_backdrop(bd: Backdrop) -> void:
+	if not _winding:
+		return
+	var scenery := GolfFuScenery.new()
+	bd.layer.add_child(scenery)
+	scenery.build(_course, _spec, _outline, _lowest() + RAVINE_Y)

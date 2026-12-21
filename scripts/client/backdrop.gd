@@ -67,7 +67,10 @@ const SEED := 20261204
 ## the round platform's rocky underside (an arena whose floor is not round
 ## and leaves gaps to see down through, a winding Golf-Fu hole).
 ## fog_begin, fog_end and fog_density (optional) change the distance fog for
-## an arena that draws its own haze. ambient and ambient_energy (optional) set
+## an arena that draws its own haze; fog_height_density (optional) the
+## height fog in the valley. leaves: false stops the falling leaves and
+## ridges: false hides the horizon ring (both stand round the arena centre,
+## so a long Golf-Fu hole, which draws its own, turns them off). ambient and ambient_energy (optional) set
 ## the world's ambient light, sun and sun_energy (optional) the sun's (the
 ## client reads those two after apply()), for an arena at night.
 const DEFAULT_PALETTE := {
@@ -357,6 +360,7 @@ var _abyss: Node3D        ## the deep mist bands and valley floor, for arenas wi
 var _underside: Node3D    ## the platform's rocky underside
 var _platform: Node3D     ## the client's platform disc; its scale is the arena radius
 var _leaves: CPUParticles3D
+var _ridges: MeshInstance3D  ## the horizon ring, centred on the arena
 var _leaf_mat := StandardMaterial3D.new()
 var _crag_top: CylinderMesh
 var _crag_rock: CylinderMesh
@@ -476,6 +480,8 @@ func apply(view: ArenaView) -> void:
 ## The arena an ArenaView shows: its script's file name, or the dojo for the
 ## plain base class.
 static func _arena_id(view: ArenaView) -> String:
+	if view != null and view.has_meta("arena_id"):
+		return String(view.get_meta("arena_id"))  # ArenaView.make's id: a Golf-Fu hole's own, not "golf_fu"
 	if view == null or view.get_script() == null:
 		return Rules.DEFAULT_ARENA
 	return Rules.clean_arena((view.get_script() as Script).resource_path.get_file().get_basename())
@@ -1063,8 +1069,8 @@ func _build_ridges() -> void:
 	ring.rings = 1
 	_ridge_mat.set_shader_parameter("y0", LAKE_Y)
 	_ridge_mat.set_shader_parameter("y1", RIDGE_TOP)
-	var mi := part(self, ring, _ridge_mat, Vector3(0, (RIDGE_TOP + LAKE_Y) * 0.5, 0))
-	mi.name = "Ridges"
+	_ridges = part(self, ring, _ridge_mat, Vector3(0, (RIDGE_TOP + LAKE_Y) * 0.5, 0))
+	_ridges.name = "Ridges"
 
 
 ## The painted frame (VEIL_SHADER): a quad its shader stretches over the
@@ -1106,6 +1112,7 @@ func _apply_palette() -> void:
 	_env.fog_depth_begin = float(palette.get("fog_begin", FOG_BEGIN))
 	_env.fog_depth_end = float(palette.get("fog_end", FOG_END))
 	_env.fog_density = float(palette.get("fog_density", FOG_DENSITY))
+	_env.fog_height_density = float(palette.get("fog_height_density", 0.013))
 	_env.ambient_light_color = palette.get("ambient", AMBIENT) as Color
 	_env.ambient_light_energy = float(palette.get("ambient_energy", AMBIENT_ENERGY))
 	_floor_mat.set_shader_parameter("light_col", colour("floor"))
@@ -1139,6 +1146,9 @@ func _apply_palette() -> void:
 	_stalk_mat.albedo_color = colour("bamboo")
 	_canopy_mat.albedo_color = colour("canopy")
 	_leaves.color = colour("leaf")
+	_leaves.visible = bool(palette.get("leaves", true))
+	_leaves.emitting = _leaves.visible
+	_ridges.visible = bool(palette.get("ridges", true))
 	var depths := bool(palette.get("depths", true))
 	_depths.visible = depths
 	_underside.visible = depths and bool(palette.get("underside", true))

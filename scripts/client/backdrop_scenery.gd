@@ -80,6 +80,8 @@ static var _river_shader: Shader
 
 ## Adds arena id's scenery to bd.layer.
 static func build(bd: Backdrop, id: String) -> void:
+	if Rules.is_golf_fu_hole(id):
+		return  # a Golf-Fu hole's view builds its own (GolfFuScenery), along the whole hole
 	match id:
 		"zen_garden":
 			_zen_garden(bd)
