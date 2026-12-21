@@ -236,7 +236,7 @@ In Golf-Fu, a taiko drum set in the fairway that throws whatever comes onto it, 
 _Avoid_: launch pad
 
 **Dragon boat**:
-In Golf-Fu, one of River Festival's two boats that wait at the bank, sound a gong and carry fighters and balls across the backward river, side by side.
+In Golf-Fu, one of River Festival's two boats that wait at the bank, sound a horn and carry fighters and balls across the backward river, side by side.
 _Avoid_: ferry
 
 **Monks' chute**:

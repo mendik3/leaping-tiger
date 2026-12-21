@@ -884,6 +884,8 @@ const GOLF_FU_TIDE_BOT_THERE := 0.5  ## m from a deck's middle or its bank spot 
 const GOLF_FU_TIDE_BOT_SET_DOWN := 5.0
 const GOLF_FU_TIDE_BOT_SHORE_SPREAD := 3.0  ## m either side of the path a bot keeps going ashore
 const GOLF_FU_TIDE_BOT_HELD := 1.5  ## m: a ball up this near a bot is in its arms
+const GOLF_FU_TIDE_CARRIED_Y := 0.5  ## m: a ball higher than this off the floor is being carried
+
 const GOLF_FU_TIDE_BOT_STERN := 1.0  ## m in from a boat's stern a bot lines up and aims
 const GOLF_FU_TIDE_BOT_STEP_ON := 0.2  ## m before the water's edge a bot steps straight aboard
 const GOLF_FU_TIDE_BOT_AIM_SIDE := 0.4  ## m either side of a deck's line a bot's putt may aim
