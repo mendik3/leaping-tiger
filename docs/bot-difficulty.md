@@ -133,11 +133,31 @@ How they play (against the frozen bot; Parry land% depends on the opponent, so t
 | Falls it caused itself (own move) | 0.6% (0.0%) | 0.9% (0.0%) | 1.4% (0.0%) | 2-6% (0.1%) |
 | Time near the rim | 6.4% | 4.2% | 4.5% | 6-8% |
 
-Animal fairness (`--reps 3 --ffa 0`, each level against itself with inputs 1 tick late; per-animal noise is up to ~9 points):
-- Hard 1v1: 36.1 (unicorn) to 67.7 (panda), Crane 66.6; a little wider than today's bot (36.0 to 62.5).
-- Normal 1v1: 35.2 (mouse) and 36.8 (unicorn) to 68.4 (frog) and 61.0 (duck); before this pass 26.1 (mouse) and 27-33 (crane) to 71-73 (rabbit, frog). Signatures are less keen (Rabbit, Frog, Kangaroo, Tiger, Bear), Signature Telegraphs (dash, burrow, flurry, bounce, beam, strike) are read and answered, and the Crane's Lotus Dance is now one of its answers to a blow rather than a tempo choice.
-- The Mouse stays lowest at Normal (35%) after its Cheesy Scurry was kept to 2 m and it was given more full charges (`full` 0.6). The old bot's Mouse won 54%, so it is how the bots play it, not (only) the fighter; open for the balance pass.
-- Personalities show in `--by-animal` (Hard): the Crane and the Panda Parry most (8.6 and 8.5 a minute), the Crane Dodges a lot (5.9) but punishes few whiffs (20%); Rhino and Bear Parry seldom (about 3 a minute) and stand closest (13% of the time inside 0.8 reaches); the Elephant is almost never more than 4 reaches off (4%); the Rabbit, Mouse and Duck keep 2-4 reaches off (43-45% of the time) and Dodge and Flash Cut most.
+**Animal fairness (balance pass 2026-12-24, branch `bots-balance`).** Only `BOT_PERSONAS` changed: no level, fighter, Signature or combat number. 1v1 win % at `--reps 3 --ffa 600`, each level against itself with inputs 1 tick late; "after" is the mean of seeds 1 and 2 (1,152 rounds per animal, about ±3 points; "before" is seed 1 alone, about ±4). Tuned on seeds 11 and 12, so seeds 1 and 2 are a fair check.
+
+| | Easy before | Easy after | Normal before | Normal after | Hard before | Hard after |
+|---|---|---|---|---|---|---|
+| Panda | 29.7 | 30.4 | 51.2 | 44.7 | 68.1 | 53.7 |
+| Bear | 49.5 | 49.4 | 50.0 | 50.8 | 56.1 | 54.3 |
+| Rhino | 37.0 | 37.8 | 42.7 | 48.9 | 38.1 | 49.0 |
+| Elephant | 47.6 | 48.7 | 48.4 | 46.7 | 39.9 | 44.9 |
+| Tiger | 41.0 | 42.7 | 46.5 | 46.8 | 46.4 | 48.8 |
+| Monkey | 51.9 | 52.2 | 53.0 | 53.7 | 47.4 | 46.1 |
+| Crane | 31.4 | 30.6 | 51.4 | 48.7 | 66.9 | 56.9 |
+| Kangaroo | 54.2 | 54.8 | 50.7 | 52.2 | 40.7 | 50.1 |
+| Rabbit | 71.5 | 74.7 | 53.0 | 54.6 | 45.6 | 46.2 |
+| Mouse | 57.3 | 67.2 | 35.2 | 43.8 | 44.1 | 53.7 |
+| Frog | 67.7 | 49.8 | 68.8 | 57.6 | 65.3 | 53.6 |
+| Duck | 79.9 | 69.7 | 61.9 | 54.6 | 55.4 | 47.7 |
+| Princess Sparkle | 31.4 | 41.9 | 37.3 | 46.9 | 36.1 | 44.8 |
+| Lowest to highest | 29.7 to 79.9 | 30.4 to 74.7 | 35.2 to 68.8 | 43.8 to 57.6 | 36.1 to 68.1 | 44.8 to 56.9 |
+
+- **What was wrong.** The Parry weight is worth more the better the level Parries, so the keen Parriers (Panda, Crane) ran away at Hard while the animals that seldom Parry (Rhino, Kangaroo) sank. The Frog lived off her Ping-Pong Smash (at Normal, `sig` 0.3 to 0.1 took her from 73% to 50%). The Duck won, and the Mouse lost, by how often they shoot (Duck `shoot` 0.75 to 0.45: 62% to 52%; Mouse 0.65 to 0.9: 37% to 52%). The Princess stood too close and Parried too little.
+- **What changed.** Panda `parry` 0.28; Rhino `parry` 0.22, `combo` 0.4; Elephant `parry` 0.4, `back` 0.2; Tiger `aggro` 0.55; Crane `parry` 0.36, `sig` 0.6, `range` 1.7; Kangaroo `parry` 0.35, `dodge` 0.22; Rabbit `parry` 0.34; Mouse `shoot` 0.85; Frog `sig` 0.15; Duck `shoot` 0.55, `parry` 0.35; Princess Sparkle `range` 1.5, `parry` 0.5, `back` 0.2.
+- **The levels kept their strength** (seed 1, `--reps 1`, before and after on the same code): Hard over Easy 93.3% and 94.0%, Hard over Normal 76.6% and 76.5%, Normal over Easy 80.5% and 81.0%, Normal over frozen 72.9% and 74.2% (each ±1 to 2).
+- **Still uneven: Easy.** Lights win 65% (69% before), Rabbit 75, Duck 70 and Mouse 67; Panda and Crane 30. The personalities are shared by all levels, so evening out Easy this way would unsettle Normal and Hard; it would take a number per level.
+- **Still uneven: free-for-alls.** Shares of a fair quarter of the wins (1.00 is fair), before and after: Duck 2.27 and 2.15 at Normal, 2.05 and 1.61 at Hard; Crane 1.65 and 1.46, 1.96 and 1.74; Panda 0.36 and 0.35, 0.73 and 0.40. The Panda at Hard got worse there.
+- Personalities show in `--by-animal` (Hard, seed 1, after the pass): the Tiger, Panda, Kangaroo and Crane Parry most (6.6 to 8.4 a minute; the Princess 8.3), the Bear and Mouse seldom (3.6 and 3.7), and the Rhino more than he used to (5.4, from 2.9). The Crane Dodges most (6.3) and punishes few whiffs (8%). Rhino, Bear and Panda stand closest (13 to 14% of the time inside 0.8 reaches); the Elephant is almost never more than 4 reaches off (4%); the Rabbit, Mouse and Duck keep 2 to 4 reaches off (40 to 43% of the time).
 
 ## Decided
 
