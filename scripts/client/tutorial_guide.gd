@@ -46,7 +46,8 @@ func _begin(lesson: int) -> void:
 		dummy_mode_requested.emit(String(DUMMY[step]))
 
 
-func update(delta: float, fighter: Fighter, fighting: bool) -> void:
+## With a menu open (menu_open) Bao's patience waits; the fight itself goes on.
+func update(delta: float, fighter: Fighter, fighting: bool, menu_open := false) -> void:
 	if not fighting or fighter == null:
 		return
 	if praise > 0.0:
@@ -54,8 +55,10 @@ func update(delta: float, fighter: Fighter, fighting: bool) -> void:
 		if praise <= 0.0:
 			_begin(step + 1)
 		return
-	waited += delta
-	if step in PATIENT and waited >= Rules.TUTORIAL_PATIENCE and fighter.state != Fighter.State.LEDGE:
+	if not menu_open:
+		waited += delta
+	# Never in the middle of a trip off the edge: the climb still counts.
+	if step in PATIENT and waited >= Rules.TUTORIAL_PATIENCE and fighter.state != Fighter.State.LEDGE and not over_edge:
 		_move_on()
 		return
 	match step:
@@ -141,11 +144,15 @@ func event(ev: Dictionary, player_id: int) -> void:
 
 func _complete() -> void:
 	praise = Rules.TUTORIAL_PRAISE_TIME
+	# Bao holds his fire at once: a shot of his still flying when the next
+	# lesson (HIT) opens would pass it as soon as it was parried.
+	if step == Lesson.SHOT_PARRY:
+		dummy_mode_requested.emit("still")
 
 
 func _move_on() -> void:
 	gave_up = true
-	praise = Rules.TUTORIAL_PRAISE_TIME
+	_complete()
 
 
 func message() -> String:

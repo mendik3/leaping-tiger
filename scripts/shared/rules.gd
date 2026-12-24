@@ -1509,7 +1509,7 @@ const BOT_THREAT_SLACK := 1.0
 ##   aggro     0-1, how keen it is to attack when it may
 ##   range     the spacing it keeps, in multiples of its reach
 ##   parry, dodge, back  how it answers a charging opponent, as weights (the
-##             rest of 1: it trades, swinging first)
+##             rest of 1, but at least 0.1: it trades, swinging first)
 ##   shoot     keenness on projectiles from range
 ##   cut       keenness on Flash Cuts
 ##   combo     keenness on Combos up close

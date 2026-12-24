@@ -34,7 +34,7 @@ Replace "react the tick it happens" with a **reaction delay**. The bot notices a
 
 Each animal gets a small profile in `rules.gd` that shapes how its bot plays: how aggressive it is, its preferred distance, how keen it is to Dodge or Parry, and when it uses its Signature. Examples to start from:
 
-- **Rhino, Bear:** walk straight in and trade hits; Parry seldom.
+- **Rhino, Bear:** walk straight in and trade hits; Parry less than the others (the Rhino a little more since the 2026-12-24 balance pass, to keep up at Hard).
 - **Elephant:** keeps at the tip of its long reach.
 - **Mouse, Rabbit, Duck:** hit and run, keep their distance, fire projectiles from range.
 - **Crane:** patient; waits for a whiff and counters.

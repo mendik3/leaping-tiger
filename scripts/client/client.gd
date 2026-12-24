@@ -1857,7 +1857,8 @@ func _process(delta: float) -> void:
 				return
 			_flow.end_match()
 	if _tutorial != null and in_match:
-		_tutorial.update(delta, me, int(latest.get("ph", -1)) == RoundSim.Phase.FIGHT)
+		_tutorial.update(delta, me, int(latest.get("ph", -1)) == RoundSim.Phase.FIGHT,
+			_pause.visible or _settings_menu.visible)
 		_tutorial_dialogue.show_lesson(_tutorial.message(), _tutorial.step, TutorialGuide.Lesson.DONE)
 		_tutorial_dialogue.visible = true
 	if not in_match or _snaps.is_empty():

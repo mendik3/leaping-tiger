@@ -91,8 +91,11 @@ func _lessons_in_order() -> void:
 	g.event({"t": "parry", "by": 1}, 1)
 	check(g.praise <= 0.0, "a parried Swing is not a returned projectile")
 	g.event({"t": "projectile_parry", "by": 1}, 1)
+	check(modes == ["swings", "shoots", "still"], "Bao holds his fire as soon as one is sent back")
+	check(Rules.PROJECTILE_RANGE / Rules.PROJECTILE_SPEED < Rules.TUTORIAL_PRAISE_TIME,
+		"his last shot has landed before the next lesson")
 	advance(g, f)
-	check(g.step == g.Lesson.HIT and modes == ["swings", "shoots", "still"], "hit lesson stops dummy")
+	check(g.step == g.Lesson.HIT and modes.back() == "still", "the hit lesson keeps him still")
 	g.event({"t": "hit", "by": 1}, 1)
 	advance(g, f)
 	check(g.step == g.Lesson.RECOVERY and modes.back() == "swings", "recovery lesson starts dummy attacks")
@@ -144,6 +147,14 @@ func _ledge() -> void:
 	check(not g.message().contains("Well done"), "without pretending it was done")
 	advance(g, f)
 	check(g.step == g.Lesson.DONE, "to the end")
+	# Bao's patience running out on the ledge still leaves the climb its praise.
+	g = at("ledge")
+	in_state(g, f, Fighter.State.KNOCKBACK, -0.5)
+	in_state(g, f, Fighter.State.LEDGE, -0.45)
+	g.update(Rules.TUTORIAL_PATIENCE + 1.0, f, true)
+	check(g.praise <= 0.0, "Bao does not move on from a fighter on the ledge")
+	in_state(g, f, Fighter.State.NORMAL)
+	check(g.praise > 0.0 and not g.gave_up, "a late climb is still well done")
 
 
 ## The lessons that take timing pass by themselves in the end; the others only
@@ -156,6 +167,8 @@ func _never_stuck() -> void:
 		check(g.praise <= 0.0, "Bao is patient")
 		g.update(10.0, f, false)
 		check(g.praise <= 0.0, "time outside the fight does not count")
+		g.update(10.0, f, true, true)
+		check(g.praise <= 0.0, "nor does time with a menu open")
 		g.update(1.0, f, true)
 		advance(g, f)
 		check(g.step == i + 1 and not g.gave_up, "%s moves on by itself" % TutorialGuide.Lesson.keys()[i])
