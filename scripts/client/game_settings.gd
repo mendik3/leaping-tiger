@@ -20,7 +20,11 @@ signal changed(key: String)
 const DEFAULT_PATH := "user://settings.cfg"
 const BUSES: Array[String] = ["Master", "Music", "SFX", "Voice"]
 
-const WINDOW_MODES: Array[String] = ["Windowed", "Fullscreen", "Borderless"]
+## The display modes, by the number kept in the settings file (never renumber them).
+const WINDOW_MODES: Array[String] = ["Windowed", "Fullscreen", "Borderless fullscreen"]
+const WINDOWED := 0
+const FULLSCREEN := 1
+const BORDERLESS := 2
 const RESOLUTIONS: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080),
 	Vector2i(2560, 1440)]
 const QUALITY: Array[String] = ["Low", "Medium", "High"]
@@ -42,6 +46,7 @@ const DEFAULTS := {
 	"audio/sfx": 1.0,
 	"audio/voice": 1.0,
 	"video/window_mode": 0,
+	"video/fullscreen_kind": FULLSCREEN,  ## which full screen F11 goes to: the last one used
 	"video/resolution": 0,
 	"video/vsync": true,
 	"video/quality": 1,
@@ -68,6 +73,11 @@ static var path_override: String = ""
 ## Set when the client was given --window-size (layout checks, screenshots):
 ## then the window's size and mode are left alone.
 static var keep_window := false
+## The mode _apply_window last set (-1: none yet), and where the player had the
+## window, and whether maximised, when it last left windowed mode.
+static var _applied_mode := -1
+static var _windowed_rect := Rect2i()
+static var _windowed_maximized := false
 
 var path: String = DEFAULT_PATH
 var _values: Dictionary = {}
@@ -138,11 +148,23 @@ func set_value(key: String, value: Variant, save := true) -> void:
 		value = float(value)
 	if typeof(value) != typeof(want):
 		return
+	var before: Variant = _values[key]
 	_values[key] = _clean(key, value)
+	if key == "video/window_mode":
+		# F11 comes back to the kind of full screen the player chose.
+		for mode: int in [before, _values[key]]:
+			if mode != WINDOWED:
+				_values["video/fullscreen_kind"] = mode
 	apply_one(key)
 	if save:
 		save_file()
 	changed.emit(key)
+
+
+## Windowed to full screen (the kind last used) and back, saved (WindowShortcut).
+func toggle_fullscreen() -> void:
+	var windowed := int(get_value("video/window_mode")) == WINDOWED
+	set_value("video/window_mode", int(get_value("video/fullscreen_kind")) if windowed else WINDOWED)
 
 
 func _clean(key: String, v: Variant) -> Variant:
@@ -151,6 +173,8 @@ func _clean(key: String, v: Variant) -> Variant:
 			return clampf(v, 0.0, 1.0)
 		"video/window_mode":
 			return clampi(v, 0, WINDOW_MODES.size() - 1)
+		"video/fullscreen_kind":
+			return clampi(v, FULLSCREEN, BORDERLESS)
 		"video/resolution":
 			return clampi(v, 0, RESOLUTIONS.size() - 1)
 		"video/quality":
@@ -244,8 +268,8 @@ static func particle_density() -> float:
 
 ## Applies everything: called once when the client starts.
 func apply_all() -> void:
-	for key: String in DEFAULTS:
-		apply_one(key)
+	apply_audio()
+	apply_video()  # once for all of it: the window moves once
 
 
 func apply_one(key: String) -> void:
@@ -274,8 +298,13 @@ func apply_video(key: String = "") -> void:
 	if key == "" or key == "video/vsync":
 		DisplayServer.window_set_vsync_mode(
 			DisplayServer.VSYNC_ENABLED if bool(get_value("video/vsync")) else DisplayServer.VSYNC_DISABLED)
-	if (key == "" or key == "video/window_mode" or key == "video/resolution") and not keep_window:
-		_apply_window()
+	if not keep_window:
+		if key == "" or key == "video/window_mode":
+			_apply_window()
+		elif key == "video/resolution" and int(get_value("video/window_mode")) == WINDOWED:
+			_windowed_rect = Rect2i()  # the chosen size, not where the window was
+			_windowed_maximized = false
+			_apply_window()
 	if (key == "" or key == "video/ui_scale") and tree != null:
 		tree.root.content_scale_factor = float(get_value("video/ui_scale"))
 	if (key == "" or key == "video/quality") and tree != null:
@@ -283,21 +312,58 @@ func apply_video(key: String = "") -> void:
 
 
 func _apply_window() -> void:
-	match int(get_value("video/window_mode")):
-		1:
-			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
-		2:
-			# Godot's plain fullscreen is a borderless window covering the screen.
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-		_:
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
-			var want := RESOLUTIONS[int(get_value("video/resolution"))]
-			var screen := DisplayServer.screen_get_usable_rect()
-			want = Vector2i(mini(want.x, screen.size.x), mini(want.y, screen.size.y))
-			DisplayServer.window_set_size(want)
-			DisplayServer.window_set_position(screen.position + (screen.size - want) / 2)
+	var mode := int(get_value("video/window_mode"))
+	var screen := DisplayServer.window_get_current_screen()  # stay on this monitor
+	var now := DisplayServer.window_get_mode()
+	if mode != WINDOWED and _applied_mode == WINDOWED:
+		_windowed_maximized = now == DisplayServer.WINDOW_MODE_MAXIMIZED
+		if not _windowed_maximized:
+			_windowed_rect = Rect2i(DisplayServer.window_get_position(), DisplayServer.window_get_size())
+	for step in window_steps(now, mode, OS.has_feature("windows")):
+		DisplayServer.window_set_mode(step)
+	_applied_mode = mode
+	if mode != WINDOWED:
+		return
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+	var usable := DisplayServer.screen_get_usable_rect(screen)
+	var rect := _windowed_rect
+	if not usable.has_point(rect.get_center()) or not rect.has_area():
+		# The frame is measured now that the window has one again.
+		var corner := DisplayServer.window_get_position() - DisplayServer.window_get_position_with_decorations()
+		var extra := DisplayServer.window_get_size_with_decorations() - DisplayServer.window_get_size()
+		rect = windowed_rect(RESOLUTIONS[int(get_value("video/resolution"))], usable, corner, extra)
+	DisplayServer.window_set_size(rect.size)
+	DisplayServer.window_set_position(rect.position)
+	if _windowed_maximized:
+		_windowed_maximized = false
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
+
+
+## The window modes to set, in order, to get from `now` to a WINDOW_MODES one.
+## On Windows, Godot does not resize the window between its two full screens,
+## which differ by a pixel or two (that is what makes one exclusive), so the way
+## from one to the other goes through a plain window.
+static func window_steps(now: DisplayServer.WindowMode, mode: int, windows: bool) -> Array[DisplayServer.WindowMode]:
+	var to := DisplayServer.WINDOW_MODE_WINDOWED
+	if mode == FULLSCREEN:
+		to = DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	elif mode == BORDERLESS:
+		# Godot's plain fullscreen is a borderless window covering the screen.
+		to = DisplayServer.WINDOW_MODE_FULLSCREEN
+	var full: Array[DisplayServer.WindowMode] = [DisplayServer.WINDOW_MODE_FULLSCREEN,
+		DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+	if windows and now != to and now in full and to in full:
+		return [DisplayServer.WINDOW_MODE_WINDOWED, to]
+	return [to]
+
+
+## Where a window whose inside is `want` goes: centred in the monitor's usable
+## area with its whole frame in it, smaller if it must be, so the title bar can
+## always be reached. `corner` is the frame's width at the left and the top,
+## `extra` what the frame adds to the size.
+static func windowed_rect(want: Vector2i, usable: Rect2i, corner: Vector2i, extra: Vector2i) -> Rect2i:
+	var inside := want.min(usable.size - extra)
+	return Rect2i(usable.position + (usable.size - inside - extra) / 2 + corner, inside)
 
 
 ## Makes any of the Master, Music, SFX and Voice buses that the layout lacks

@@ -29,6 +29,7 @@ var _tab := 0
 var _back: Button
 var _controls: Control  ## the Controls tab: a ControlsTab, replaceable whole
 var _syncs: Array[Callable] = []  ## refresh each control from the settings (on open)
+var _display_mode: OptionButton
 var _resolution: OptionButton
 var _quality_note: Label
 
@@ -86,6 +87,7 @@ func _ready() -> void:
 	resized.connect(_layout)
 	_panel.resized.connect(_layout)
 	_panel.minimum_size_changed.connect(_layout)
+	_settings.changed.connect(_on_setting_changed)
 	_select_tab(0)
 	visible = false
 
@@ -99,6 +101,13 @@ func open(left := false) -> void:
 	visible = true
 	_select_tab(_tab)
 	_tab_buttons[_tab].grab_focus.call_deferred()
+
+
+## The display mode can change from outside this page (F11, WindowShortcut).
+func _on_setting_changed(key: String) -> void:
+	if key == "video/window_mode":
+		_display_mode.select(int(_settings.get_value(key)))
+		_after_video_change()
 
 
 func close() -> void:
@@ -218,7 +227,7 @@ func _choice(parent: Node, text: String, key: String, items: Array) -> OptionBut
 	var o := OptionButton.new()
 	for it: Variant in items:
 		o.add_item(String(it))
-	o.add_theme_font_size_override("font_size", 18)
+	o.add_theme_font_size_override("font_size", 16)  # "Borderless fullscreen" fits the 300 column
 	o.custom_minimum_size = Vector2(300, 44)
 	MenuKit.focusable(o, 20)
 	var sync := func() -> void: o.select(int(_settings.get_value(key)))
@@ -239,7 +248,7 @@ func _build_audio(page: VBoxContainer) -> void:
 
 
 func _build_video(page: VBoxContainer) -> void:
-	_choice(page, "Window", "video/window_mode", GameSettings.WINDOW_MODES)
+	_display_mode = _choice(page, "Display mode", "video/window_mode", GameSettings.WINDOW_MODES)
 	var sizes: Array[String] = []
 	for r in GameSettings.RESOLUTIONS:
 		sizes.append("%d × %d" % [r.x, r.y])
@@ -257,7 +266,7 @@ func _after_video_change() -> void:
 		_resolution.disabled = int(_settings.get_value("video/window_mode")) != 0
 	if _quality_note != null:
 		var q := _settings.quality()
-		_quality_note.text = "%s: shadows %s, smoothing %s, %d%% particles. Window size applies in windowed mode." % [
+		_quality_note.text = "F11 or Alt+Enter switches between windowed and fullscreen on any screen. Window size applies when windowed.\n%s quality: shadows %s, smoothing %s, %d%% particles." % [
 			GameSettings.QUALITY[int(_settings.get_value("video/quality"))],
 			"on" if bool(q["shadows"]) else "off",
 			"on" if int(q["msaa"]) != Viewport.MSAA_DISABLED else "off", roundi(float(q["particles"]) * 100.0)]

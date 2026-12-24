@@ -226,7 +226,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var go := false
 	if event is InputEventKey:
-		go = event.pressed and not event.echo
+		# Not Alt alone: it starts Alt+Enter (WindowShortcut).
+		go = event.pressed and not event.echo and (event as InputEventKey).keycode != KEY_ALT
 	elif event is InputEventMouseButton:
 		go = event.pressed
 	elif event is InputEventJoypadButton:
