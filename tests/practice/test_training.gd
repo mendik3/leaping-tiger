@@ -208,6 +208,85 @@ func test_swinging_dummy_swings_in_reach_only() -> void:
 	t.done()
 
 
+## A "shoots" dummy (2) against a fighter (1) held at `at` for `seconds`, its
+## inputs `lag` ticks late. Returns the events, each with the time in "at_s".
+func shooting(at: Vector3, seconds: float, lag: int, held := true) -> Array:
+	var brain := BotBrain.new(5)
+	brain.mode = "shoots"
+	var sim := practice_fight(at, Vector3(-4, 0, 0))
+	var late: Array[InputFrame] = []
+	var out: Array = []
+	for i in int(seconds * Rules.TICK_RATE):
+		late.append(brain.think_in_sim(sim, 2))
+		sim.step({2: late.pop_front() if late.size() > lag else t.frame()})
+		if held:
+			var f: Fighter = sim.fighters[1]
+			f.pos = at
+			f.state = Fighter.State.NORMAL
+			f.balance = Rules.BALANCE_MAX
+		for ev: Dictionary in sim.events:
+			ev["at_s"] = sim.fight_time
+			out.append(ev)
+	return out
+
+
+func test_shooting_dummy_fires_on_a_steady_rhythm() -> void:
+	print("training: the shooting dummy fires its projectile, and only that, on a steady rhythm, however late its inputs")
+	for lag: int in [0, Rules.NET_INPUT_DELAY, Rules.NET_INPUT_DELAY_MAX]:
+		var evs := shooting(Vector3(2, 0, 0), 12.0, lag)
+		var casts: Array[float] = []
+		var others := 0
+		var hits := 0
+		for ev: Dictionary in evs:
+			if String(ev["t"]) == "projectile_cast":
+				t.check(int(ev["id"]) == 2, "the cast says who fired")
+				casts.append(float(ev["at_s"]))
+			elif String(ev["t"]) in ["swing", "combo", "sig", "flash_cut"]:
+				others += 1
+			elif String(ev["t"]) == "hit" and int(ev["by"]) == 2:
+				hits += 1
+		t.check(casts.size() >= 4 and others == 0, "%d ticks late: %d projectiles, nothing else (%d)" % [lag, casts.size(), others])
+		t.check(hits >= casts.size() - 1, "they reach a fighter who stands there (%d of %d)" % [hits, casts.size()])
+		var steady := true
+		for i in range(1, casts.size()):
+			var gap := casts[i] - casts[i - 1]
+			steady = steady and gap >= Rules.DUMMY_SHOT_EVERY and absf(gap - (casts[1] - casts[0])) < 0.1
+		t.check(steady, "at least DUMMY_SHOT_EVERY apart, always the same beat")
+	t.done()
+
+
+func test_shooting_dummy_walks_into_range() -> void:
+	print("training: the shooting dummy comes near enough to a fighter across the Arena, then fires")
+	var fired := false
+	var hit := false
+	for ev: Dictionary in shooting(Vector3(8, 0, 0), 6.0, Rules.NET_INPUT_DELAY):
+		fired = fired or String(ev["t"]) == "projectile_cast"
+		hit = hit or (String(ev["t"]) == "hit" and int(ev["to"]) == 1)
+	t.check(fired and hit, "its projectile reaches a fighter 12 m away at the start")
+	t.done()
+
+
+func test_shooting_dummy_takes_its_own_shot_back() -> void:
+	print("training: a projectile sent back at the shooting dummy hits it")
+	var brain := BotBrain.new(5)
+	brain.mode = "shoots"
+	var sim := practice_fight(Vector3(2, 0, 0), Vector3(-4, 0, 0))
+	var returned := 0
+	var took := false
+	for i in 6 * Rules.TICK_RATE:
+		var near := false
+		for shot: Dictionary in sim.projectiles:
+			near = near or (int(shot["owner"]) == 2 and (shot["pos"] as Vector2).x > -0.5)
+		sim.step({1: t.frame(Vector2.ZERO, Vector2(-1, 0), false, false, near), 2: brain.think_in_sim(sim, 2)})
+		for ev: Dictionary in sim.events:
+			if String(ev["t"]) == "projectile_parry":
+				t.check(int(ev["by"]) == 1, "only the player Parries")
+				returned += 1
+			took = took or (String(ev["t"]) == "hit" and int(ev["by"]) == 1 and int(ev["to"]) == 2)
+	t.check(returned >= 1 and took, "sent back %d times, and it lands" % returned)
+	t.done()
+
+
 func test_practice_rollback_is_deterministic() -> void:
 	print("training: a practice Match restored mid-respawn plays on to the same state")
 	var entries := [{"id": 1, "animal": "tiger"}, {"id": 2, "animal": "panda"}]

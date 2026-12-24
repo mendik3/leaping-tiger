@@ -375,7 +375,7 @@ func _build_tutorial() -> void:
 	var box := _page_box("tutorial")
 	MenuKit.heading(box, "Tutorial", "学", 40)
 	box.add_child(Ornament.new())
-	MenuKit.note(box, "Master Bao teaches movement, attacks, defence and how to recover from a knockback.", 17)
+	MenuKit.note(box, "Master Bao teaches movement, attacks, fireballs, defence and how to save yourself from a Ring-out.", 17)
 	var go := Button.new()
 	go.text = "Begin lesson"
 	UiStyle.style_hero_button(go, 28)

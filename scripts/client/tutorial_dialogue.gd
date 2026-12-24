@@ -8,6 +8,10 @@ const PORTRAIT_SIZE := 96.0
 
 const BODY_SIZE := 18
 const LINE_SPACING := 3
+const LEFT := 14.0
+## Half the room kept free in the middle of the screen's foot: the charge bar
+## (320 px wide) and the longest hint above it, "Release, then press … to climb".
+const CENTRE_CLEAR := 190.0
 
 var _body_font: FontVariation
 var _body: Label
@@ -61,21 +65,21 @@ func _layout() -> void:
 	if _body == null:
 		return
 	var viewport_width := get_viewport_rect().size.x
-	var width := clampf(viewport_width * 0.40, 350.0, 510.0)
+	var width := clampf(minf(viewport_width * 0.40, viewport_width * 0.5 - CENTRE_CLEAR - LEFT), 350.0, 510.0)
 	# Reflow longer lessons instead of clipping the final line.
 	_body.position = Vector2(112, 48)
 	_body.size = Vector2(width - 130, 1)
 	var text_size := _body_font.get_multiline_string_size(_body.text, HORIZONTAL_ALIGNMENT_LEFT, width - 130, BODY_SIZE)
 	var lines := maxi(1, roundi(text_size.y / _body_font.get_height(BODY_SIZE)))
 	var height := maxf(130.0, 64.0 + text_size.y + (lines - 1) * LINE_SPACING)
-	offset_left = 14
-	offset_right = 14 + width
+	offset_left = LEFT
+	offset_right = LEFT + width
 	offset_bottom = -48
 	offset_top = -48 - height
 	_heading.position = Vector2(112, 13)
 	_heading.size = Vector2(width - 220, 25)
-	_progress.position = Vector2(width - 112, 16)
-	_progress.size = Vector2(94, 20)
+	_progress.position = Vector2(width - 126, 16)
+	_progress.size = Vector2(108, 20)
 	queue_redraw()
 
 

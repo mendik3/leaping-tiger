@@ -555,7 +555,7 @@ A Room with one person and a Dummy, played as a practice Match: its Round never 
 _Avoid_: Practice mode, sandbox, free play
 
 **Dummy**:
-The Bot in Training, Master Bao, which stands still, swings at whoever is in reach, or fights back like any Bot.
+The Bot in Training, Master Bao, which stands still, swings at whoever is in reach, fires its Projectile at them, practises Flash Cuts on them, Parries everything, or fights back like any Bot.
 _Avoid_: Target, sparring partner (a "partner" sounds like a teammate)
 
 **Room**:

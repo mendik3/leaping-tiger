@@ -404,7 +404,8 @@ func _spawn_projectile(f: Fighter) -> void:
 	var at := Vector2(f.pos.x, f.pos.z)
 	projectiles.append({"id": _next_projectile, "owner": f.id, "animal": f.animal, "power": f.stat("power"),
 		"pos": at, "dir": f.facing, "left": Rules.PROJECTILE_RANGE, "returns": 0})
-	events.append({"t": "projectile_cast", "animal": f.animal, "x": at.x, "z": at.y, "fx": f.facing.x, "fz": f.facing.y})
+	events.append({"t": "projectile_cast", "id": f.id, "animal": f.animal, "x": at.x, "z": at.y,
+		"fx": f.facing.x, "fz": f.facing.y})
 	_next_projectile += 1
 
 
