@@ -309,6 +309,7 @@ var _tour_start_sent := false
 var _tour_label: Label
 var _tutorial: TutorialGuide
 var _tutorial_pending := false
+var _tutorial_from := ""  ## --tutorial LESSON: the lesson it opens on ("": the first)
 var _tutorial_dialogue: TutorialDialogue
 var _hud: Control
 var _hud_rows: HBoxContainer  ## one BalanceGauge per player
@@ -496,6 +497,12 @@ func _ready() -> void:
 		_title.skip()
 		_show("menu")
 		_training(_main_menu.player_name(), String(opts["training"]))
+	# --tutorial [LESSON]: straight into the Tutorial, at LESSON (a TutorialGuide.Lesson
+	# name, such as projectile) if given (debugging).
+	if opts.has("tutorial"):
+		_title.skip()
+		_show("menu")
+		_start_tutorial(_main_menu.player_name(), "" if opts["tutorial"] is bool else String(opts["tutorial"]))
 	# --ui-tour <dir>: walk every menu screen and save each (debugging, docs).
 	if opts.has("ui-tour"):
 		_ui_tour(String(opts["ui-tour"]))
@@ -563,9 +570,10 @@ func _training(player_name: String, dummy: String) -> void:
 	_flow.training(o)
 
 
-func _start_tutorial(player_name: String) -> void:
+func _start_tutorial(player_name: String, from_lesson := "") -> void:
 	_menu_page = "tutorial"
 	_tutorial_pending = true
+	_tutorial_from = from_lesson
 	var o := _match_opts(player_name)
 	o["animal"] = Rules.TUTORIAL_ANIMAL
 	o["dummy"] = "still"
@@ -654,6 +662,8 @@ func _on_room_state(data: Dictionary) -> void:
 		_tutorial_pending = false
 		_tutorial = TutorialGuide.new()
 		_tutorial.dummy_mode_requested.connect(func(mode: String) -> void: Net.set_dummy(mode))
+		if _tutorial_from != "":
+			_tutorial.jump_to(_tutorial_from)
 		Net.start_match()
 	if opts.has("training") and _training_on() and not _bot_started and not opts.has("lobby-screenshot") \
 			and (room["players"] as Array).size() >= Rules.MIN_PLAYERS:

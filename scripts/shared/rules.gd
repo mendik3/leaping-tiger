@@ -1628,18 +1628,23 @@ const PRACTICE_RESPAWN_TIME := 1.5
 const TRAINING_ARENA := "dojo"         ## the quiet courtyard a training Room starts on
 const TRAINING_DUMMY_ANIMAL := "panda"  ## Master Bao stands in as the dummy
 ## What the dummy does: stands still, swings at whoever is in reach (to practise
-## Parries and Dodges), or fights back like any bot. The first is the default.
-const DUMMY_MODES: Array[String] = ["still", "swings", "strong", "cuts", "fights", "parries"]
+## Parries and Dodges), fires its projectile at them, or fights back like any
+## bot. The first is the default.
+const DUMMY_MODES: Array[String] = ["still", "swings", "strong", "shoots", "cuts", "fights", "parries"]
 const DUMMY_MODE_TITLES := {"still": "Stands still", "swings": "Swings at you", "strong": "Full-charge swings",
-	"cuts": "Flash Cut practice", "fights": "Fights back", "parries": "Parries everything"}
+	"shoots": "Fires projectiles", "cuts": "Flash Cut practice", "fights": "Fights back", "parries": "Parries everything"}
 const DUMMY_SWING_EVERY := 2.0   ## seconds a "swings" dummy rests after each Swing before the next
 const DUMMY_SWING_CHARGE := 0.67  ## seconds held: a slow Swing past the projectile window
+const DUMMY_SHOT_EVERY := 1.8    ## seconds a "shoots" dummy rests after each projectile before winding up the next
+const DUMMY_SHOT_RANGE := 9.0    ## m: a "shoots" dummy walks up to this near before firing (within PROJECTILE_RANGE)
 
 # Tutorial (client only: TutorialGuide): Master Bao's lessons in a training Room.
 const TUTORIAL_ANIMAL := "tiger"       ## the player's fighter: Tig-Hu, the baseline
 const TUTORIAL_WALK := 8.0             ## metres to walk in the first lesson
 const TUTORIAL_REPEATS := 2            ## Dodges and Parries to pull off in their lessons
 const TUTORIAL_PRAISE_TIME := 2.2      ## seconds Bao's praise shows before the next lesson
+const TUTORIAL_PATIENCE := 45.0        ## seconds in a lesson that takes timing before Bao moves on anyway
+const TUTORIAL_LEDGE_TRIES := 3        ## trips off the edge without a climb before Bao moves on anyway
 
 # Movement and falling
 const GRAVITY := 30.0

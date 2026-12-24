@@ -144,7 +144,8 @@ const AI_STRIKE_KEEN := 2.0    ## in SWING_CHANCEs, at an ad's [X] or a Part in 
 ## What the bot does (Rules.DUMMY_MODES): "fights" is a normal bot; a training
 ## Room's dummy may instead stand "still", or stand its ground and turn to
 ## whoever is nearest, giving a slow, readable Swing whenever one is in reach
-## ("swings"), to practise Parries and Dodges against.
+## ("swings"), to practise Parries and Dodges against, or firing its projectile
+## at them on a steady rhythm ("shoots"), to practise sending it back.
 var mode: String = "fights"
 
 ## How keen the bot is on Flash Cuts (0 never; 1 normal), so a difficulty
@@ -159,7 +160,7 @@ var twist_heed: float = 1.0
 var _twist_away: Vector2 = Vector2.ZERO
 
 var _hold: float = 0.0  ## seconds left to keep charging the current swing
-var _rest: float = 0.0  ## a "swings" dummy: seconds until it may swing again
+var _rest: float = 0.0  ## a "swings" or "shoots" dummy: seconds until it may swing or fire again
 var _combo_left: float = 0.0  ## seconds left of tapping out a Combo (glossary: Combo)
 var _combo_tick: int = 0
 var _gong_release := 0.72
@@ -389,6 +390,9 @@ func _think_classic(me: Fighter, targets: Array, arena_radius: float, f: InputFr
 	if mode == "swings" or mode == "strong":
 		_dummy_swings(me, targets, f)
 		return
+	if mode == "shoots":
+		_dummy_shoots(me, targets, f)
+		return
 	# A launched duck opens her umbrella back toward the middle, but only when
 	# the launch would carry her off: spent on every little knock, it would be
 	# on cooldown when a real one comes.
@@ -564,6 +568,43 @@ func _dummy_swings(me: Fighter, targets: Array, f: InputFrame) -> void:
 		f.aim = to.normalized()
 	if _hold <= 0.0 and _rest <= 0.0 and me.state == Fighter.State.NORMAL and best < me.stat("reach"):
 		_hold = me.stat("charge_time") + Rules.DT * 2.0 if mode == "strong" else Rules.DUMMY_SWING_CHARGE
+		f.swing = true
+
+
+## A "shoots" dummy: it turns to the nearest opponent, walks up if they are out
+## of its projectile's range and, rested, charges to the halfway mark and lets
+## go. It counts the ticks it holds rather than reading its charge, so its
+## inputs may reach the fighter late (Rules.NET_INPUT_DELAY) and still be on time.
+func _dummy_shoots(me: Fighter, targets: Array, f: InputFrame) -> void:
+	_rest = maxf(0.0, _rest - Rules.DT)
+	if _hold > 0.0:
+		_hold -= Rules.DT
+		f.swing = _hold > 0.0
+		if not f.swing:
+			_rest = Rules.DUMMY_SHOT_EVERY
+	var best := INF
+	var to := Vector2.ZERO
+	for t: Dictionary in targets:
+		var st := int(t["state"])
+		if st == Fighter.State.FALLING or st == Fighter.State.OUT:
+			continue
+		var p: Vector3 = t["pos"]
+		var d := Vector2(p.x - me.pos.x, p.z - me.pos.z)
+		if d.length() < best:
+			best = d.length()
+			to = d
+	if best == INF:
+		return
+	if to.length() > 0.01:
+		f.aim = to.normalized()
+	if _hold > 0.0 or me.state != Fighter.State.NORMAL:
+		return
+	if best > Rules.DUMMY_SHOT_RANGE:
+		f.move = to.normalized()
+	elif _rest <= 0.0:
+		# The press itself charges nothing; every tick held after it does.
+		var ticks := roundf(Rules.PROJECTILE_CHARGE * me.stat("charge_time") / Rules.DT)
+		_hold = (ticks + 0.5) * Rules.DT
 		f.swing = true
 
 
