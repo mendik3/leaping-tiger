@@ -295,7 +295,7 @@ var _stock_picker: OptionButton
 var _fighter_select: FighterSelect
 var _own_beam_frame := -10  ## last frame the local player's Horn Beam set the beam loop's level
 var _arena_select: ArenaPicker
-var _start_button: Button
+var _start_button: FitButton
 var _leave_button: Button
 var _help: RichTextLabel  ## the controls along the foot of the HUD (Training, the tutorial and the match menu only)
 var _prompt_revision: int = -1  ## InputPrompts.revision the HUD's button names were last written for
@@ -422,6 +422,8 @@ func _ready() -> void:
 	if opts.has("local-port"):
 		_flow.local_port = int(opts["local-port"])  ## --local-port P: the port a quick match hosts on
 	_build_ui()
+	if WindowShortcut.wanted(is_bot):
+		add_child(WindowShortcut.new())  # after the UI, so it hears a key first
 	_flow.status_changed.connect(_main_menu.set_status)
 	_flow.failed.connect(_on_flow_failed)
 	_flow.disconnected.connect(_on_server_disconnected)
@@ -711,9 +713,15 @@ func _refresh_lobby() -> void:
 	var course := String(room.get("mode", "")) in [Rules.MODE_GOLF_FU, Rules.MODE_BOSS_RUSH]  # one may play alone
 	var ready := count >= (1 if course else Rules.MIN_PLAYERS) and _teams_ready()
 	_start_button.disabled = not ready
-	_start_button.text = ("Train  ▶" if training else "Start match  ▶") if ready else (
-		"Both teams need a fighter" if count >= Rules.MIN_PLAYERS else "Waiting for players…")
+	_start_button.words = start_words(training, ready, count)
 	_set_start_pulse(ready)
+
+
+## What the Room's Start button says (it is off until `ready`).
+static func start_words(training: bool, ready: bool, count: int) -> String:
+	if ready:
+		return "Train ▶" if training else "Start match ▶"
+	return "Both teams need a fighter" if count >= Rules.MIN_PLAYERS else "Waiting for players…"
 
 
 ## Whether this player may change the bots' levels (Room.set_bot_level): the
@@ -5461,27 +5469,14 @@ func _build_ui() -> void:
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	lbox.add_child(push)
 	# Leave sits small beside Start, so the column fits short windows.
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 8)
+	var foot := build_room_foot()
 	lbox.add_child(foot)
-	var leave := Button.new()
-	_leave_button = leave
-	leave.text = "← Leave"
-	leave.tooltip_text = "Leave the Room"
-	leave.custom_minimum_size = Vector2(0, 78)
-	leave.pressed.connect(func() -> void: _leave_to_menu(""))
-	UiStyle.style_quiet_button(leave)
-	_juicy(leave)
-	foot.add_child(leave)
-	_start_button = Button.new()
-	_start_button.custom_minimum_size = Vector2(0, 78)
-	_start_button.clip_text = true  # a long "Waiting for players…" must not widen the column
-	_start_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_start_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_leave_button = foot.get_child(0) as Button
+	_leave_button.pressed.connect(func() -> void: _leave_to_menu(""))
+	_juicy(_leave_button)
+	_start_button = foot.get_child(1) as FitButton
 	_start_button.pressed.connect(func() -> void: Net.start_match())
-	UiStyle.style_hero_button(_start_button, 26)
 	_juicy(_start_button)
-	foot.add_child(_start_button)
 
 	_hud = Control.new()
 	_hud.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -6088,6 +6083,42 @@ func _gap(height: float) -> Control:
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(0, height)
 	return c
+
+
+## The foot of the Room's column: a slim Leave, and Start in all the width
+## left, whose words always show in full (FitButton) and never widen the column.
+static func build_room_foot() -> HBoxContainer:
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 8)
+	var leave := Button.new()
+	leave.text = "← Leave"
+	leave.tooltip_text = "Leave the Room"
+	leave.custom_minimum_size = Vector2(0, 78)
+	leave.add_theme_font_size_override("font_size", 17)
+	UiStyle.style_quiet_button(leave)
+	_side_margins(leave, 11, -1)
+	foot.add_child(leave)
+	var start := FitButton.new(26)
+	start.custom_minimum_size = Vector2(0, 78)
+	start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiStyle.style_hero_button(start, 26)
+	start.add_theme_color_override("font_disabled_color", Color(UiStyle.INK, 0.72))
+	_side_margins(start, 14, 5)
+	foot.add_child(start)
+	return foot
+
+
+## Trims a styled button's side margins, and top and bottom unless `ends` is -1.
+static func _side_margins(b: Button, sides: int, ends: int) -> void:
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		if not b.has_theme_stylebox_override(state):
+			continue
+		var box := b.get_theme_stylebox(state)
+		box.content_margin_left = sides
+		box.content_margin_right = sides
+		if ends >= 0:
+			box.content_margin_top = ends
+			box.content_margin_bottom = ends
 
 
 ## Buttons lift a little under the mouse and dip when pressed.
