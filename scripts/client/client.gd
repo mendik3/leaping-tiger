@@ -34,7 +34,8 @@ const HORN_GLINT_TIME := 0.18
 ## Seconds of rear-up the Horn Beam's charge cue (sfx/unicorn_beam_charge) is
 ## built for: it starts this minus her windup in, so it ends as the beam fires.
 const BEAM_CHARGE_CUE := 0.55
-const ROOM_RULE :="Share the code with friends: 2–4 players"  ## under the Room's title
+const ROOM_RULE := "Share the code with friends: 2–4 players"  ## under the title of a Room on a dedicated server
+const ROOM_RULE_JOINED := "2–4 players: pick your fighter"  ## and of one a player's game hosts (its code is no use)
 const CAMERA_POS := Vector3(0, 17, 13)
 const CAMERA_LOOK := Vector3(0, 0, 0.5)
 const GONG_CAMERA_POS := Vector3(0, 27, 21)
@@ -284,6 +285,7 @@ var _lobby: Control
 var _lobby_title: Label
 var _lobby_seal: Ornament  ## the seal before the Room's title
 var _lobby_rule: Ornament  ## the line under it: share the code, or Training's own
+var _host_address: HostAddress  ## in its place where this game hosts the Room: what friends type to join
 var _lobby_players: Label
 var _roster: RoomRoster  ## the clickable "In the room" list (team switching)
 var _add_bot_button: Button
@@ -686,7 +688,13 @@ func _refresh_lobby() -> void:
 	var training := _training_on()
 	_lobby_title.text = "Training" if training else "Room  %s" % room["code"]
 	_lobby_seal.glyph = "练" if training else "房"
-	_lobby_rule.caption = "Pick your fighter, and what Master Bao should do" if training else ROOM_RULE
+	_lobby_rule.caption = "Pick your fighter, and what Master Bao should do" if training \
+		else (ROOM_RULE_JOINED if not _player(1).is_empty() else ROOM_RULE)  # 1: the hosting player
+	var hosting := Net.is_host() and not training
+	_host_address.visible = hosting
+	_lobby_rule.visible = not hosting
+	if hosting:
+		_host_address.set_addresses(HostAddress.addresses(IP.get_local_interfaces(), Net.hosted_port), Net.hosted_port)
 	_lobby_seal.queue_redraw()
 	_lobby_rule.queue_redraw()
 	var lines: Array[String] = []
@@ -5413,6 +5421,9 @@ func _build_ui() -> void:
 	_lobby_seal = _lobby_title.get_parent().get_child(0) as Ornament
 	_lobby_rule = Ornament.new("", ROOM_RULE)
 	lbox.add_child(_lobby_rule)
+	_host_address = HostAddress.new()
+	_host_address.visible = false
+	lbox.add_child(_host_address)
 	# Two columns: the room's players and settings, and the fighter select.
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 20)

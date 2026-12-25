@@ -38,6 +38,8 @@ var session: RollbackSession = null
 var my_id: int = 0
 ## The Room's code, once in one.
 var room_code: String = ""
+## The UDP port host_match last opened.
+var hosted_port: int = Rules.DEFAULT_PORT
 ## A joined player's rollback driver (null on the host).
 var link: ClientLink = null
 ## Debugging (--net-debug): print the joined player's rollback numbers every 5 s.
@@ -62,7 +64,8 @@ func host_match(opts: Dictionary = {}) -> Error:
 	s.name = "Server"
 	s.set("local_peer", 1)  # the ENet server's own peer id
 	add_child(s)
-	if not s.call("start", int(opts.get("port", Rules.DEFAULT_PORT)), Rules.MAX_PLAYERS - 1):
+	hosted_port = int(opts.get("port", Rules.DEFAULT_PORT))
+	if not s.call("start", hosted_port, Rules.MAX_PLAYERS - 1):
 		s.queue_free()
 		server = null
 		return ERR_CANT_CREATE
